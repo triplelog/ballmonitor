@@ -14,6 +14,9 @@ keeps multiplayer games as JSON files, so hosting it is small.
 | `TRUST_PROXY` | off | Set to `1` behind a proxy so rate limits see real addresses. |
 | `ALLOW_ORIGINS` | none | Other sites whose copy of the game may use this server's multiplayer, comma-separated: `https://ballmonitor.com,https://html-classic.itch.zone`. See *One server, several copies of the game*. |
 | `ADMIN_TOKEN` | off | Enables `GET /api/mp/admin/games/<id>/pitches?token=…`, every pitch's inputs, for looking into a game. |
+| `SHIOH_API` | `https://shioh.com` | Where players who connected 27K to Shioh hear about their turns (see below). |
+| `SHIOH_GAME_URL` | `https://ballmonitor.com/27k/` | The page a "your turn" in Shioh opens (`#join=CODE` is added). |
+| `SHIOH_FILE` | `data/shioh.json` | The connected players' Shioh tokens (next to `MP_DATA_DIR`, never inside it). |
 
 ## The live server: 27k.ballmonitor.com
 
@@ -135,6 +138,18 @@ one multiplayer server somewhere else.
 `node test/serve.js` checks the permissions; a whole game was played
 between two browsers on a static copy at one address and the server at
 another (2026-11-12).
+
+## Shioh: "your turn" in a player's Shioh account
+
+A player can connect 27K to Shioh (shioh.com → Settings → Games). Shioh opens 27K with
+`#shioh-connect=<token>`, the page hands the token to this server with its player id
+(`POST /api/mp/shioh`, `src/ui/shioh.js`), and from then on every change to one of that player's
+games goes to Shioh: `open` while waiting for an opponent, `your_turn` / `waiting`, then
+`finished` (win or loss) or `cancelled` (`server/shiohEvents.js`; the format is Shioh's
+`integrations/turns/TURN-EVENTS.md`). `server/shioh.js` is Shioh's `shioh-turns.mjs` copied as is:
+it posts only when a player's state or turn changes, retries for a day when Shioh is down, and
+forgets a token Shioh has revoked. Players who never connect cost nothing. The lobby shows
+"Turns go to Shioh as @handle" with a Disconnect button.
 
 ## Cheating: what's handled, what isn't
 

@@ -50,6 +50,10 @@ export const mpApi = {
     pitch: (id, body) => call('POST', `/games/${encodeURIComponent(id)}/pitch`, body),
     action: (id, body) => call('POST', `/games/${encodeURIComponent(id)}/action`, body).then((d) => d.game),
     resign: (id) => call('POST', `/games/${encodeURIComponent(id)}/resign`, {}).then((d) => d.game),
+    // Shioh (src/ui/shioh.js): which Shioh account hears about this player's turns.
+    shiohStatus: () => call('GET', '/shioh').then((d) => d.handle ?? null),
+    shiohLink: (token) => call('POST', '/shioh', { token }).then((d) => d.handle),
+    shiohOff: () => call('POST', '/shioh/off', {}),
 };
 
 // A player id made up once per browser, and a display name.

@@ -10,14 +10,19 @@
 //   ALLOW_ORIGINS other sites whose copy of the game may use this server's
 //                 multiplayer, comma-separated, e.g.
 //                 https://ballmonitor.com,https://html-classic.itch.zone
+//   SHIOH_API     where players' Shioh accounts live (default https://shioh.com)
+//   SHIOH_GAME_URL the page "your turn" links open (default https://ballmonitor.com/27k/)
+//   SHIOH_FILE    where connected players' Shioh tokens are kept (default data/shioh.json)
 // See docs/hosting.md.
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import { extname, join, normalize } from 'node:path';
+import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMpStore, MpError } from '../server/mp.js';
+import { createShiohTurns } from '../server/shioh.js';
+import { seatEvents } from '../server/shiohEvents.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8027);
@@ -26,7 +31,20 @@ const types = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
-const mp = createMpStore({ dir: process.env.MP_DATA_DIR || join(root, 'data', 'mp') });
+// Players who connected 27K to Shioh (Shioh → Settings → Games) hear about their turns there.
+const mpDir = process.env.MP_DATA_DIR || join(root, 'data', 'mp');
+const shiohGameUrl = process.env.SHIOH_GAME_URL || 'https://ballmonitor.com/27k/';
+const shioh = createShiohTurns({
+    game: 'ballmonitor.com/27k',
+    file: process.env.SHIOH_FILE || join(dirname(mpDir), 'shioh.json'),   // not in mpDir: every .json there is a game
+    api: process.env.SHIOH_API || 'https://shioh.com',
+});
+const tellShioh = (rec, force = false, only = null) => {
+    for (const { playerId, event } of seatEvents(rec, shiohGameUrl)) {
+        if (!only || only === playerId) void shioh.send(playerId, event, { force });
+    }
+};
+const mp = createMpStore({ dir: mpDir, onChange: (rec) => tellShioh(rec) });
 // Month-old games are cleared at start-up and every hour after.
 setInterval(() => mp.expire(), 3600 * 1000).unref();
 
@@ -96,11 +114,26 @@ async function api(req, res, url) {
             if (parts[1] === 'games' && parts[3] === 'pitches') return sendJSON(res, 200, { pitches: mp.pitchLog(parts[2]) });
             throw new MpError(404, 'Not found.');
         }
+        // The player id is a secret: sent in a header, never in a URL.
+        const player = req.headers['x-player-id'] ?? '';
+        // Shioh: GET who this player is connected as; POST { token } connects (the browser got the
+        // token from Shioh in #shioh-connect=…); POST /off forgets it.
+        if (parts[0] === 'shioh') {
+            if (String(player).length < 8) throw new MpError(400, 'Missing player id.');
+            if (method === 'GET') return sendJSON(res, 200, { handle: shioh.linked(player) });
+            if (method === 'POST' && parts[1] === 'off') { shioh.unlink(player); return sendJSON(res, 200, { handle: null }); }
+            if (method === 'POST') {
+                const body = await readBody(req);
+                let linked;
+                try { linked = await shioh.link(player, body.token); } catch (e) { throw new MpError(400, e.message); }
+                for (const rec of mp.gamesOf(player)) tellShioh(rec, true, player);   // the games already going
+                return sendJSON(res, 200, linked);
+            }
+            throw new MpError(404, 'Not found.');
+        }
         if (parts[0] !== 'games') throw new MpError(404, 'Not found.');
         const id = parts[1];
         const action = parts[2];
-        // The player id is a secret: sent in a header, never in a URL.
-        const player = req.headers['x-player-id'] ?? '';
         if (!id && method === 'GET') return sendJSON(res, 200, { games: mp.list(player) });
         if (!id && method === 'POST') return sendJSON(res, 200, { game: mp.create({ ...(await readBody(req)), playerId: player }) });
         if (id && !action && method === 'GET') return sendJSON(res, 200, { game: mp.get(id, player, { league: url.searchParams.has('full') }) });

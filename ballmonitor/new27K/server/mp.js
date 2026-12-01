@@ -45,7 +45,8 @@ const cleanName = (n) => String(n ?? '').trim().slice(0, 24) || 'Player';
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
 
-export function createMpStore({ dir, now = () => Date.now() } = {}) {
+// `onChange(rec)` runs after every saved change (tools/serve.js tells Shioh about turns with it).
+export function createMpStore({ dir, now = () => Date.now(), onChange = null } = {}) {
     mkdirSync(dir, { recursive: true });
     const games = new Map();
     const formulas = new Map();      // game id -> compiled FormulaSet
@@ -62,6 +63,9 @@ export function createMpStore({ dir, now = () => Date.now() } = {}) {
         const file = join(dir, `${rec.id}.json`);
         writeFileSync(file + '.tmp', JSON.stringify(rec));
         renameSync(file + '.tmp', file);
+        if (onChange) {
+            try { onChange(rec); } catch (e) { console.error('mp onChange:', e); }
+        }
     }
 
     function find(idOrCode) {
@@ -213,6 +217,11 @@ export function createMpStore({ dir, now = () => Date.now() } = {}) {
 
     return {
         expire,
+
+        // A player's games as stored (for telling Shioh about them when the player connects).
+        gamesOf(playerId) {
+            return [...games.values()].filter((g) => seatsOf(g, playerId).length);
+        },
 
         // body: { playerId, name, level, innings, timeLimit (seconds or null),
         //         side ('home' | 'away' | 'random'), both (both seats),

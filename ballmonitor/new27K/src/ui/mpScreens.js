@@ -13,6 +13,7 @@ import { playerName, shortName, teamName } from '../engine/league.js';
 import { rates, statObj } from '../engine/pitchStats.js';
 import { esc } from './storage.js';
 import { CONFIG } from '../config.js';
+import { shiohDisconnect } from './shioh.js';
 
 const TIME_LIMITS = [
     [0, 'No limit'], [120, '2 minutes'], [300, '5 minutes'], [900, '15 minutes'],
@@ -41,7 +42,8 @@ export function renderMultiplayer(app, args = {}) {
         app.root.innerHTML = `
         <div class="page wide mp">
             <div class="page-head"><button data-act="back">← Menu</button><h1>Multiplayer</h1>
-                ${'Notification' in window && Notification.permission === 'default' ? '<button class="small" data-act="notify">Notify me when it’s my turn</button>' : ''}</div>
+                ${'Notification' in window && Notification.permission === 'default' ? '<button class="small" data-act="notify">Notify me when it’s my turn</button>' : ''}
+                ${app.prefs.shiohHandle ? `<span class="muted" style="font-size:12px">Turns go to Shioh as @${esc(app.prefs.shiohHandle)}</span><button class="small" data-act="shioh-off">Disconnect</button>` : ''}</div>
             <div class="mp-error-slot">${errorHTML()}</div>
             <div class="cols-2">
                 <div>
@@ -183,6 +185,7 @@ export function renderMultiplayer(app, args = {}) {
         switch (btn.dataset.act) {
             case 'back': app.go('menu'); break;
             case 'notify': Notification.requestPermission().then(draw); break;
+            case 'shioh-off': shiohDisconnect(app).then(draw); break;
             case 'join': {
                 const name = needName();
                 const code = app.root.querySelector('#mp-code').value.trim();
