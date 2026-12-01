@@ -12,6 +12,8 @@ function open() {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
     });
+    // a failed open isn't kept: the next try opens again
+    dbPromise.catch(() => { dbPromise = null; });
     return dbPromise;
 }
 

@@ -1,5 +1,5 @@
 /*
- * Inline Math stylesheet. Everything is under .mv; colours are left to the page.
+ * Inline Math stylesheet. Everything is under .mv; colors are left to the page.
  *
  * The numbers marked "metric" must match the constants at the top of
  * src/layout.js (line-height 1, bar 0.06em, gap 0.1em); everything else can
@@ -10,7 +10,7 @@
  *   .mv-var .mv-num .mv-word   variables, numbers, function names
  *   .mv-op-frac .mv-op-pow …   a kind of operation
  *   .mv-hl                     the class highlight() adds
- *   --mv-hl                    highlight colour
+ *   --mv-hl                    highlight color
  */
 
 .mv {
@@ -31,10 +31,11 @@
 
 /* ---- letters and signs -------------------------------------------------- */
 .mv-var { font-style: italic; padding-right: 0.03em; }
-.mv-num, .mv-word, .mv-name, .mv-ord, .mv-text, .mv-d { font-style: normal; }
+.mv-num, .mv-word, .mv-name, .mv-ord, .mv-text, .mv-d, .mv-conj { font-style: normal; }
 .mv-prime { margin-left: 0.04em; }
 .mv-bin { margin: 0 0.22em; }
 .mv-rel { margin: 0 0.28em; }
+.mv-conj { margin: 0 0.6em; }   /* x = 2 or x = 3 */
 .mv-punct { margin-right: 0.17em; }
 .mv-sign { margin-right: 0.04em; }
 .mv-times { display: inline-block; width: 0.06em; }
@@ -69,8 +70,10 @@
 
 /* ---- radicals (metric: border and padding-top) ----------------------------- */
 .mv-sqrt { display: inline-block; white-space: nowrap; }
-.mv-hook { display: inline-block; overflow: visible; margin-left: 0.05em; }
-.mv-radicand { display: inline-block; border-top: 0.06em solid currentColor; padding: 0.1em 0.1em 0 0.06em; }
+.mv-radicand { display: inline-block; position: relative; border-top: 0.06em solid currentColor; padding: 0.1em 0.1em 0 0.06em; }
+/* the hook, in the radicand's left margin (layout.js sets its width and that margin): from the bar's center
+   (just below the middle of the 0.06em border above the box) to the bottom of what it holds, so the tip always meets the bar */
+.mv-hook { position: absolute; top: -0.02em; height: calc(100% + 0.02em); overflow: visible; }   /* a hair below the center: never above the bar */
 .mv-rootindex { display: inline-block; margin: 0 -0.32em 0 0.12em; }
 
 /* ---- delimiters: drawn at the full height of what they enclose -------------- */
@@ -87,6 +90,15 @@ span.mv-delim { width: 0.16em; border: 0 solid currentColor; box-sizing: border-
 .mv-delim.mv-rfloor { border-width: 0 0.06em 0.06em 0; }
 .mv-delim.mv-lceil { border-width: 0.06em 0 0 0.06em; }
 .mv-delim.mv-rceil { border-width: 0.06em 0.06em 0 0; }
+/* around one line: inline, placed from the baseline like a typed bracket (0.25em below it, 0.75em above),
+   not stretched over the line box, which sits higher or lower in every font; the margins keep the widths */
+.mv-fence-line > .mv-delim { position: static; display: inline-block; vertical-align: -0.25em; height: 1em; }
+.mv-fence-line > svg.mv-delim-l { margin: 0 0.07em 0 0.03em; }
+.mv-fence-line > svg.mv-delim-r { margin: 0 0.03em 0 0.07em; }
+.mv-fence-line > span.mv-delim-l { margin: 0 0.08em 0 0.06em; }
+.mv-fence-line > span.mv-delim-r { margin: 0 0.06em 0 0.08em; }
+.mv-fence-line > .mv-delim.mv-vert.mv-delim-l { margin: 0 0.11em 0 0.07em; }
+.mv-fence-line > .mv-delim.mv-vert.mv-delim-r { margin: 0 0.07em 0 0.11em; }
 
 /* ---- shapes ----------------------------------------------------------------- */
 .mv svg { overflow: visible; }
@@ -98,19 +110,51 @@ span.mv-delim { width: 0.16em; border: 0 solid currentColor; box-sizing: border-
 /* ---- piecewise ------------------------------------------------------------- */
 .mv-cases { display: inline-grid; grid-template-columns: auto auto; column-gap: 1em; row-gap: 0.25em; align-items: baseline; text-align: left; margin: 0 0.1em; }
 .mv-case-value, .mv-case-cond { display: block; }
+.mv-matrix { display: inline-grid; column-gap: 0.8em; row-gap: 0.3em; align-items: baseline; justify-items: center; margin: 0 0.15em; }
+.mv-matrix-row { display: contents; }
+.mv-matrix-cell { display: block; }
 
 /* ---- decorations: \boxed \cancel \overline \vec … --------------------------- */
 .mv-boxed { display: inline-block; border: 0.06em solid currentColor; padding: 0.16em 0.2em; }
-.mv-over { display: inline-block; border-top: 0.06em solid currentColor; padding-top: 0.08em; }
+.mv-over { display: inline-block; position: relative; padding-top: 0.14em; }
+.mv-over::before { content: ''; position: absolute; left: 0; right: 0; top: 0.21em; border-top: 0.06em solid currentColor; }   /* metric */
+.mv-over-low::before { top: 0.48em; }
 .mv-underline { display: inline-block; border-bottom: 0.06em solid currentColor; padding-bottom: 0.06em; }
-.mv-cancel { display: inline-block; background: linear-gradient(to top right, transparent calc(50% - 0.04em), currentColor calc(50% - 0.03em), currentColor calc(50% + 0.03em), transparent calc(50% + 0.04em)); }
+.mv-cancel { display: inline-block; position: relative; }
+.mv-cancel-line { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .mv-accent { display: inline-block; position: relative; padding-top: 0.3em; }
-.mv-accent-mark { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-size: 0.7em; line-height: 0.6; }
+.mv-accent-mark { position: absolute; top: -0.27em; left: 0; right: 0; text-align: center; font-size: 0.7em; line-height: 0.6; }   /* metric: measured over F, h, A */
+/* ˆ ˜ ˙ ¨ are spacing marks that sit high in their em: full size, pulled down onto the letter */
+.mv-accent-hat, .mv-accent-widehat, .mv-accent-tilde, .mv-accent-dot, .mv-accent-ddot { font-size: 1em; line-height: 1; top: 0.02em; }
+/* over an italic letter the mark leans with it, right of the box's center */
+.mv-accent:has(> .mv-var) > .mv-accent-mark { transform: translateX(0.1em); }
+/* a letter with no ascender (x, u, α; layout.js adds -low): the mark comes down to its top */
+.mv-accent-low > .mv-accent-mark { top: 0.08em; }
+.mv-accent-low > .mv-accent-hat, .mv-accent-low > .mv-accent-widehat, .mv-accent-low > .mv-accent-tilde, .mv-accent-low > .mv-accent-dot, .mv-accent-low > .mv-accent-ddot { top: 0.31em; }
 
 /* ---- interaction -------------------------------------------------------------- */
 .mv-hl { background: var(--mv-hl, rgba(255, 200, 0, 0.35)); box-shadow: 0 0 0 0.08em var(--mv-hl, rgba(255, 200, 0, 0.35)); }
+/* Windows high contrast (and other forced colors) drops backgrounds and shadows: outline a highlight instead */
+@media (forced-colors: active) {
+  .mv-hl { outline: 0.08em solid Highlight; outline-offset: 0.04em; }
+}
 .mv-clickable .mv-n { cursor: pointer; }
+.mv-editable .mv-n:hover { outline: 1px dashed rgba(0, 0, 0, 0.25); }
+/* the box editing a part in place (view.editable, or a Markdown textbox variable) */
+.mv-edit { transform: translateY(-50%); z-index: 1000; box-sizing: content-box; padding: 0.1em 0.35em; font-family: inherit;
+  border: 1px solid #1a5fb4; border-radius: 0.25em; background: #fff; color: #111; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+.mv-edit[aria-invalid="true"] { border-color: #c33; outline: 2px solid #c33; }
+/* the live region a view announces steps through ({ announce: true }): read, never seen */
+.mv-sr-only, .mv-sr-math { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .mv-clickable .mv-n:hover { outline: 1px dashed rgba(0, 0, 0, 0.25); }
+/* the keyboard: the expression is one tab stop, and the part the arrow keys are on is ringed */
+.mv[tabindex]:focus-visible { outline: 0.1em solid #1a5fb4; outline-offset: 0.12em; }
+.mv[tabindex]:focus .mv-focus { outline: 0.1em solid #1a5fb4; outline-offset: 0.06em; border-radius: 0.1em; }
+/* while a part is ringed, the whole expression's ring steps back so the part is the one that stands out */
+.mv[tabindex]:focus-visible:has(.mv-focus) { outline: 1px dashed #1a5fb4; }
+@media (forced-colors: active) {
+  .mv[tabindex]:focus-visible, .mv[tabindex]:focus .mv-focus { outline-color: Highlight; }
+}
 
 /* ---- steps (stepsHTML from '@mathzetta/inlinemath/cas') ---------------------------------------- */
 .mv-steps { margin: 0; padding-left: 1.6em; }
@@ -120,8 +164,16 @@ span.mv-delim { width: 0.16em; border: 0 solid currentColor; box-sizing: border-
 .mv-step-arrow { color: #888; }
 .mv-step-why { margin: 0.1em 0 0; font-size: 0.9em; color: #444; }
 
-/* ---- Markdown with maths (markdownToHTML from '@mathzetta/inlinemath/markdown') ------------------- */
+/* ---- Markdown with math (markdownToHTML from '@mathzetta/inlinemath/markdown') ------------------- */
 .mv-md-math { display: inline-block; vertical-align: middle; }
 .mv-md-display { display: block; text-align: center; margin: 0.6em 0; overflow-x: auto; }
 .mv-md-block { margin: 0.8em 0; }
 .mv-md-error code { background: rgba(200, 60, 0, 0.08); color: #a33; border-bottom: 1px dotted #a33; }
+/* saved variables: $A := 2+2$ draws A ≔ 2 + 2; $A := [[…]]$ an input that sets A */
+.mv-md-input-def { display: inline-flex; align-items: center; gap: 0.3em; }
+.mv-md-assign { margin: 0 0.1em; }
+.mv-md-input { font: inherit; font-size: 0.9em; }
+input.mv-md-textbox { font-family: inherit; padding: 0.05em 0.3em; field-sizing: content; min-width: 3ch; }
+input.mv-md-textbox[aria-invalid="true"] { outline: 2px solid #c33; outline-offset: 1px; }
+input.mv-md-slider { vertical-align: middle; }
+.mv-md-output { font-variant-numeric: tabular-nums; min-width: 2ch; }

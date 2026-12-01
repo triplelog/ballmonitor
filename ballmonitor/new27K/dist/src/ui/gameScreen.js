@@ -18,7 +18,7 @@ import { checkAchievements, ACHIEVEMENT_BY_ID } from '../engine/achievements.js'
 import { evaluateChallenge, evaluateChallengeAtEnd } from '../engine/challenges.js';
 import { recordAchievement, recordChallenge, challengeRecords } from './progress.js';
 import { starsHTML, playChallenge } from './challengesScreen.js';
-import { mpApi, timeLeft } from './mpClient.js';
+import { mpApi, timeLeft, serverNow } from './mpClient.js';
 import { PID } from '../engine/career.js';
 import { aiPickReliever } from '../engine/ai.js';
 import { catcherAdvice, callPitch } from '../engine/advice.js';
@@ -113,10 +113,9 @@ export function renderGame(app, args) {
                 ${autoBatFixed ? '' : `<label class="toggle" title="When your team bats: sim the whole half-inning, or manage each batter yourself"><input type="checkbox" id="t-autobat" ${autoBat() ? 'checked' : ''}> Auto-bat</label>`}
                 <label class="toggle"><input type="checkbox" id="t-sound" ${(prefs.sound ?? true) ? 'checked' : ''}> Sound</label>
                 <label class="toggle">Pitch clock <select id="t-clock">
-                    <option value="press" ${clockMode() === 'press' ? 'selected' : ''}>starts at Pitch</option>
-                    <option value="continuous" ${clockMode() === 'continuous' ? 'selected' : ''}>runs between pitches</option>
+                    <option value="press" ${clockMode() === 'press' ? 'selected' : ''}>on</option>
                     <option value="off" ${clockMode() === 'off' ? 'selected' : ''} ${clockRequired ? 'disabled' : ''}>${clockRequired ? 'off (not in Pitch Clock Panic)' : 'off'}</option>
-                </select> <select id="t-clock-secs" title="Seconds on the pitch clock">
+                </select> <select id="t-clock-secs" title="Seconds on the pitch clock" ${clockRequired ? 'disabled' : ''}>
                     ${CLOCK_SECONDS.map((n) => `<option value="${n}" ${n === clockSeconds() ? 'selected' : ''}>${n} s</option>`).join('')}
                 </select></label>
                 <span class="spacer"></span>
@@ -396,7 +395,7 @@ export function renderGame(app, args) {
         if (!userKey) return '';
         const side = game.side(userKey);
         // Challenges built around one pitcher ("no help is coming") have no bullpen.
-        const canChange = game.isUserPitching() && ui.mode === 'ready' && !career && !challenge?.pitcher;
+        const canChange = game.isUserPitching() && ['ready', 'aiming'].includes(ui.mode) && !career && !challenge?.pitcher && !challenge?.noBullpen;
         const rows = game.team(userKey).pitchers.map((id) => {
             const p = league.players[id];
             const resting = (side.unavailable ?? []).includes(id);
@@ -484,7 +483,7 @@ export function renderGame(app, args) {
         else if (game.state.over) showFinal();
         else if (career && !game.state.over && ui.mode === 'ready' && game.isUserPitching() && careerOut()) careerSimRest();
         else if (career) careerHookCheck();
-        else if (ui.mode === 'ready' && game.isUserPitching() && game.mustChangePitcher(userKey)) showForcedChange();
+        else if (ui.mode === 'ready' && game.isUserPitching() && game.mustChangePitcher(userKey, true)) showForcedChange();
         maybeStartClock();
         maybeCall();
         if (!prefs.seenHelp && !mp && !game.state.over && game.isUserPitching() && ui.mode === 'ready' && !$('#overlay').innerHTML) showHelp(true);
@@ -495,8 +494,8 @@ export function renderGame(app, args) {
     // disturbing what was underneath. The clock waits while it is open.
     function showHelp(first = false) {
         if (ui.mode === 'sending') return;
-        if (ui.mode === 'aiming') ui.mode = 'ready';   // the zone stops; it starts again when help closes
-        ui.help = true;
+        ui.help = true;   // the zone and the clock wait where they are until help closes (no fresh start)
+        ui.touchAim = false;
         if (!prefs.seenHelp) { prefs.seenHelp = true; app.savePrefs(); }
         $('#help-layer').innerHTML = helpHTML({ first });
         $('#help-layer button.primary')?.focus({ preventScroll: true });
@@ -504,18 +503,27 @@ export function renderGame(app, args) {
     function closeHelp() {
         ui.help = false;
         $('#help-layer').innerHTML = '';
+        if (ui.mode === 'aiming') {
+            // no free freeze-frame: the zone jumps to a new spot (as fast as it was) and a click
+            // made while closing doesn't throw
+            const t = zone.t;
+            zone.start(game.situationScope());
+            zone.t = t;
+            ui.aimStartedAt = performance.now();
+        }
     }
 
     function showFinal() {
         const st = game.state;
-        const winner = game.team(st.winner);
+        const winner = st.winner ? game.team(st.winner) : null;   // none: a multiplayer game cancelled before anyone joined
         const userWon = userKey === st.winner;
+        const how = st.endedBy === 'resigned' ? ' (the other side resigned)' : st.endedBy === 'called' ? ' (game called: under these rules it would never end)' : '';
         const pitching = boxScore();
         $('#overlay').innerHTML = `
             <div class="overlay"><div class="panel">
-                <h2>${userWon ? 'You win!' : 'Tough loss.'}</h2>
+                <h2>${!winner ? 'Game cancelled' : userWon ? 'You win!' : 'Tough loss.'}</h2>
                 <div class="final-score">${game.team('away').abbr} ${st.score.away}, ${game.team('home').abbr} ${st.score.home}</div>
-                <div class="muted" style="margin-bottom:12px">${esc(winner.city)} ${esc(winner.name)} win${st.inning > st.settings.innings ? ` in ${st.inning}` : ''}.</div>
+                <div class="muted" style="margin-bottom:12px">${winner ? `${esc(winner.city)} ${esc(winner.name)} win${st.inning > st.settings.innings ? ` in ${st.inning}` : ''}${how}.` : 'Nobody joined before it was cancelled.'}</div>
                 ${pitching}
                 <div class="row-actions">
                     <button data-act="menu">Main menu</button>
@@ -672,6 +680,8 @@ export function renderGame(app, args) {
             adoptView(await mpApi.action(mp.record.id, { version: mp.record.version, action: { type: 'changePitcher', pitcherId: id } }));
             ui.mpChanging = false;
             ui.pitchIdx = 0;
+            if (ui.mode === 'aiming') { ui.mode = 'ready'; ui.clock = null; }   // the zone starts over for the new pitcher
+            ui.touchAim = false;
             $('#overlay').innerHTML = '';
             refreshAll();
         } catch (e) {
@@ -738,6 +748,7 @@ export function renderGame(app, args) {
         mpPoll = setInterval(async () => {
             try {
                 const rec = await mpApi.get(mp.record.id);
+                if (left) return;   // the answer came after the player went elsewhere
                 if (rec.version !== mp.record.version) app.go('mpGame', { id: rec.id });
             } catch { /* try again next time */ }
         }, 3000);
@@ -765,7 +776,7 @@ export function renderGame(app, args) {
     // spot is ringed on the zone. Shake him off for another pitch, or pick a
     // pitch yourself and he sets the spot for it.
     function maybeCall() {
-        if (!catcherCalls() || ui.call || ui.mode !== 'ready' || !game.isUserPitching() || ui.challengeResult || $('#overlay').innerHTML) return;
+        if (!catcherCalls() || ui.call || !['ready', 'aiming'].includes(ui.mode) || !game.isUserPitching() || ui.challengeResult || $('#overlay').innerHTML) return;
         makeCall({});
         renderPitcherPanel();
     }
@@ -973,21 +984,24 @@ export function renderGame(app, args) {
     }
 
     // ---------- actions ----------
+    const AIM_GUARD_MS = 350;
     function zoneCanStart() {
         return game.isUserPitching() && !game.state.over && !ui.challengeResult && !ui.mpStale && !(mp && !mp.myTurn)
             && !ui.visit && !ui.help && !$('#overlay').innerHTML && !(career && careerOut())
-            && !(!career && game.mustChangePitcher(userKey));
+            && !(!career && game.mustChangePitcher(userKey, true));
     }
     function startAiming() {
         if (ui.mode !== 'ready' || !game.isUserPitching() || ui.challengeResult || ui.mpStale) return;
         if (mp && !mp.myTurn) return;
         if (ui.visit || ui.help) return;
         if (career && (careerOut() || $('#overlay').innerHTML)) return;
-        if (!career && game.mustChangePitcher(userKey)) { showForcedChange(); return; }
+        if (!career && game.mustChangePitcher(userKey, true)) { showForcedChange(); return; }
         const scope = game.situationScope();
         zone.start(scope);
+        zone.tMax = clockSeconds();   // the zone stops speeding up after a clock's worth of waiting
         if (clockMode() === 'press' && !ui.clock) ui.clock = startClock();
         ui.mode = 'aiming';
+        ui.aimStartedAt = performance.now();
         ui.markers = null;
         renderPitcherPanel();
         renderHint();
@@ -997,7 +1011,7 @@ export function renderGame(app, args) {
     // runs it from the end of the last pitch, 'off' has none. The Pitch
     // Clock Panic challenge always has one.
     function clockMode() {
-        const mode = prefs.clockMode ?? 'press';
+        const mode = prefs.clockMode === 'off' ? 'off' : 'press';   // an old 'continuous' is 'press' now
         return challenge?.id === 'clock' && mode === 'off' ? 'press' : mode;
     }
     function startClock() {
@@ -1008,9 +1022,18 @@ export function renderGame(app, args) {
     function maybeStartClock() {
         if (clockMode() === 'continuous' && !ui.clock && ui.mode === 'ready' && game.isUserPitching() && !ui.challengeResult) ui.clock = startClock();
     }
+    // The clock setting changed: it applies to the pitch being aimed, too.
+    function restartClock() {
+        if (!['ready', 'aiming'].includes(ui.mode)) return;
+        const used = ui.clock ? ui.clock.total - ui.clock.left : 0;
+        ui.clock = ui.mode === 'aiming' && clockMode() !== 'off' && game.isUserPitching() ? startClock() : null;
+        if (ui.clock) ui.clock.left = Math.max(0.1, ui.clock.total - used);   // no refill from flipping the setting
+        zone.tMax = clockSeconds();
+    }
     const clockPaused = () => !!$('#overlay').innerHTML || ui.help || !game.isUserPitching() || ui.challengeResult;
 
     function release(pt) {
+        if (ui.mpChanging) return;   // a pitching change is on its way to the server
         if (ui.mode !== 'aiming' && !(ui.mode === 'ready' && !pt)) return;
         const opts = { pitchIdx: ui.pitchIdx, effort: ui.effort, moveEffort: ui.moveEffort, t: zone.t, clockLeft: ui.clock?.left ?? null };
         ui.clock = null;
@@ -1117,6 +1140,7 @@ export function renderGame(app, args) {
     }
 
     // ---------- loop ----------
+    let left = false;   // this screen was left: late answers from the server are dropped
     let raf = 0;
     let last = performance.now();
     function frame(now) {
@@ -1133,7 +1157,7 @@ export function renderGame(app, args) {
         // is in the way (a window, the catcher's visit, a forced pitching change, the game over).
         if (ui.mode === 'ready' && zoneCanStart()) startAiming();
         if (ui.mode === 'aiming') {
-            zone.update(dt);
+            if (!ui.help) zone.update(dt);
         } else if (ui.mode === 'playback') {
             if (!ui.current) nextInQueue();
             const c = ui.current;
@@ -1224,7 +1248,12 @@ export function renderGame(app, args) {
         } else if (btn.dataset.relieve && mp) {
             mpChangePitcher(Number(btn.dataset.relieve));
         } else if (btn.dataset.relieve) {
+            if (!['ready', 'aiming'].includes(ui.mode)) return;
             game.changePitcher(userKey, Number(btn.dataset.relieve));
+            // time is called: the zone and the clock start over for the new pitcher
+            ui.mode = 'ready';
+            ui.clock = null;
+            ui.touchAim = false;
             ui.pitchIdx = 0;
             ui.call = null;
             ui.plan = null;
@@ -1293,7 +1322,7 @@ export function renderGame(app, args) {
             app.savePrefs();
             e.target.blur();
             if (!prefs.catcherCalls) { ui.call = null; ui.plan = null; }
-            if (ui.mode === 'ready') { maybeCall(); renderPitcherPanel(); }
+            if (['ready', 'aiming'].includes(ui.mode)) { maybeCall(); renderPitcherPanel(); }
         } else if (e.target.id === 't-autobat') {
             prefs.autoBat = e.target.checked;
             app.savePrefs();
@@ -1307,7 +1336,7 @@ export function renderGame(app, args) {
             prefs.clockSeconds = Number(e.target.value);
             app.savePrefs();
             e.target.blur();
-            if (ui.mode === 'ready') { ui.clock = null; maybeStartClock(); }
+            restartClock();
         } else if (map[e.target.id]) {
             prefs[map[e.target.id]] = e.target.checked;
             app.savePrefs();
@@ -1316,7 +1345,7 @@ export function renderGame(app, args) {
             prefs.clockMode = e.target.value;
             app.savePrefs();
             e.target.blur();
-            if (ui.mode === 'ready') { ui.clock = null; maybeStartClock(); }
+            restartClock();
         }
     };
     // Mouse: click to throw. Touch: put a finger down to aim, drag to adjust
@@ -1336,8 +1365,10 @@ export function renderGame(app, args) {
         if (ui.mode === 'aiming' && e.pointerType === 'touch') {
             ui.touchAim = true;
             canvas.setPointerCapture?.(e.pointerId);
-        } else if (ui.mode === 'aiming') release(ui.mouse);
-        else if (ui.mode === 'playback') skip();
+        } else if (ui.mode === 'aiming') {
+            // a click just after the zone starts was meant to skip the last result, not to throw
+            if (performance.now() - (ui.aimStartedAt ?? 0) >= AIM_GUARD_MS) release(ui.mouse);
+        } else if (ui.mode === 'playback') skip();
         else if (ui.mode === 'ready' && game.isUserPitching()) startAiming();
     };
     const skip = () => {
@@ -1399,14 +1430,15 @@ export function renderGame(app, args) {
         if (!el) return;
         const deadline = Number(el.dataset.deadline);
         el.textContent = timeLeft(deadline);
-        el.classList.toggle('low', deadline - Date.now() < 30000);
-        if (mp.myTurn && Date.now() > deadline + 1000 && !ui.mpStale) {
+        el.classList.toggle('low', deadline - serverNow() < 30000);
+        if (mp.myTurn && serverNow() > deadline + 1000 && !ui.mpStale) {
             ui.mpStale = new Error('Time ran out for this half.');
-            mpPending.then(() => mpApi.get(mp.record.id)).finally(() => showMpStale(ui.mpStale));
+            mpPending.then(() => mpApi.get(mp.record.id)).finally(() => { if (!left) showMpStale(ui.mpStale); });
         }
     }, 1000) : 0;
 
     return () => {
+        left = true;
         cancelAnimationFrame(raf);
         clearInterval(mpPoll);
         clearInterval(mpTicker);

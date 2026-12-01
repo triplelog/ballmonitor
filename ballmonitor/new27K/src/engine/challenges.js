@@ -134,6 +134,7 @@ export const CHALLENGES = [
         id: 'fumes', tier: 'Quick', icon: '🥵', name: 'Running on Fumes',
         desc: 'Your ace is out of gas in the eighth, up by two. No help is coming. Get three outs before the lead is gone.',
         start: { inning: 8, lead: 2, fatigue: 0.95 },
+        noBullpen: true,   // "no help is coming": the Bullpen tab can't bring anyone in
         stars: ['Hold the lead', 'No runs', '1-2-3'],
         check(t, r, g) {
             if (lead(g) <= 0) return fail('The lead is gone.');

@@ -226,6 +226,8 @@ export function recordCareerGame(career, F, g, game) {
     return outing;
 }
 
+const STAMINA_MAX = 120;
+
 // ---- training ----
 // what: { field: 'velo' | 'control' | 'move' | 'stamina', pitch?: index }
 export function trainCost(career, F, what) {
@@ -233,12 +235,19 @@ export function trainCost(career, F, what) {
     return Math.round(F.eval('trainingCost', { ...NEUTRAL_SCOPE, current: what.field === 'stamina' ? current * 0.6 + 20 : current, age: career.age }));
 }
 
+// The highest a rating trains to (stamina: the same cap the off-season keeps it under).
+export const trainCap = (what) => (what.field === 'stamina' ? STAMINA_MAX : 99);
+export function atCap(career, what) {
+    const target = what.pitch != null ? career.pitcher.pitches[what.pitch] : career.pitcher;
+    return target[what.field] >= trainCap(what);
+}
+
 export function train(career, F, what) {
     const cost = trainCost(career, F, what);
-    if (career.xp < cost) return { ok: false, cost };
+    if (career.xp < cost || atCap(career, what)) return { ok: false, cost };   // no XP spent at the cap
     career.xp -= cost;
     const target = what.pitch != null ? career.pitcher.pitches[what.pitch] : career.pitcher;
-    target[what.field] = Math.min(what.field === 'stamina' ? 130 : 99, target[what.field] + 1);
+    target[what.field] = Math.min(trainCap(what), target[what.field] + 1);
     // A pitcher's overall ratings follow his pitches.
     if (what.pitch != null) syncCore(career);
     refreshInSeason(career);
@@ -259,7 +268,8 @@ export function learnPitch(career, F, type) {
     if (career.xp < cost || !learnable(career).includes(type) || career.pitcher.pitches.length >= 6) return { ok: false, cost };
     career.xp -= cost;
     const p = career.pitcher;
-    career.pitcher.pitches.push({ type, velo: p.velo - 6, control: p.control - 8, move: p.move - 6 });
+    // a new pitch starts a little behind his others, never under the scale's floor
+    career.pitcher.pitches.push({ type, velo: Math.max(20, p.velo - 6), control: Math.max(20, p.control - 8), move: Math.max(20, p.move - 6) });
     refreshInSeason(career);
     return { ok: true, cost };
 }
@@ -356,7 +366,7 @@ function grow(career, points) {
     const add = (o, f, v) => { o[f] = Math.max(20, Math.min(99, Math.round((o[f] + v) * 10) / 10)); };
     for (const f of ['velo', 'control', 'move']) add(p, f, points);
     for (const x of p.pitches) for (const f of ['velo', 'control', 'move']) add(x, f, points);
-    p.stamina = Math.max(30, Math.min(120, Math.round(p.stamina + points * 1.8)));
+    p.stamina = Math.max(30, Math.min(STAMINA_MAX, Math.round(p.stamina + points * 1.8)));
     for (const f of ['velo', 'control', 'move']) p[f] = Math.round(p[f]);
     for (const x of p.pitches) for (const f of ['velo', 'control', 'move']) x[f] = Math.round(x[f]);
 }

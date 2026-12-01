@@ -117,9 +117,12 @@ export class Game {
         return this.team(key).pitchers.filter((id) => !s.pitchersUsed.includes(id) && !(s.unavailable ?? []).includes(id));
     }
 
-    // At the pitch limit, the pitcher must come out (if anyone is left).
-    mustChangePitcher(key = this.fieldingKey) {
+    // At the pitch limit, the pitcher must come out (if anyone is left). `finishBatter`: not
+    // in the middle of an at-bat (he finishes the batter first, as the computer's pitchers do,
+    // who are only checked before a batter).
+    mustChangePitcher(key = this.fieldingKey, finishBatter = false) {
         const st = this.pitcherStatus(key);
+        if (finishBatter && this.state.pa?.pitches?.length) return false;
         return st.pitches >= (this.state.settings.pitchLimit ?? Infinity) && this.bullpen(key).length > 0;
     }
 
@@ -632,13 +635,32 @@ export class Game {
         return this.throwPitch(choice);
     }
 
+    // Simmed play always ends. Custom formulas can make an at-bat or an inning endless (every
+    // swing a foul; every batter on base): past these limits the game is called, with the
+    // score as it stands. Far beyond anything real rules produce (the longest at-bats run about
+    // 20 pitches; SIM_LIMITS in this file).
     simPlateAppearance() {
         const results = [];
+        const st = this.state;
+        const halfKey = `${st.inning}${st.half}`;
+        if (this._simHalf !== halfKey) { this._simHalf = halfKey; this._simBatters = 0; }
+        this._simBatters += 1;
         let r;
         do {
             r = this.aiPitch();
             results.push(r);
-        } while (!r.paEnded);
+            if (!r.paEnded && !st.over && (st.pa.pitches.length >= SIM_LIMITS.pitchesPerBatter
+                || this._simBatters > SIM_LIMITS.battersPerHalf || st.inning > SIM_LIMITS.innings)) {
+                this.log('Game called: under these rules it would never end.', 'info');
+                this.finish('called');
+                r.paEnded = r.halfEnded = r.gameOver = true;
+            }
+        } while (!r.paEnded && !st.over);
+        if (!st.over && (this._simBatters > SIM_LIMITS.battersPerHalf || st.inning > SIM_LIMITS.innings)) {
+            this.log('Game called: under these rules it would never end.', 'info');
+            this.finish('called');
+            r.halfEnded = r.gameOver = true;
+        }
         return results;
     }
 
@@ -676,6 +698,9 @@ export class Game {
         st.log.push({ inning: st.inning, half: st.half, text, kind });
     }
 }
+
+// Where a simmed game is called off (simPlateAppearance).
+export const SIM_LIMITS = { pitchesPerBatter: 150, battersPerHalf: 150, innings: 60 };
 
 export function ordinal(n) {
     const s = ['th', 'st', 'nd', 'rd'];

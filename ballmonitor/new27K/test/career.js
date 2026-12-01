@@ -56,5 +56,20 @@ const ms = performance.now() - t0;
 const tot = careerTotals(career);
 console.log(`\n${career.retired ? 'retired' : 'stopped'} at ${career.age} after ${seasons} seasons (${(ms / 1000).toFixed(1)} s simmed). Drafted: ${career.draftedIn ? `round ${career.draftedIn.round}, ${career.draftedIn.year}` : '–'}. Pro: ${tot.pro.w ?? 0}-${tot.pro.l ?? 0}, ${tot.pro.k ?? 0} K. Hall of Fame score ${hallOfFame(career)}. Last prospect score ${prospectScore(career)}. Saved size ${(JSON.stringify(career).length / 1024).toFixed(0)} KB`);
 for (const level of ['youth', 'hs', 'college', 'pro']) if (seasons >= 9 && !career.history.some((h) => h.level === level)) fail(`never played at the ${level} level`);
+// Training at the cap costs nothing and does nothing; stamina's cap is the off-season's; a new
+// pitch never starts under the scale's floor.
+{
+    const c = createCareer({ first: 'Cap', last: 'Test', throws: 'R', style: 'power', state: 'OH', city: 'Dayton', seed: 7, play: 'none' });
+    c.xp = 100000;
+    c.pitcher.pitches[0].velo = 99;
+    c.pitcher.stamina = 120;
+    const before = c.xp;
+    if (train(c, F, { field: 'velo', pitch: 0 }).ok || train(c, F, { field: 'stamina' }).ok || c.xp !== before) fail('training at the cap spent XP');
+    c.pitcher.velo = c.pitcher.control = c.pitcher.move = 22;
+    c.age = 30;
+    learnPitch(c, F, learnable(c)[0]);
+    const fresh = c.pitcher.pitches.at(-1);
+    if (Math.min(fresh.velo, fresh.control, fresh.move) < 20) fail(`a new pitch started under 20: ${JSON.stringify(fresh)}`);
+}
 console.log(problems ? `${problems} problems` : 'career checks passed');
 if (problems) process.exitCode = 1;

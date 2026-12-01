@@ -113,8 +113,7 @@ export function renderQuickSetup(app) {
                 <div class="hint">Higher difficulty makes the strike zone move faster, turn more sharply and drift farther (see the Zone formulas).</div>
                 <label for="q-clock">Pitch clock</label>
                 <select id="q-clock">
-                    <option value="press" ${(p.clockMode ?? 'press') === 'press' ? 'selected' : ''}>Starts with each pitch</option>
-                    <option value="continuous" ${p.clockMode === 'continuous' ? 'selected' : ''}>Runs continuously between pitches</option>
+                    <option value="press" ${p.clockMode !== 'off' ? 'selected' : ''}>On (starts with each pitch)</option>
                     <option value="off" ${p.clockMode === 'off' ? 'selected' : ''}>Off</option>
                 </select>
                 <label for="q-clock-secs">Clock length</label>

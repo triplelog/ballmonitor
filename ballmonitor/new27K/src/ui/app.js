@@ -134,7 +134,13 @@ const app = {
     },
 
     savePrefs() { store.save('prefs', this.prefs); },
-    saveLeague() { store.save('league', this.league); },
+    saveLeague() { if (!store.save('league', this.league)) this.warnFull(); },
+    // The browser refused a save (usually: its storage is full). Said once per visit.
+    warnFull() {
+        if (this.warnedFull) return;
+        this.warnedFull = true;
+        alert('Your browser’s storage is full, so the game couldn’t be saved. Clearing old data (or abandoning another saved game) frees room.');
+    },
     newLeague() {
         this.league = newLeague();
         slots.clear('quick');   // quick games use this league; seasons and careers have their own
@@ -146,7 +152,7 @@ const app = {
     // extra: { tracker, earned } kept with the game so achievements and
     // challenges carry on after a reload; { seasonGameId } or { careerId,
     // seasonGameId } put it in the Season or Career slot.
-    saveGame(game, extra = {}) { slots.save(game.toJSON(), extra); },
+    saveGame(game, extra = {}) { if (slots.save(game.toJSON(), extra) === false) this.warnFull(); },
     clearGame(kind) { slots.clear(kind); },
 
     go(screen, args) {
@@ -179,6 +185,8 @@ const app = {
                     this.loadCareer(saved.careerId).then((career) => {
                         if (gone) return;
                         if (!career?.season) { this.clearGame('career'); this.go('careers'); return; }
+                        // a saved start whose game already has a result (simmed meanwhile) is gone
+                        if (career.season.schedule?.find((g) => g.id === saved.seasonGameId)?.result) { this.clearGame('career'); this.go('careerHub', { id: career.id }); return; }
                         const game = new Game(career.season.league, this.F, saved.state);
                         cleanup = renderGame(this, { game, career, seasonGameId: saved.seasonGameId, tracker: saved.tracker, earned: saved.earned });
                     }).catch((e) => { if (!gone) this.storageProblem(e, 'menu'); });

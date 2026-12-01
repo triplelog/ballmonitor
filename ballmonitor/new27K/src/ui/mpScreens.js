@@ -4,7 +4,7 @@
 import { LEVELS, LEVEL_ORDER } from '../engine/levels.js';
 import { createFormulas } from '../engine/formulas.js';
 import { Game, ordinal } from '../engine/game.js';
-import { mpApi, mpIdentity, inviteLink, timeLeft, mySeats } from './mpClient.js';
+import { mpApi, mpIdentity, inviteLink, timeLeft, mySeats, serverNow } from './mpClient.js';
 import { renderGame } from './gameScreen.js';
 import { renderLineup, rating } from './screens.js';
 import { battingSide } from '../engine/pitch.js';
@@ -95,6 +95,8 @@ export function renderMultiplayer(app, args = {}) {
         if (g.status === 'waiting') {
             status = `Waiting for an opponent. Code <b class="mp-code">${g.code}</b>`;
             actions = `<button class="small" data-copy="${g.code}">Copy invite link</button><button class="small" data-resign="${g.id}">Cancel</button>`;
+        } else if (g.status === 'done' && g.cancelled) {
+            status = 'Cancelled before anyone joined';
         } else if (g.status === 'done') {
             const won = g.mine.includes(g.result.winner);
             status = both ? `Final${g.resigned ? ' (resigned)' : ''}` : `<b class="${won ? 'win' : 'loss'}">${won ? 'You won' : 'You lost'}</b>${g.resigned ? ` (${g.mine.includes(g.resigned) ? 'you resigned' : 'they resigned'})` : ''}`;
@@ -120,9 +122,14 @@ export function renderMultiplayer(app, args = {}) {
         </div>`;
     }
 
+    let gone = false;
+    let loop = 0;   // only the newest refresh() carries on (refreshNow starts another)
     async function refresh() {
+        const mine = ++loop;
         try {
-            games = await mpApi.list();
+            const list = await mpApi.list();
+            if (gone || mine !== loop) return;
+            games = list;
             error = null;
             const nowMine = new Set(games.filter((g) => g.myTurn).map((g) => g.id));
             for (const id of nowMine) {
@@ -133,6 +140,7 @@ export function renderMultiplayer(app, args = {}) {
             lastMyTurn = nowMine;
             document.title = nowMine.size ? `(${nowMine.size}) Your turn · 27K` : PAGE_TITLE;
         } catch (e) {
+            if (gone || mine !== loop) return;
             error = e.message;
             games = games ?? [];
         }
@@ -243,6 +251,7 @@ export function renderMultiplayer(app, args = {}) {
     draw();
     refresh();
     return () => {
+        gone = true;
         clearTimeout(timer);
         clearInterval(ticker);
         app.root.removeEventListener('click', onClick);
@@ -424,7 +433,7 @@ function renderMpManage(app, rec) {
     const ticker = setInterval(() => {
         const el = app.root.querySelector('#mp-left');
         if (el) el.textContent = timeLeft(Number(el.dataset.deadline));
-        if (rec.turn.deadline && Date.now() > rec.turn.deadline + 1000) app.go('mpGame', { id: rec.id });
+        if (rec.turn.deadline && serverNow() > rec.turn.deadline + 1000) app.go('mpGame', { id: rec.id });
     }, 1000);
     app.root.addEventListener('click', onClick);
     app.root.addEventListener('change', onChange);

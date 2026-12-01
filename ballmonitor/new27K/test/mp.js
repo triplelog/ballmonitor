@@ -137,6 +137,37 @@ const gone = store.expire();
 check('games untouched for a month expire; newer ones stay', gone >= 1 && !store.list(a).some((g) => g.id === kept.id) && store.list(a).some((g) => g.id === fresh.id) && !existsSync(join(dir, `${kept.id}.json`)), `expired ${gone}`);
 check('an expired game can’t be opened', errorStatus(() => store.get(kept.id, a)) === 404);
 
+// A resigned game is over in its own state too (opening it shows a final, not "their turn"),
+// and cancelling a game nobody joined has no loser.
+check('a resigned game is over, with the reason', resigned.state.over === true && resigned.state.endedBy === 'resigned' && resigned.state.winner === resigned.result.winner);
+const lonely = store.create({ playerId: a, name: 'Ann' });
+const called = store.resign(lonely.id, { playerId: a });
+check('cancelling before anyone joins is not a loss', called.status === 'done' && called.cancelled === true && called.result.winner === null && called.resigned === null);
+
+// Custom formulas under which an at-bat or an inning never ends can't hang the server:
+// the simmed seasons behind a new game are called off (engine SIM_LIMITS).
+for (const formulas of [{ swingChance: '1', contactChance: '1', foulChance: '1' }, { swingChance: '0', strikeCall: '0', hbpChance: '0' },
+    { hitChance: '1', swingChance: '1', contactChance: '1', foulChance: '0' }]) {
+    const t0 = Date.now();
+    const made = store.create({ playerId: a, name: 'Ann', formulas });
+    check(`endless rules still make a game (${Object.keys(formulas).join(', ')})`, made.status === 'waiting' && Date.now() - t0 < 20000, `${Date.now() - t0} ms`);
+    store.resign(made.id, { playerId: a });
+}
+
+// The pitch limit waits for the batter to be finished (as for the computer's pitchers).
+{
+    const two = store.create({ playerId: a, name: 'Ann', level: 'youth', both: true, manage: false });
+    const full = store.get(two.id, a, { league: true });
+    const g = new Game(full.league, createFormulas({}), { ...structuredClone(full.state) });
+    const key = g.fieldingKey;
+    g.state.settings.pitchLimit = 1;
+    g.pitcherStatus(key).pitches = 5;
+    g.state.pa.pitches = [];
+    const between = g.mustChangePitcher(key, true);
+    g.state.pa.pitches = [{}];
+    check('at the pitch limit he finishes the batter first', between === true && g.mustChangePitcher(key, true) === false && g.mustChangePitcher(key) === true);
+}
+
 rmSync(dir, { recursive: true, force: true });
 console.log(failures ? `\n${failures} failed` : '\nall multiplayer checks passed');
 if (failures) process.exitCode = 1;

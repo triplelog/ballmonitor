@@ -188,7 +188,7 @@ export function createMpStore({ dir, now = () => Date.now() } = {}) {
             createdAt: rec.createdAt, updatedAt: rec.updatedAt,
             settings: rec.settings,
             seats: Object.fromEntries(['home', 'away'].map((k) => [k, rec.seats[k] ? { name: rec.seats[k].name, mine: mine.includes(k) } : null])),
-            state, turn: rec.turn, result: rec.result ?? null, resigned: rec.resigned ?? null, timeouts: rec.timeouts ?? {},
+            state, turn: rec.turn, result: rec.result ?? null, resigned: rec.resigned ?? null, cancelled: !!rec.cancelled, timeouts: rec.timeouts ?? {},
             ...(league ? { league: rec.league } : {}),
         };
     }
@@ -206,7 +206,7 @@ export function createMpStore({ dir, now = () => Date.now() } = {}) {
             mine,
             score: { ...st.score }, inning: st.inning, half: st.half, outs: st.outs,
             turn: rec.turn, myTurn: rec.status === 'active' && !!rec.turn && mine.includes(rec.turn.key),
-            result: rec.result ?? null, resigned: rec.resigned ?? null, timeouts: rec.timeouts ?? {},
+            result: rec.result ?? null, resigned: rec.resigned ?? null, cancelled: !!rec.cancelled, timeouts: rec.timeouts ?? {},
             createdAt: rec.createdAt, updatedAt: rec.updatedAt,
         };
     }
@@ -307,7 +307,7 @@ export function createMpStore({ dir, now = () => Date.now() } = {}) {
             requireTurn(rec, body, 'pitch');
             const key = rec.turn.key;
             const game = load(rec, key);
-            if (game.mustChangePitcher(key)) throw new MpError(409, 'Pitch limit reached: bring in a reliever first.');
+            if (game.mustChangePitcher(key, true)) throw new MpError(409, 'Pitch limit reached: bring in a reliever first.');
             const pitcher = game.pitcher();
             const pitchIdx = Math.round(num(body.pitchIdx, -1));
             if (pitchIdx < 0 || pitchIdx >= pitcher.pitches.length) throw new MpError(400, 'No such pitch.');
@@ -372,12 +372,22 @@ export function createMpStore({ dir, now = () => Date.now() } = {}) {
             const mine = seatsOf(rec, body.playerId);
             if (!mine.length) throw new MpError(403, 'You are not in this game.');
             if (rec.status === 'done') return view(rec, body.playerId);
+            const waiting = rec.status === 'waiting';   // nobody joined: cancelled, not lost
             const loser = mine.length === 2 ? rec.turn?.key ?? mine[0] : mine[0];
+            const winner = loser === 'home' ? 'away' : 'home';
+            // the game itself ends, so opening it shows a final (not "their turn")
+            const game = load(rec, null);
+            if (!game.state.over) {
+                game.state.over = true;
+                game.state.endedBy = waiting ? 'cancelled' : 'resigned';
+                game.state.winner = waiting ? null : winner;
+                game.log(waiting ? 'Game cancelled before anyone joined.' : `${rec.seats[loser]?.name ?? loser} resigned.`, 'info');
+                commit(rec, game);
+            } else rec.version += 1;
             rec.status = 'done';
-            rec.resigned = loser;
-            rec.result = { winner: loser === 'home' ? 'away' : 'home', score: { ...rec.state.score }, innings: rec.state.inning };
+            if (waiting) rec.cancelled = true; else rec.resigned = loser;
+            rec.result = { winner: waiting ? null : winner, score: { ...rec.state.score }, innings: rec.state.inning };
             rec.turn = null;
-            rec.version += 1;
             save(rec);
             return view(rec, body.playerId);
         },

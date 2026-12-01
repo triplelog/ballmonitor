@@ -12,6 +12,10 @@ export class MpRequestError extends Error {
     }
 }
 
+let clockOffset = 0;
+// The time by the server's clock (as of its last answer).
+export const serverNow = () => Date.now() + clockOffset;
+
 let currentPlayer = '';
 export const setMpPlayer = (id) => { currentPlayer = id; };
 
@@ -30,6 +34,8 @@ async function call(method, path, body) {
     }
     let data = {};
     try { data = await res.json(); } catch { /* not JSON: no API here */ }
+    // The server's clock, for turn deadlines (this computer's may be minutes off).
+    if (typeof data.now === 'number') clockOffset = data.now - Date.now();
     if (!res.ok) throw new MpRequestError(res.status, data.error ?? 'Multiplayer needs the 27K server (npm run serve).', data.game);
     return data;
 }
@@ -61,7 +67,7 @@ export function inviteLink(code) {
     return `${CONFIG.invitePage || location.origin + location.pathname}#join=${code}`;
 }
 
-export function timeLeft(deadline, now = Date.now()) {
+export function timeLeft(deadline, now = serverNow()) {
     if (!deadline) return null;
     const s = Math.max(0, Math.round((deadline - now) / 1000));
     if (s >= 86400) return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;

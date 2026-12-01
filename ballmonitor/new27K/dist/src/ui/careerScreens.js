@@ -10,7 +10,7 @@ import { createRng } from '../engine/rng.js';
 import { isUserGame, teamRecord, gameLabel, makeGame } from '../engine/season.js';
 import {
     createCareer, careerName, startCareerSeason, careerStep, careerGame, markStart, recordCareerGame, finishSeason,
-    seasonLine, trainCost, train, learnable, learnPitch, pitchCost, choose, careerTotals, hallOfFame, upcoming,
+    seasonLine, trainCost, train, atCap, learnable, learnPitch, pitchCost, choose, careerTotals, hallOfFame, upcoming,
     pitcherAt, STYLES, PLAY_MODES, PID, youthRegion, prospectScore,
 } from '../engine/career.js';
 import { careerStore, CAREER_STORAGE_ERROR } from './idb.js';
@@ -174,7 +174,7 @@ function hub(app, career, args) {
         const bar = (label, v, rel, field) => `<div class="c-rating">
             <span>${label}</span><div class="c-bar"><div style="width:${Math.max(0, Math.min(100, ((v - 20) / 79) * 100))}%"></div></div>
             <b>${Math.round(v)}</b><span class="muted" title="As rated at the ${LEVEL_NAMES[level]} level">${rel}</span>
-            ${field ? `<button class="small" data-train='${JSON.stringify({ field })}' ${career.xp < trainCost(career, F, { field }) ? 'disabled' : ''}>+1 · ${trainCost(career, F, { field })}</button>` : ''}</div>`;
+            ${field ? `<button class="small" data-train='${JSON.stringify({ field })}' ${career.xp < trainCost(career, F, { field }) || atCap(career, { field }) ? 'disabled' : ''}>${atCap(career, { field }) ? 'max' : `+1 · ${trainCost(career, F, { field })}`}</button>` : ''}</div>`;
         const learn = learnable(career);
         const cost = pitchCost(career, F);
         return `<div class="panel">
@@ -185,7 +185,7 @@ function hub(app, career, args) {
             <h3 style="margin-top:10px">Pitches</h3>
             <table class="grid c-pitches"><tr><th>Pitch</th><th class="r">Velo</th><th class="r">Move</th><th class="r">Ctrl</th></tr>
             ${p.pitches.map((x, i) => `<tr><td><span class="swatch" style="background:${PITCH_TYPES[x.type].color}"></span>${esc(x.type)}</td>
-                ${['velo', 'move', 'control'].map((f) => { const c = trainCost(career, F, { field: f, pitch: i }); return `<td class="r">${x[f]} <button class="small" data-train='${JSON.stringify({ field: f, pitch: i })}' ${career.xp < c ? 'disabled' : ''} title="${c} XP">+</button></td>`; }).join('')}</tr>`).join('')}
+                ${['velo', 'move', 'control'].map((f) => { const c = trainCost(career, F, { field: f, pitch: i }); return `<td class="r">${x[f]} <button class="small" data-train='${JSON.stringify({ field: f, pitch: i })}' ${career.xp < c || atCap(career, { field: f, pitch: i }) ? 'disabled' : ''} title="${atCap(career, { field: f, pitch: i }) ? 'As high as it goes' : `${c} XP`}">+</button></td>`; }).join('')}</tr>`).join('')}
             </table>
             <div class="muted" style="font-size:11px">Each upgrade costs about ${trainCost(career, F, { field: 'velo', pitch: 0 })} XP, more at higher ratings (see the Career formulas).</div>
             <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
@@ -323,6 +323,15 @@ function hub(app, career, args) {
     const save = () => app.saveCareer();
 
     // Sim in small chunks so the page stays responsive.
+    // A start being played (saved in the career slot) is given up before it is simmed, so a
+    // bad outing can't be quietly re-rolled and no orphan game is left behind (as in Season).
+    function dropSavedStart() {
+        if (app.savedGame('career')?.careerId !== career.id) return true;
+        if (!confirm('Your start in progress will be simmed from the beginning instead. Continue?')) return false;
+        app.clearGame('career');
+        return true;
+    }
+
     function runSim(until, label) {
         const season = s();
         const total = Math.max(1, season.schedule.filter((g) => !g.result).length);
@@ -382,8 +391,9 @@ function hub(app, career, args) {
             case 'learn': learnPitch(career, F, app.root.querySelector('#c-learn').value); save(); draw(); break;
             case 'to-start': runSim('start', 'Simming to his next start…'); break;
             case 'to-playable': runSim('playable', 'Simming to the next start you pitch…'); break;
-            case 'sim-end': career.pendingStart = null; runSim('end', 'Simming the rest of the season…'); break;
+            case 'sim-end': if (!dropSavedStart()) break; career.pendingStart = null; runSim('end', 'Simming the rest of the season…'); break;
             case 'sim-start': {
+                if (!dropSavedStart()) break;
                 const g = s().schedule[career.pendingStart];
                 markStart(career, g);
                 const game = makeGame(s(), F, g);

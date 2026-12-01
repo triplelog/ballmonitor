@@ -9,6 +9,7 @@ export class ZoneMover {
         this.y = 0;
         this.heading = rng.range(0, 2 * Math.PI);
         this.t = 0;
+        this.tMax = Infinity;   // t stops here: the zone doesn't keep speeding up however long you wait
         this.scope = null;
         this.range = 10;
         this.speed = 0;
@@ -36,7 +37,7 @@ export class ZoneMover {
     }
 
     update(dt) {
-        this.t += dt;
+        this.t = Math.min(this.t + dt, this.tMax);
         const s = { ...this.scope, t: this.t };
         this.speed = this.F.eval('zoneSpeed', s);
         this.chaos = this.F.eval('zoneChaos', s);

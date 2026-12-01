@@ -48,7 +48,8 @@ setInterval(() => { const cut = Date.now() - 60000; for (const [ip, b] of bucket
 
 function sendJSON(res, status, body) {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(body));
+    // every answer carries the server's time: turn deadlines are counted against it, not the browser's clock
+    res.end(JSON.stringify(body && typeof body === 'object' && !Array.isArray(body) ? { ...body, now: Date.now() } : body));
 }
 
 async function readBody(req) {

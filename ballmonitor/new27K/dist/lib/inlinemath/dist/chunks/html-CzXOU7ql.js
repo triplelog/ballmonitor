@@ -1,0 +1,2 @@
+/* Inline Math 0.4.1 — MIT license; MathZetta not included: map mathzetta, mathzetta/speech and mathzetta/calculate (and mathzetta/text, for cas.external.js) with an import map */
+import{calculateBlock as t}from"mathzetta/calculate";import{t as a,a as o}from"./draw-SJQZoo2a.js";function r(a,r={}){return o(a,{...r,blocks:r.blocks??t})}function s(o,r={}){return a(o,{...r,blocks:r.blocks??t})}export{s as a,r as t};
