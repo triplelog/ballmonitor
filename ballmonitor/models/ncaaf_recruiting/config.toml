@@ -28,7 +28,7 @@ refresh_days = 14    # each recruit's offer list is re-read about this often (1/
 delay_seconds = 0.5  # pause before each request; requests go one at a time (doubles on each retry)
 min_keep = 0.9       # if On3 lists fewer recruits than this share of the file, keep the old file
 max_failures = 5     # stop reading offer lists after this many failed requests in a row
-commitments_only = true   # owner, 2026-12-02 (early signing period, hourly runs): assume offer lists don't change; re-read only recruits whose commitment may have changed (new recruits, programs whose commit count fell, and the uncommitted when a count rose). Set false to go back to the 14-day rotation.
+commitments_only = true   # owner, 2026-12-02 (early signing period, hourly runs): assume offer lists don't change; read every ranked program's 2027 commit list (On3 commits/organizations, ~190 requests) for each recruit's commitment, and team-targets only for recruits new to the class. Set false to go back to the 14-day rotation.
 
 # Website only: basketball recruiting is kept for research (CLI, data, studies) but not shown.
 [web]

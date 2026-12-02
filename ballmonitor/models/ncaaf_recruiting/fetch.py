@@ -618,7 +618,7 @@ SCHEDULED_DEFAULTS = {
     "delay_seconds": 0.5,   # pause before each request (sequential, one at a time)
     "min_keep": 0.9,        # refuse to write a list shorter than this share of the old one
     "max_failures": 5,      # consecutive failed target requests before giving up for the run
-    "commitments_only": False,  # assume offer lists don't change: re-read only where a commitment may have (select_commitment_targets)
+    "commitments_only": False,  # assume offer lists don't change: commitments from every ranked program's commit list (program_commits); team-targets only for new recruits
 }
 
 
@@ -750,6 +750,57 @@ def select_targets(list_keys: list[int], known: dict[int, dict], changed_teams: 
     return picked
 
 
+def program_commits(get, orgs: list[dict], sport: str, year: int) -> tuple[dict[int, str], set[str], set[str]]:
+    """Each ranked program's commit list for the class (On3 commits/organizations/{key}): the
+    recruits Enrolled, Signed or Committed there. Returns (recruit key -> program, programs read,
+    programs whose list couldn't be read). A recruit on two lists (signed by one, enrolled at
+    another) goes to the most final status, as in _commit_and_offers."""
+    found: dict[int, tuple[int, str]] = {}   # key -> (status rank, program)
+    ok, failed = set(), set()
+    for i, org in enumerate(orgs):
+        team = _on3_team(org)
+        try:
+            data = get(f"{ON3}/commits/organizations/{org['key']}?year={year}&sportKey={SPORT_KEYS[sport]}")
+        except RequestCap:
+            failed.update(_on3_team(o) for o in orgs[i:])
+            break
+        except Exception:
+            failed.add(team)
+            continue
+        if not data or not isinstance(data.get("commits"), list):
+            failed.add(team)
+            continue
+        ok.add(team)
+        for group in data["commits"]:
+            if group.get("type") not in COMMIT_STATUSES:
+                continue
+            rank = COMMIT_STATUSES.index(group["type"])
+            for p in group.get("players") or []:
+                if p.get("key") is not None and (p["key"] not in found or rank < found[p["key"]][0]):
+                    found[p["key"]] = (rank, team)
+    return {k: team for k, (_, team) in found.items()}, ok, failed - ok
+
+
+def apply_program_commits(list_keys: list[int], known: dict[int, dict], recs: dict, roster: dict[int, str],
+                          ok_teams: set[str], today: str) -> int:
+    """Set known commitments from the programs' commit lists; returns how many changed. On a
+    list: committed there. Off every list but last known at a program whose list was read:
+    decommitted. Otherwise (a school outside the rankings, or its list unread): as before."""
+    moved = 0
+    for k in list_keys:
+        if k not in known:
+            continue
+        old = known[k].get("committed", "")
+        new = roster[k] if k in roster else "" if old in ok_teams else old
+        if new != old:
+            moved += 1
+            offers = [t for t in known[k].get("offers", []) if t != new]
+            if old and old not in offers:
+                offers.append(old)   # the school he left still offered him
+            known[k] = recs[str(k)] = {"committed": new, "offers": offers, "date": today}
+    return moved
+
+
 def select_commitment_targets(list_keys: list[int], known: dict[int, dict], fell_teams: set[str],
                               commits_rose: bool) -> list[tuple[int, str]]:
     """The recruits whose team-targets to re-read when offer lists are assumed not to change
@@ -789,8 +840,9 @@ def _write_csv_atomic(path: Path, rows: list, header: list | None = None) -> Non
     tmp.replace(path)
 
 
-def _scheduled_rankings(model_dir: Path, sport: str, year: int, get) -> tuple[list | None, str]:
-    """Fresh On3 consensus team ranks for one class -> rows for consensus_team_rankings.csv."""
+def _scheduled_rankings(model_dir: Path, sport: str, year: int, get) -> tuple[list | None, str, list]:
+    """Fresh On3 consensus team ranks for one class -> rows for consensus_team_rankings.csv,
+    and the ranked programs' On3 organizations (for their commit lists)."""
     items, page, pages = [], 1, 1
     while page <= pages:
         data = get(f"{ON3}/team-ranking/{SPORT_SLUGS[sport]}-{year}/consensus-team-rankings?page={page}")
@@ -805,7 +857,8 @@ def _scheduled_rankings(model_dir: Path, sport: str, year: int, get) -> tuple[li
              round(float(it.get("appliedTotalConsensusRating") or 0.0), 3), it.get("commits") or 0,
              it.get("consensusFiveStars") or 0, it.get("consensusFourStars") or 0]
             for it in items if it.get("overallConsensusRank") is not None]
-    return (rows or None), f"{page - 1} ranking pages"
+    orgs = [it["organization"] for it in items if it.get("organization") and it.get("overallConsensusRank") is not None]
+    return (rows or None), f"{page - 1} ranking pages", orgs
 
 
 def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> list[str]:
@@ -863,9 +916,9 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> lis
                           if r["sport"] == sport and r["year"] == str(year)}
     if state.get("team_commits_date", "") >= csv_date and state.get("team_commits"):
         old_counts = state["team_commits"]
-    changed, rose, fell = set(), False, set()
+    changed, rose, fell, orgs = set(), False, set(), []
     try:
-        rank_rows, msg = _scheduled_rankings(model_dir, sport, year, get)
+        rank_rows, msg, orgs = _scheduled_rankings(model_dir, sport, year, get)
     except Exception as exc:
         rank_rows, msg = None, f"failed ({exc!r})"
     if rank_rows:
@@ -892,9 +945,22 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> lis
     # 3. team-targets for the recruits most in need, within the request cap.
     known = known_records(csv_rows, csv_date, state)
     list_keys = [p["person"]["key"] for p in players]
-    todo = (select_commitment_targets(list_keys, known, fell, rose) if opts.get("commitments_only")
-            else select_targets(list_keys, known, changed, rose, today, int(opts["refresh_days"])))
     recs = state.setdefault("recruits", {})
+    if opts.get("commitments_only") and orgs:
+        # 2b. Every ranked program's commit list: each recruit's commitment as it stands now
+        # (offers kept as last read). Only recruits new to the class have team-targets read.
+        roster, ok_teams, failed = program_commits(get, orgs, sport, year)
+        moved = apply_program_commits(list_keys, known, recs, roster, ok_teams, today)
+        lines.append(f"  program commit lists: {len(ok_teams)} of {len(orgs)} read"
+                     + (f" ({len(failed)} failed: {', '.join(sorted(failed)[:5])})" if failed else "")
+                     + f"; {moved} commitments changed")
+        todo = [(k, "new") for k in list_keys if k not in known]
+        todo += [(k, "program's list unread") for k in list_keys
+                 if k in known and known[k].get("committed") in failed]
+    elif opts.get("commitments_only"):
+        todo = select_commitment_targets(list_keys, known, fell, rose)
+    else:
+        todo = select_targets(list_keys, known, changed, rose, today, int(opts["refresh_days"]))
     done, failures, reasons = 0, 0, {}
     for key, reason in todo:
         try:

@@ -451,6 +451,41 @@ def test_commitments_only_selection():
     assert select_commitment_targets(keys, known, set(), False) == [(5, "new")]
 
 
+def test_program_commit_lists():
+    """Commitments from the programs' commit lists: on a list -> committed there (most final
+    status wins); off every list after his program's list was read -> decommitted; committed to
+    a program whose list wasn't read (or isn't ranked) -> unchanged; offers kept."""
+    from ballmonitor.models.ncaaf_recruiting.fetch import ON3, apply_program_commits, program_commits
+
+    orgs = [{"key": 1, "name": "Alpha", "slug": "alpha-a"}, {"key": 2, "name": "Beta", "slug": "beta-b"},
+            {"key": 3, "name": "Gamma", "slug": "gamma-g"}]
+    lists = {1: {"commits": [{"type": "Committed", "players": [{"key": 10}]}, {"type": "Transferred", "players": [{"key": 99}]}]},
+             2: {"commits": [{"type": "Signed", "players": [{"key": 11}, {"key": 10}]}]}}
+
+    def get(url):
+        key = int(url.split("/commits/organizations/")[1].split("?")[0])
+        if key == 3:
+            raise OSError("down")
+        assert url.startswith(f"{ON3}/commits/organizations/") and "year=2027" in url
+        return lists[key]
+
+    roster, ok, failed = program_commits(get, orgs, "ncaaf", 2027)
+    names = {o["key"]: n for o, n in zip(orgs, sorted(ok | failed))}
+    assert roster[10] == roster[11] and len(ok) == 2 and len(failed) == 1 and 99 not in roster   # signed beats committed
+    alpha, beta, gamma = sorted(ok)[0], sorted(ok)[1], next(iter(failed))
+    known = {10: {"committed": alpha, "offers": [beta], "date": "x"}, 11: {"committed": "", "offers": [], "date": "x"},
+             12: {"committed": alpha, "offers": ["Z"], "date": "x"}, 13: {"committed": gamma, "offers": [], "date": "x"},
+             14: {"committed": "Somewhere FCS", "offers": [], "date": "x"}}
+    recs = {}
+    moved = apply_program_commits([10, 11, 12, 13, 14], known, recs, roster, ok, "2026-12-02")
+    assert known[10]["committed"] == beta and alpha in known[10]["offers"] and beta not in known[10]["offers"]  # a flip
+    assert known[11]["committed"] == beta                       # a new commitment
+    assert known[12]["committed"] == "" and alpha in known[12]["offers"]   # decommitted
+    assert known[13]["committed"] == gamma and known[14]["committed"] == "Somewhere FCS"   # unread / unranked: kept
+    assert moved == 3 and set(recs) == {"10", "11", "12"} and recs["10"]["date"] == "2026-12-02"
+    del names
+
+
 def test_scheduled_update_cold_cache_cap_and_second_run(tmp_path):
     import json
 
