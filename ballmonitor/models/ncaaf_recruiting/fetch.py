@@ -49,7 +49,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ballmonitor.models.ncaaf_recruiting.src.data_loader import normalize_team, standardize_team_name
@@ -618,7 +618,16 @@ SCHEDULED_DEFAULTS = {
     "delay_seconds": 0.5,   # pause before each request (sequential, one at a time)
     "min_keep": 0.9,        # refuse to write a list shorter than this share of the old one
     "max_failures": 5,      # consecutive failed target requests before giving up for the run
-    "commitments_only": False,  # assume offer lists don't change: commitments from every ranked program's commit list (program_commits); team-targets only for new recruits
+    # Commitments from the programs' commit lists (program_commits): the top N programs (by the
+    # consensus team rank) every run, the rest once this many hours have passed since their last
+    # read. False: the older way (team-targets re-read where commit counts moved; select_targets).
+    "program_lists": False,
+    "program_lists_top": 50,
+    "program_lists_rest_hours": 3,
+    # Offers: every recruit's team-targets re-read about this often, a share of the class each day
+    # (0: never, only recruits new to the class); none before `offers_pause_until` (YYYY-MM-DD).
+    "offers_refresh_days": 7,
+    "offers_pause_until": "",
 }
 
 
@@ -750,11 +759,25 @@ def select_targets(list_keys: list[int], known: dict[int, dict], changed_teams: 
     return picked
 
 
+def lists_due(orgs: list[dict], last_read: dict[str, str], now: datetime, top: int,
+              rest_hours: float) -> list[dict]:
+    """The programs whose commit lists to read this run: the top `top` by consensus rank every
+    time, the rest once `rest_hours` have passed since their last read (10 minutes' slack, so an
+    hourly run every third hour counts)."""
+    due = []
+    for o in orgs:
+        last = last_read.get(_on3_team(o))
+        stale = not last or (now - datetime.fromisoformat(last)).total_seconds() >= rest_hours * 3600 - 600
+        if o["_rank"] <= top or stale:
+            due.append(o)
+    return due
+
+
 def program_commits(get, orgs: list[dict], sport: str, year: int) -> tuple[dict[int, str], set[str], set[str]]:
-    """Each ranked program's commit list for the class (On3 commits/organizations/{key}): the
-    recruits Enrolled, Signed or Committed there. Returns (recruit key -> program, programs read,
-    programs whose list couldn't be read). A recruit on two lists (signed by one, enrolled at
-    another) goes to the most final status, as in _commit_and_offers."""
+    """These programs' commit lists for the class (On3 commits/organizations/{key}): the recruits
+    Enrolled, Signed or Committed there. Returns (recruit key -> program, programs read, programs
+    whose list couldn't be read). A recruit on two lists (signed by one, enrolled at another) goes
+    to the most final status, as in _commit_and_offers."""
     found: dict[int, tuple[int, str]] = {}   # key -> (status rank, program)
     ok, failed = set(), set()
     for i, org in enumerate(orgs):
@@ -782,47 +805,44 @@ def program_commits(get, orgs: list[dict], sport: str, year: int) -> tuple[dict[
 
 
 def apply_program_commits(list_keys: list[int], known: dict[int, dict], recs: dict, roster: dict[int, str],
-                          ok_teams: set[str], today: str) -> int:
-    """Set known commitments from the programs' commit lists; returns how many changed. On a
-    list: committed there. Off every list but last known at a program whose list was read:
-    decommitted. Otherwise (a school outside the rankings, or its list unread): as before."""
-    moved = 0
+                          read_teams: set[str], today: str) -> tuple[int, list[int]]:
+    """Set known commitments from the commit lists read this run. On a list: committed there
+    (a flip or a new commitment). Off the list of his program, which was read: he left it, but
+    may have gone to a program not read this run, so he is returned to have his team-targets
+    read (they say where, if anywhere). Anyone else (his program not read this run, or outside
+    the rankings): as before. Returns (commitments changed, recruits who left a list)."""
+    moved, left = 0, []
     for k in list_keys:
         if k not in known:
             continue
         old = known[k].get("committed", "")
-        new = roster[k] if k in roster else "" if old in ok_teams else old
-        if new != old:
-            moved += 1
-            offers = [t for t in known[k].get("offers", []) if t != new]
-            if old and old not in offers:
-                offers.append(old)   # the school he left still offered him
-            known[k] = recs[str(k)] = {"committed": new, "offers": offers, "date": today}
-    return moved
+        if k in roster:
+            new = roster[k]
+            if new != old:
+                moved += 1
+                offers = [t for t in known[k].get("offers", []) if t != new]
+                if old and old not in offers:
+                    offers.append(old)   # the school he left still offered him
+                known[k] = recs[str(k)] = {"committed": new, "offers": offers, "date": today}
+        elif old and old in read_teams:
+            left.append(k)
+    return moved, left
 
 
-def select_commitment_targets(list_keys: list[int], known: dict[int, dict], fell_teams: set[str],
-                              commits_rose: bool) -> list[tuple[int, str]]:
-    """The recruits whose team-targets to re-read when offer lists are assumed not to change
-    (`commitments_only`, e.g. hourly during a signing period): only where a commitment may have
-    changed since the last run. On3's player list has no commitments and its filters are ignored,
-    so a commitment is only seen in the recruit's own team-targets; the consensus team ranks'
-    commit counts say where to look: new recruits; recruits committed to a program whose count
-    fell (decommitments, flips); and, when some count rose, the uncommitted ones (new
-    commitments). Unlike select_targets, no rotation, and recruits read earlier today are read
-    again (each run is a new look)."""
-    picked: list[tuple[int, str]] = []
-    for k in list_keys:
-        if k not in known:
-            picked.append((k, "new"))
-    for k in list_keys:
-        if k in known and known[k].get("committed") in fell_teams:
-            picked.append((k, "program's commit count fell"))
-    if commits_rose:
-        for k in list_keys:
-            if k in known and not known[k].get("committed"):
-                picked.append((k, "uncommitted"))
-    return picked
+def select_offer_rotation(list_keys: list[int], known: dict[int, dict], today: str, refresh_days: int,
+                          already: set[int]) -> list[int]:
+    """Recruits whose offers to re-read today so that everyone's are read about every
+    `refresh_days` days: today's share of the class (minus those read today already), stalest
+    first (ties in a random-looking order that changes daily)."""
+    import zlib
+
+    if refresh_days <= 0:
+        return []
+    read_today = sum(1 for k in list_keys if k in known and known[k].get("date") == today)
+    quota = -(-len(list_keys) // refresh_days) - read_today
+    rest = sorted((k for k in list_keys if k in known and k not in already and known[k].get("date") != today),
+                  key=lambda k: (known[k].get("date", ""), zlib.crc32(f"{k}:{today}".encode())))
+    return rest[:max(0, quota)]
 
 
 def _save_raw(path: Path, data) -> None:
@@ -857,11 +877,13 @@ def _scheduled_rankings(model_dir: Path, sport: str, year: int, get) -> tuple[li
              round(float(it.get("appliedTotalConsensusRating") or 0.0), 3), it.get("commits") or 0,
              it.get("consensusFiveStars") or 0, it.get("consensusFourStars") or 0]
             for it in items if it.get("overallConsensusRank") is not None]
-    orgs = [it["organization"] for it in items if it.get("organization") and it.get("overallConsensusRank") is not None]
+    orgs = sorted(({**it["organization"], "_rank": int(it["overallConsensusRank"])} for it in items
+                   if it.get("organization") and it.get("overallConsensusRank") is not None),
+                  key=lambda o: o["_rank"])
     return (rows or None), f"{page - 1} ranking pages", orgs
 
 
-def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> list[str]:
+def scheduled_update(model_dir: Path, get=None, today: str | None = None, now: datetime | None = None) -> list[str]:
     """The light daily update of the in-progress football class (see the comment above).
     Never leaves a half-written or shrunken file: if On3's player list fails, every built
     file stays as it was."""
@@ -946,19 +968,30 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> lis
     known = known_records(csv_rows, csv_date, state)
     list_keys = [p["person"]["key"] for p in players]
     recs = state.setdefault("recruits", {})
-    if opts.get("commitments_only") and orgs:
-        # 2b. Every ranked program's commit list: each recruit's commitment as it stands now
-        # (offers kept as last read). Only recruits new to the class have team-targets read.
-        roster, ok_teams, failed = program_commits(get, orgs, sport, year)
-        moved = apply_program_commits(list_keys, known, recs, roster, ok_teams, today)
-        lines.append(f"  program commit lists: {len(ok_teams)} of {len(orgs)} read"
-                     + (f" ({len(failed)} failed: {', '.join(sorted(failed)[:5])})" if failed else "")
-                     + f"; {moved} commitments changed")
+    if opts.get("program_lists") and orgs:
+        # 2b. Commitments from the programs' commit lists (top programs every run, the rest
+        # every few hours); offers kept. Team-targets only where needed: recruits new to the
+        # class, those who left a list (to see where they went), those of a program whose list
+        # failed, and today's share of the weekly offer refresh.
+        now = now or datetime.now(timezone.utc)
+        last_read = state.setdefault("program_lists_read", {})
+        due = lists_due(orgs, last_read, now, int(opts["program_lists_top"]), float(opts["program_lists_rest_hours"]))
+        roster, read, failed = program_commits(get, due, sport, year)
+        for team in read:
+            last_read[team] = now.isoformat(timespec="seconds")
+        moved, left = apply_program_commits(list_keys, known, recs, roster, read, today)
+        lines.append(f"  program commit lists: {len(read)} of {len(orgs)} read ({len(due)} due"
+                     + (f", {len(failed)} failed: {', '.join(sorted(failed)[:5])}" if failed else "")
+                     + f"); {moved} commitments changed, {len(left)} left a list")
         todo = [(k, "new") for k in list_keys if k not in known]
-        todo += [(k, "program's list unread") for k in list_keys
+        todo += [(k, "left his program's list") for k in left]
+        todo += [(k, "program's list failed") for k in list_keys
                  if k in known and known[k].get("committed") in failed]
-    elif opts.get("commitments_only"):
-        todo = select_commitment_targets(list_keys, known, fell, rose)
+        pause = str(opts.get("offers_pause_until") or "")
+        if not pause or today >= pause:
+            picked = {k for k, _ in todo}
+            todo += [(k, "weekly offers") for k in
+                     select_offer_rotation(list_keys, known, today, int(opts["offers_refresh_days"]), picked)]
     else:
         todo = select_targets(list_keys, known, changed, rose, today, int(opts["refresh_days"]))
     done, failures, reasons = 0, 0, {}

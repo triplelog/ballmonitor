@@ -103,6 +103,17 @@ def test_fetch_due_follows_config_season(monkeypatch):
     assert not due({}, (2026, 10, 31)) and not due({"auto": False, "season": ["01-01", "12-31"]}, (2026, 6, 1))
 
 
+def test_fetch_due_hours_are_eastern(monkeypatch):
+    cfg = registry.config_for("ncaaf_bowls")
+    cfg.extra["fetch"] = {"auto": True, "season": ["08-15", "01-25"], "hours": [8, 22]}
+    monkeypatch.setattr(registry, "config_for", lambda *a, **kw: cfg)
+    utc = datetime.timezone.utc
+    at = lambda h, day=2: registry.fetch_due("ncaaf_bowls", today=datetime.date(2026, 12, day),  # noqa: E731
+                                             now=datetime.datetime(2026, 12, day, h, 0, tzinfo=utc))[0]
+    # December: Eastern = UTC-5, so 8 AM-10:59 PM Eastern is 13:00-03:59 UTC
+    assert at(13) and at(23) and at(3, 3) and not at(12) and not at(4, 3) and not at(7, 3)
+
+
 def test_models_without_fetch_py_are_never_due():
     assert registry.fetch_due("race_time") == (False, "no fetch.py")
 

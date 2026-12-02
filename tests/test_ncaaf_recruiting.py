@@ -437,28 +437,15 @@ def test_scheduled_selection_order_quota_and_today():
     assert set(rotation[:2]) == {1, 2} and rotation[2:4] == [4, 3] and len(rotation) == 13
 
 
-def test_commitments_only_selection():
-    """Signing-period mode: offers assumed unchanged, so only where a commitment may have changed:
-    new recruits, recruits of programs whose count fell, and (when a count rose) the uncommitted,
-    even if read earlier today; no rotation."""
-    from ballmonitor.models.ncaaf_recruiting.fetch import select_commitment_targets
-
-    known = {1: {"committed": "A", "date": "2026-12-02"}, 2: {"committed": "", "date": "2026-12-02"},
-             3: {"committed": "B", "date": "2026-11-10"}, 4: {"committed": "C", "date": "2026-11-05"}}
-    keys = [1, 2, 3, 4, 5]  # 5 is new
-    picked = select_commitment_targets(keys, known, {"B"}, True)
-    assert picked == [(5, "new"), (3, "program's commit count fell"), (2, "uncommitted")]
-    assert select_commitment_targets(keys, known, set(), False) == [(5, "new")]
-
-
 def test_program_commit_lists():
     """Commitments from the programs' commit lists: on a list -> committed there (most final
-    status wins); off every list after his program's list was read -> decommitted; committed to
-    a program whose list wasn't read (or isn't ranked) -> unchanged; offers kept."""
+    status wins); off the list of his program after it was read -> he left it (returned so his
+    team-targets are read: he may have gone to a program not read this run); a program whose
+    list wasn't read (or isn't ranked) -> unchanged; offers kept."""
     from ballmonitor.models.ncaaf_recruiting.fetch import ON3, apply_program_commits, program_commits
 
-    orgs = [{"key": 1, "name": "Alpha", "slug": "alpha-a"}, {"key": 2, "name": "Beta", "slug": "beta-b"},
-            {"key": 3, "name": "Gamma", "slug": "gamma-g"}]
+    orgs = [{"key": 1, "name": "Alpha", "slug": "alpha-a", "_rank": 1}, {"key": 2, "name": "Beta", "slug": "beta-b", "_rank": 2},
+            {"key": 3, "name": "Gamma", "slug": "gamma-g", "_rank": 3}]
     lists = {1: {"commits": [{"type": "Committed", "players": [{"key": 10}]}, {"type": "Transferred", "players": [{"key": 99}]}]},
              2: {"commits": [{"type": "Signed", "players": [{"key": 11}, {"key": 10}]}]}}
 
@@ -469,21 +456,41 @@ def test_program_commit_lists():
         assert url.startswith(f"{ON3}/commits/organizations/") and "year=2027" in url
         return lists[key]
 
-    roster, ok, failed = program_commits(get, orgs, "ncaaf", 2027)
-    names = {o["key"]: n for o, n in zip(orgs, sorted(ok | failed))}
-    assert roster[10] == roster[11] and len(ok) == 2 and len(failed) == 1 and 99 not in roster   # signed beats committed
-    alpha, beta, gamma = sorted(ok)[0], sorted(ok)[1], next(iter(failed))
+    roster, read, failed = program_commits(get, orgs, "ncaaf", 2027)
+    alpha, beta = sorted(read)
+    gamma = next(iter(failed))
+    assert roster[10] == roster[11] == beta and 99 not in roster   # signed beats committed; transfers aren't commits
     known = {10: {"committed": alpha, "offers": [beta], "date": "x"}, 11: {"committed": "", "offers": [], "date": "x"},
              12: {"committed": alpha, "offers": ["Z"], "date": "x"}, 13: {"committed": gamma, "offers": [], "date": "x"},
              14: {"committed": "Somewhere FCS", "offers": [], "date": "x"}}
     recs = {}
-    moved = apply_program_commits([10, 11, 12, 13, 14], known, recs, roster, ok, "2026-12-02")
+    moved, left = apply_program_commits([10, 11, 12, 13, 14], known, recs, roster, read, "2026-12-02")
     assert known[10]["committed"] == beta and alpha in known[10]["offers"] and beta not in known[10]["offers"]  # a flip
     assert known[11]["committed"] == beta                       # a new commitment
-    assert known[12]["committed"] == "" and alpha in known[12]["offers"]   # decommitted
+    assert left == [12] and known[12]["committed"] == alpha     # off Alpha's list: his own page will say where
     assert known[13]["committed"] == gamma and known[14]["committed"] == "Somewhere FCS"   # unread / unranked: kept
-    assert moved == 3 and set(recs) == {"10", "11", "12"} and recs["10"]["date"] == "2026-12-02"
-    del names
+    assert moved == 2 and set(recs) == {"10", "11"} and recs["10"]["date"] == "2026-12-02"
+
+
+def test_lists_due_and_offer_rotation():
+    """Top programs every run, the rest every few hours; the weekly offers share, stalest first."""
+    from datetime import datetime, timezone
+
+    from ballmonitor.models.ncaaf_recruiting.fetch import lists_due, select_offer_rotation
+
+    orgs = [{"key": i, "name": f"T{i}", "slug": f"t{i}-x", "_rank": i} for i in range(1, 6)]
+    now = datetime(2026, 12, 2, 18, 0, tzinfo=timezone.utc)
+    last = {"T3": "2026-12-02T16:00:00+00:00", "T4": "2026-12-02T15:05:00+00:00"}   # T5 never read
+    due = [o["name"] for o in lists_due(orgs, last, now, top=2, rest_hours=3)]
+    assert due == ["T1", "T2", "T4", "T5"]   # T3 read 2 h ago waits; T4 (2 h 55 m) is close enough
+
+    known = {k: {"committed": "", "offers": [], "date": d} for k, d in
+             [(1, "2026-11-01"), (2, "2026-11-20"), (3, "2026-11-10"), (4, "2026-12-02"), (5, "2026-11-05")]}
+    # ceil(7 / 7) = 1 a day, minus 1 read today (4): none
+    assert select_offer_rotation([1, 2, 3, 4, 5, 6, 7], known, "2026-12-02", 7, set()) == []
+    # ceil(7 / 2) = 4, minus 1: the 3 stalest, skipping one already picked
+    assert select_offer_rotation([1, 2, 3, 4, 5, 6, 7], known, "2026-12-02", 2, {5}) == [1, 3, 2]
+    assert select_offer_rotation([1, 2], known, "2026-12-02", 0, set()) == []
 
 
 def test_scheduled_update_cold_cache_cap_and_second_run(tmp_path):

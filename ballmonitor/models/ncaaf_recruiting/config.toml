@@ -20,15 +20,23 @@ assumptions = [
 [fetch]
 auto = true
 season = ["08-15", "01-25"]
+hours = [8, 22]      # owner, 2026-12-02: fetched only between 8 AM and 10 PM Eastern (the hour on the clock, inclusive)
 
 # Options of that scheduled update (fetch.py scheduled_update; defaults SCHEDULED_DEFAULTS).
+# Owner, 2026-12-02: commitments from the programs' commit lists (a daily sweep normally; the top
+# 50 every run and the rest every 3 hours when runs are hourly, as in the signing period), and
+# every recruit's offers re-read weekly (paused through the early signing period, Dec 2-4).
 [fetch.scheduled]
-max_requests = 600   # hard cap on On3 requests per run: ~56 list + ~5 ranking pages + team-targets
-refresh_days = 14    # each recruit's offer list is re-read about this often (1/14 of the class a day; owner 2026-11-20: offers change little after a commitment and matter little before)
+max_requests = 800   # hard cap on On3 requests per run: ~58 list + ~6 ranking pages + ~190 commit lists + ~420 weekly-offer reads
 delay_seconds = 0.5  # pause before each request; requests go one at a time (doubles on each retry)
 min_keep = 0.9       # if On3 lists fewer recruits than this share of the file, keep the old file
 max_failures = 5     # stop reading offer lists after this many failed requests in a row
-commitments_only = true   # owner, 2026-12-02 (early signing period, hourly runs): assume offer lists don't change; read every ranked program's 2027 commit list (On3 commits/organizations, ~190 requests) for each recruit's commitment, and team-targets only for recruits new to the class. Set false to go back to the 14-day rotation.
+program_lists = true            # commitments from each program's On3 commit list (fetch.program_commits)
+program_lists_top = 50          # these top programs (consensus rank) every run ...
+program_lists_rest_hours = 3    # ... the rest once this many hours have passed since their last read
+offers_refresh_days = 7         # each recruit's offers re-read about weekly (a seventh of the class a day)
+offers_pause_until = "2026-12-05"   # no offer re-reads before this day (early signing period: offers assumed unchanged)
+refresh_days = 14    # only with program_lists = false (the older count-based way)
 
 # Website only: basketball recruiting is kept for research (CLI, data, studies) but not shown.
 [web]

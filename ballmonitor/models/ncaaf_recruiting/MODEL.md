@@ -19,22 +19,35 @@ Rebuild / extend with `ballmonitor fetch ncaaf_recruiting` (`fetch.py`; raw JSON
 `data/raw/`, gitignored). `data/recruits/manifest.csv` lists every file with its source,
 status (`complete` / `in_progress`), row and commit counts and offer coverage.
 
-**Daily update (CI).** From Aug 15 to Jan 25 (`[fetch]` in config.toml) the scheduled build
-(`update-and-build`, or by hand `ballmonitor fetch ncaaf_recruiting --scheduled`) runs a light
-update of the class being signed (football 2027) instead of the full rebuild above: it re-reads
-On3's player list (~57 pages: new recruits, stars) and the class's consensus team ranks (~5
-pages; rewrites only the 2027 football rows of `consensus_team_rankings.csv`), then team-targets
-(offer lists) for new recruits, recruits committed to a program whose consensus commit count
-moved, uncommitted recruits when some count rose, and the stalest of the rest, so each offer
-list is re-read about every two weeks (`refresh_days` = 14). Requests go one at a time with a pause, retries
-back off, and a run stops at `max_requests` (600; a normal day uses ~450-550). Recruits not
-re-read keep the newer of their committed-file row and the state in `data/raw/scheduled/`,
-which CI keeps between runs with actions/cache; with no state (cold cache) the committed
-`football2027done.csv` supplies every offer list, so a cold run costs no more than a warm one.
-If the player list fails or comes back shorter than `min_keep` of the file, nothing is
-written. The CI output goes into the deployed site only (nothing is committed back); the
-other classes, basketball, barttorvik and the ESPN games (completed seasons; the page doesn't
-use them) are refreshed only by the full fetch. Options: `[fetch.scheduled]` in config.toml.
+**Daily update (CI).** From Aug 15 to Jan 25, and only between 8 AM and 10 PM Eastern (`[fetch]`
+`season` and `hours` in config.toml), the scheduled build (`update-and-build`, or by hand
+`ballmonitor fetch ncaaf_recruiting --scheduled`) runs a light update of the class being signed
+(football 2027) instead of the full rebuild above:
+1. On3's player list (~58 pages: new recruits, stars) and the class's consensus team ranks (~6
+   pages; rewrites only the 2027 football rows of `consensus_team_rankings.csv`).
+2. **Commitments from the programs' commit lists** (`program_lists`, On3
+   `commits/organizations/{key}?year=&sportKey=`, one request per ranked program, ~190): on a list
+   means committed there (Enrolled > Signed > Committed). The top 50 programs by consensus rank are
+   read every run and the rest once 3 hours have passed since their last read
+   (`program_lists_top`, `program_lists_rest_hours`), so a daily run reads all of them and the
+   hourly runs of a signing period read the top 50 each hour. A recruit who drops off his
+   program's list has his own team-targets read, to see whether he decommitted or went to a
+   program not read that run. A program whose list fails keeps its recruits as they were (their
+   team-targets are read). Commitments to schools outside the rankings stay as last read.
+3. **Offers (team-targets)** for recruits new to the class, and each day a seventh of the rest,
+   stalest first, so every offer list is re-read about weekly (`offers_refresh_days` = 7); none
+   before `offers_pause_until` (2026-12-05: offers assumed unchanged during the early signing
+   period).
+
+Requests go one at a time with a pause, retries back off, and a run stops at `max_requests`
+(800; a normal day ~665, a signing-period hour 114-255). Recruits not re-read keep the newer of
+their committed-file row and the state in `data/raw/scheduled/` (also each program list's last
+read), which CI keeps between runs with actions/cache. If the player list fails or comes back
+shorter than `min_keep` of the file, nothing is written. The CI output goes into the deployed
+site only (nothing is committed back); the other classes, basketball, barttorvik and the ESPN
+games (completed seasons; the page doesn't use them) are refreshed only by the full fetch.
+Options: `[fetch.scheduled]` in config.toml; `program_lists = false` goes back to the older
+count-based re-reads (`select_targets`, `refresh_days`).
 
 | sport | files | years | notes |
 |---|---|---|---|

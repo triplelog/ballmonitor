@@ -2,17 +2,20 @@ name: Daily Data Refresh & Static Site Build
 
 on:
   schedule:
-    # Daily at 12:00 UTC (8 AM EDT): after late West Coast games and ESPN's Monday FPI update.
-    - cron: '0 12 * * *'
+    # Daily at 13:00 UTC (8 AM EST / 9 AM EDT): after late West Coast games and ESPN's Monday FPI
+    # update, and inside recruiting's fetch hours (8 AM-10 PM Eastern, its config.toml [fetch] hours).
+    - cron: '0 13 * * *'
     # Football Saturdays (Aug-Jan), as games end: 19:00 and 23:00 UTC Saturday, 03:00 and
     # 07:00 UTC Sunday (3 PM, 7 PM, 11 PM, 3 AM EDT). Which models fetch is decided by each
     # config.toml [fetch] season, so out-of-season runs only rebuild.
     - cron: '0 19,23 * 8-12,1 6'
     - cron: '0 3,7 * 8-12,1 0'
-    # TEMPORARY (owner, 2026-12-02): the early signing period. Hourly, Dec 2-4 (UTC), recruiting
-    # only: fresh commitments and rankings every hour. The run step skips it in any other year;
-    # delete this line after the signing period.
-    - cron: '30 * 2-4 12 *'
+    # TEMPORARY (owner, 2026-12-02): the early signing period, Dec 2-4. Hourly from 8 AM to 10 PM
+    # Eastern (14:00-23:00 UTC Dec 2-4, 00:00-03:00 UTC Dec 3-5; the 13:00 UTC daily build covers 8 AM), recruiting only: the top 50
+    # programs' commit lists every hour, the rest every 3 hours. The run step skips these in any
+    # other year; delete both lines after the signing period.
+    - cron: '0 14-23 2-4 12 *'
+    - cron: '0 0-3 3-5 12 *'
   workflow_dispatch: # "Run workflow" button in the Actions tab, or `gh workflow run daily-build.yml`
     inputs:
       models:
@@ -81,7 +84,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           # the signing-period hourly run (see the cron above): recruiting only, 2026 only
-          if [ "$SCHEDULE" = '30 * 2-4 12 *' ]; then
+          if [ "$SCHEDULE" = '0 14-23 2-4 12 *' ] || [ "$SCHEDULE" = '0 0-3 3-5 12 *' ]; then
             if [ "$(date -u +%Y)" != "2026" ]; then echo "signing-period run outside 2026: nothing to do"; exit 0; fi
             MODELS=ncaaf_recruiting
           fi
