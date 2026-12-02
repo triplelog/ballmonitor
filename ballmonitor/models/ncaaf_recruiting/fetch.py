@@ -618,6 +618,7 @@ SCHEDULED_DEFAULTS = {
     "delay_seconds": 0.5,   # pause before each request (sequential, one at a time)
     "min_keep": 0.9,        # refuse to write a list shorter than this share of the old one
     "max_failures": 5,      # consecutive failed target requests before giving up for the run
+    "commitments_only": False,  # assume offer lists don't change: re-read only where a commitment may have (select_commitment_targets)
 }
 
 
@@ -749,6 +750,30 @@ def select_targets(list_keys: list[int], known: dict[int, dict], changed_teams: 
     return picked
 
 
+def select_commitment_targets(list_keys: list[int], known: dict[int, dict], fell_teams: set[str],
+                              commits_rose: bool) -> list[tuple[int, str]]:
+    """The recruits whose team-targets to re-read when offer lists are assumed not to change
+    (`commitments_only`, e.g. hourly during a signing period): only where a commitment may have
+    changed since the last run. On3's player list has no commitments and its filters are ignored,
+    so a commitment is only seen in the recruit's own team-targets; the consensus team ranks'
+    commit counts say where to look: new recruits; recruits committed to a program whose count
+    fell (decommitments, flips); and, when some count rose, the uncommitted ones (new
+    commitments). Unlike select_targets, no rotation, and recruits read earlier today are read
+    again (each run is a new look)."""
+    picked: list[tuple[int, str]] = []
+    for k in list_keys:
+        if k not in known:
+            picked.append((k, "new"))
+    for k in list_keys:
+        if k in known and known[k].get("committed") in fell_teams:
+            picked.append((k, "program's commit count fell"))
+    if commits_rose:
+        for k in list_keys:
+            if k in known and not known[k].get("committed"):
+                picked.append((k, "uncommitted"))
+    return picked
+
+
 def _save_raw(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data))
@@ -838,7 +863,7 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> lis
                           if r["sport"] == sport and r["year"] == str(year)}
     if state.get("team_commits_date", "") >= csv_date and state.get("team_commits"):
         old_counts = state["team_commits"]
-    changed, rose = set(), False
+    changed, rose, fell = set(), False, set()
     try:
         rank_rows, msg = _scheduled_rankings(model_dir, sport, year, get)
     except Exception as exc:
@@ -849,6 +874,8 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> lis
             if old_counts.get(team, 0) != new_counts.get(team, 0):
                 changed.add(team)
                 rose = rose or new_counts.get(team, 0) > old_counts.get(team, 0)
+                if new_counts.get(team, 0) < old_counts.get(team, 0):
+                    fell.add(team)
         with open(bench, newline="") as fh:
             reader = csv.reader(fh)
             header = next(reader)
@@ -865,7 +892,8 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None) -> lis
     # 3. team-targets for the recruits most in need, within the request cap.
     known = known_records(csv_rows, csv_date, state)
     list_keys = [p["person"]["key"] for p in players]
-    todo = select_targets(list_keys, known, changed, rose, today, int(opts["refresh_days"]))
+    todo = (select_commitment_targets(list_keys, known, fell, rose) if opts.get("commitments_only")
+            else select_targets(list_keys, known, changed, rose, today, int(opts["refresh_days"])))
     recs = state.setdefault("recruits", {})
     done, failures, reasons = 0, 0, {}
     for key, reason in todo:

@@ -437,6 +437,20 @@ def test_scheduled_selection_order_quota_and_today():
     assert set(rotation[:2]) == {1, 2} and rotation[2:4] == [4, 3] and len(rotation) == 13
 
 
+def test_commitments_only_selection():
+    """Signing-period mode: offers assumed unchanged, so only where a commitment may have changed:
+    new recruits, recruits of programs whose count fell, and (when a count rose) the uncommitted,
+    even if read earlier today; no rotation."""
+    from ballmonitor.models.ncaaf_recruiting.fetch import select_commitment_targets
+
+    known = {1: {"committed": "A", "date": "2026-12-02"}, 2: {"committed": "", "date": "2026-12-02"},
+             3: {"committed": "B", "date": "2026-11-10"}, 4: {"committed": "C", "date": "2026-11-05"}}
+    keys = [1, 2, 3, 4, 5]  # 5 is new
+    picked = select_commitment_targets(keys, known, {"B"}, True)
+    assert picked == [(5, "new"), (3, "program's commit count fell"), (2, "uncommitted")]
+    assert select_commitment_targets(keys, known, set(), False) == [(5, "new")]
+
+
 def test_scheduled_update_cold_cache_cap_and_second_run(tmp_path):
     import json
 
