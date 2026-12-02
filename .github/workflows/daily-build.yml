@@ -9,6 +9,10 @@ on:
     # config.toml [fetch] season, so out-of-season runs only rebuild.
     - cron: '0 19,23 * 8-12,1 6'
     - cron: '0 3,7 * 8-12,1 0'
+    # TEMPORARY (owner, 2026-12-02): the early signing period. Hourly, Dec 2-4 (UTC), recruiting
+    # only: fresh commitments and rankings every hour. The run step skips it in any other year;
+    # delete this line after the signing period.
+    - cron: '30 * 2-4 12 *'
   workflow_dispatch: # "Run workflow" button in the Actions tab, or `gh workflow run daily-build.yml`
     inputs:
       models:
@@ -74,7 +78,13 @@ jobs:
       - name: Fetch fresh data and build static site
         env:
           MODELS: ${{ inputs.models }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
+          # the signing-period hourly run (see the cron above): recruiting only, 2026 only
+          if [ "$SCHEDULE" = '30 * 2-4 12 *' ]; then
+            if [ "$(date -u +%Y)" != "2026" ]; then echo "signing-period run outside 2026: nothing to do"; exit 0; fi
+            MODELS=ncaaf_recruiting
+          fi
           if [ -n "$MODELS" ]; then
             python -m ballmonitor update-and-build --out dist --models "$MODELS"
           else
