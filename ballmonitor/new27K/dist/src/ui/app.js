@@ -20,6 +20,7 @@ import { renderMultiplayer, renderMpGame } from './mpScreens.js';
 import { renderCareers, renderCareerHub } from './careerScreens.js';
 import { careerStore, CAREER_STORAGE_ERROR } from './idb.js';
 import { mpApi } from './mpClient.js';
+import { shiohHandOver } from './shioh.js';
 import { recordCareerGame, CAREER_VERSION } from '../engine/career.js';
 
 const LEAGUE_VERSION = 1;
@@ -246,6 +247,6 @@ function openInvite() {
     return true;
 }
 app.mpCheck = mpApi.ping().then((r) => { app.mpOn = r?.ok === true; return app.mpOn; }, () => false);
-window.addEventListener('hashchange', () => importSharedLink() || openInvite());
-if (!importSharedLink() && !openInvite()) app.go('menu');
+window.addEventListener('hashchange', () => importSharedLink() || openInvite() || shiohHandOver(app));
+if (!importSharedLink() && !openInvite() && !shiohHandOver(app)) app.go('menu');
 window.app27k = app;   // handy from the console
