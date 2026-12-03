@@ -115,7 +115,7 @@ Stage One game: players, points), `golden.csv` (rallies won by each player in ea
 `ratings_history.csv` (every player's SPINDEX rating changes, dated, from
 spindex.mltt.com/api/public/players/<id>/rating-history) and `meta.json`
 (including a check that our points totals equal the league's standings). Raw responses are cached in
-`data/raw/mltt/`. The scheduled CI build (`[fetch] auto`, September–April, Mondays: matches are Friday–Sunday) re-downloads only the
+`data/raw/mltt/`. The scheduled CI build (`[fetch] auto`, September–April, every build: a weekend's results appear as they are played) re-downloads only the
 current season.
 
 ## Backtest data

@@ -23,7 +23,7 @@ Writes (data/):
   meta.json     fetch time, counts, standings check
 
 Raw responses are cached in data/raw/mltt/ (gitignored); --offline rebuilds from it. With
-scheduled=True (the Monday CI build) only the current season is downloaded again; earlier
+scheduled=True (the daily CI build) only the current season is downloaded again; earlier
 seasons' rows are kept from the committed CSVs. Uses only the standard library.
 """
 

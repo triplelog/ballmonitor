@@ -23,8 +23,7 @@ assumptions = [
 
 [fetch]
 auto = true
-season = ["09-01", "04-30"]
-days = ["Mon"]   # owner, 2026-12-03: matches are Friday-Sunday, so the Monday build (8 AM Eastern) picks up each weekend
+season = ["09-01", "04-30"]   # every build in season (daily, plus football Saturdays): partial weekends show as they're played
 
 [web]
 public = true  # added to the site 2026-11-22 (owner's request)

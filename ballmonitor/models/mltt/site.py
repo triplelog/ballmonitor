@@ -18,6 +18,15 @@ def _day(iso: str) -> str:
     return f"{d:%b} {d.day}, {d.year}"
 
 
+def _checked_day(fetched: str) -> str:
+    """meta.json's fetch time (UTC) as the calendar day in US Eastern time, ISO."""
+    if not fetched:
+        return ""
+    from zoneinfo import ZoneInfo
+
+    return dt.datetime.fromisoformat(fetched).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
 def _ranks(values: dict[str, float | None]) -> dict[str, int | None]:
     """1 = the hardest schedule (strongest opponents)."""
     order = sorted((t for t, v in values.items() if v is not None), key=lambda t: -values[t])
@@ -143,7 +152,9 @@ def page(model) -> dict:
     headline = (f"{fav[0]} are the current title favorites ({fav[1]['champ']:.0%}). {lucky['team']} have won "
                 f"{lucky['luck']:.0f} more points than their rallies were worth, while {unlucky['team']} have won "
                 f"{-unlucky['luck']:.0f} fewer.")
-    last = data.meta.get("last_result", "")
+    # The date of the last fetch (Eastern), whether or not it found new results (owner,
+    # 2026-12-03): it says the page is current, not when the last match was played.
+    checked = _checked_day(data.meta.get("fetched", "")) or data.meta.get("last_result", "")
     return V.page(
         title="Major League Table Tennis", sport="More sports",
         summary="MLTT standings adjusted for luck, schedule strength, Final Four odds, and player value ratings.",
@@ -151,7 +162,7 @@ def page(model) -> dict:
             "estimated from every rally since 2024 and anchored by their SPINDEX rating at the time. Using MLTT's "
             "exact rules—games to 11, the Golden Game, and its head start—we turn those ratings into game and match "
             f"odds, then simulate the rest of the season {int(p.simulations):,} times.",
-        updated=f"Results through {_day(last)}" + (" (final)" if final else "") if last else "",
+        updated=f"Results as of {_day(checked)}" + (" (final)" if final else "") if checked else "",
         headline=headline, fill={"season": season, "played": played},
         views=[V.clean(standings_table), V.clean(odds_table), V.clean(players_table), head, V.clean(team_picker)])
 
