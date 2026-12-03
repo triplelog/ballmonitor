@@ -39,7 +39,7 @@ def test_fetch_policy_is_well_formed(name):
         return
     assert (registry.model_dir(name) / "fetch.py").exists(), "[fetch] needs a fetch.py"
     # `scheduled`: options of the model's own light scheduled update (read by its fetch.py)
-    known = {"auto", "season", "hours", "scheduled"}
+    known = {"auto", "season", "hours", "days", "scheduled"}
     assert set(policy) <= known, f"unknown [fetch] keys: {set(policy) - known}"
     assert isinstance(policy.get("scheduled", {}), dict)
     assert isinstance(policy.get("auto", False), bool)
@@ -51,6 +51,8 @@ def test_fetch_policy_is_well_formed(name):
     if "hours" in policy:   # [first, last] hour of the day, US Eastern, inclusive
         first, last = policy["hours"]
         assert 0 <= first <= last <= 23, "hours = [first, last], 0-23"
+    if "days" in policy:    # days of the week, US Eastern
+        assert policy["days"] and set(policy["days"]) <= {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
     registry.fetch_due(name)
 
 

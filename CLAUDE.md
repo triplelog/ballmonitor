@@ -108,7 +108,7 @@ pytest ballmonitor/models/race_time                # one model
     `core/formula.py` `FUNCTIONS`. Add a function there if a model genuinely needs one.
   - `[fetch]` (optional, needs `fetch.py`): `auto = true` + `season = ["MM-DD", "MM-DD"]`
     (inclusive, may wrap the new year) makes the scheduled CI build (`update-and-build`) run
-    fetch.py inside that window; `hours = [8, 22]` also limits it to those hours, US Eastern (recruiting). Leave it out when fetch.py needs the local `data/raw/` cache
+    fetch.py inside that window; `hours = [8, 22]` also limits it to those hours, US Eastern (recruiting), and `days = ["Mon"]` to those days (MLTT). Leave it out when fetch.py needs the local `data/raw/` cache
     (CI has none, so it would re-download everything) or the data is historical; those models
     are refreshed by hand (`ballmonitor fetch <name>`) and their built data committed. Or give
     `fetch()` a `scheduled` argument: `update-and-build` passes `scheduled=True` (by hand:

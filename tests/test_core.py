@@ -112,6 +112,9 @@ def test_fetch_due_hours_are_eastern(monkeypatch):
                                              now=datetime.datetime(2026, 12, day, h, 0, tzinfo=utc))[0]
     # December: Eastern = UTC-5, so 8 AM-10:59 PM Eastern is 13:00-03:59 UTC
     assert at(13) and at(23) and at(3, 3) and not at(12) and not at(4, 3) and not at(7, 3)
+    # days: Monday Dec 7, 2026; 02:00 UTC Tuesday Dec 8 is still Monday evening Eastern
+    cfg.extra["fetch"] = {"auto": True, "season": ["09-01", "04-30"], "days": ["Mon"]}
+    assert at(13, 7) and at(2, 8) and not at(13, 8) and not at(13, 6)
 
 
 def test_models_without_fetch_py_are_never_due():

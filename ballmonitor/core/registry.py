@@ -64,7 +64,8 @@ def fetch_due(name: str, today: datetime.date | None = None,
 
     Only models whose config.toml has `[fetch] auto = true` are fetched automatically, and
     only inside `season = ["MM-DD", "MM-DD"]` (inclusive; may wrap the new year) and, with
-    `hours = [first, last]`, only when the hour in US Eastern time is between them (inclusive).
+    `hours = [first, last]`, only when the hour in US Eastern time is between them (inclusive),
+    and with `days = ["Mon", ...]`, only on those days of the week (US Eastern).
     Everything else is fetched by hand with `ballmonitor fetch <name>`. Returns (due, reason)."""
     directory = model_dir(name)
     if not (directory / "fetch.py").exists():
@@ -80,12 +81,16 @@ def fetch_due(name: str, today: datetime.date | None = None,
     window = f"{season[0]} to {season[1]}"
     if not inside:
         return False, f"out of season ({window})"
-    hours = policy.get("hours")
-    if hours:
+    hours, days = policy.get("hours"), policy.get("days")
+    if hours or days:
         from zoneinfo import ZoneInfo
 
-        hour = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(ZoneInfo("America/New_York")).hour
-        if not hours[0] <= hour <= hours[1]:
+        eastern = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(ZoneInfo("America/New_York"))
+        day = eastern.strftime("%a")
+        if days and day not in days:
+            return False, f"not one of its days ({', '.join(days)}; today {day}, Eastern)"
+        hour = eastern.hour
+        if hours and not hours[0] <= hour <= hours[1]:
             return False, f"outside its hours ({hours[0]}:00-{hours[1]}:59 Eastern; now {hour}:00)"
     return True, f"auto, in season ({window})"
 
