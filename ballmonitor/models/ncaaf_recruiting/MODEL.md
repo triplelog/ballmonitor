@@ -93,9 +93,10 @@ reads). Classes before 2021 were compiled by On3 after the fact from the service
 Matched to the class files by On3 address (2022+: 95–100% of FBS commits) or by name within the
 class (2012–2021: about three in four; On3 leaves out most junior-college transfers).
 
-Evaluation data (football): `data/outcomes/fbs_games.csv` (12,075 completed games
-involving FBS teams, 2012–2025, ESPN scoreboard API), `data/outcomes/fbs_team_srs.csv`
-(columns `season, team, srs`: each FBS program's SRS for seasons 2012–2025, written by
+Evaluation data (football): `data/outcomes/fbs_games.csv` (12,976 completed games
+involving FBS teams, 2012–2026, ESPN scoreboard API; 2026 through the conference championships, its
+bowls and playoff games are added by the next full fetch), `data/outcomes/fbs_team_srs.csv`
+(columns `season, team, srs`: each FBS program's SRS for seasons 2012–2026, written by
 `research.py` from those games; the model reads it for the projection's prior strength) and
 `data/benchmarks/consensus_team_rankings.csv` (On3 industry-consensus team class ranks,
 football 2012–2027, MBB 2014–2027; blends On3, 247Sports, Rivals and ESPN; pre-2021
@@ -458,6 +459,13 @@ python evaluate.py --start 2012 --end 2017
 
 ## Changelog
 
+- 0.11.0 — Page: a "Projected strength" table for every class from 2013 on: each FBS program's projected
+  mean SRS over the class's four seasons (formula `projected_srs`: class rank + the program's SRS the season
+  before; one prior season, which RESEARCH.md found as accurate as two), ranked nationally and within its
+  conference (`model.projected_strength`; new params `site_projection_miss`, `site_live_season`). Data: the
+  2026 season is in `fbs_games.csv` / `fbs_team_srs.csv` (901 games through the conference championships),
+  so the 2027 class is projected from 2026 strength instead of 2025; `fetch.py` re-reads the 2026 postseason
+  on every full fetch.
 - 0.10.0 — Data: classes 2022–2027 now include the commits On3 does not rank, read from every program's
   own commit list (`football{year}_extra.csv`, `fetch.build_extras`; 820–1,200 a class). The median FBS
   class gains 2–5 commits and the service academies their whole classes (Navy had none listed). The 2022

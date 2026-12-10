@@ -224,6 +224,23 @@ class NcaafRecruitingModel(BaseModel):
         return {"value": sum(values) / len(values),
                 "seasons": [s for s in window if team in srs[s]], "window": window}
 
+    def projected_strength(self, year: int, team: str, rank: int) -> dict[str, Any] | None:
+        """Football: the program's expected mean SRS over the class's four seasons (formula
+        projected_srs) from its national class rank and prior strength, with the half-width
+        of the projection_level range. None when the projection needs a prior strength and
+        the data has no season before the class. Used by predict() and the public page."""
+        p = self.params
+        prior = self.prior_strength(year, team)
+        uses_prior = float(p.proj_prior_weight) != 0.0
+        if prior is None and uses_prior:
+            return None
+        proj_rank, rank_years = self.roster_rank(year, team, rank, int(p.proj_roster_classes))
+        prior_srs = prior["value"] if prior else 0.0
+        est = float(p.formula("projected_srs", rank=proj_rank, prior_srs=prior_srs))
+        half = NormalDist().inv_cdf(0.5 + float(p.projection_level) / 2) * float(p.projection_sd)
+        return {"estimate": est, "half": half, "rank": proj_rank, "rank_years": rank_years,
+                "prior": prior, "prior_srs": prior_srs, "uses_prior": uses_prior}
+
     def predict(self, inputs: dict[str, Any]) -> Prediction:
         p = self.params
         sport = str(inputs.get("sport", "ncaaf")).strip().lower()
@@ -304,17 +321,13 @@ class NcaafRecruitingModel(BaseModel):
         projection = None
         proj_note = ""
         if sport == "ncaaf" and method is RankingMethod.PLACKETT_LUCE:
-            prior = self.prior_strength(year, t_name)
-            uses_prior = float(p.proj_prior_weight) != 0.0
-            if prior is None and uses_prior:
+            proj = self.projected_strength(year, t_name, target.rank)
+            if proj is None:
                 proj_note = (f"No projected SRS: the data has no season before {year}, so the program's "
                              "prior strength is unknown (variant class_rank_only projects from the rank alone)")
             else:
-                roster_classes = int(p.proj_roster_classes)
-                proj_rank, rank_years = self.roster_rank(year, t_name, target.rank, roster_classes)
-                prior_srs = prior["value"] if prior else 0.0
-                est = float(p.formula("projected_srs", rank=proj_rank, prior_srs=prior_srs))
-                half = NormalDist().inv_cdf(0.5 + float(p.projection_level) / 2) * float(p.projection_sd)
+                prior, uses_prior, prior_srs = proj["prior"], proj["uses_prior"], proj["prior_srs"]
+                proj_rank, rank_years, est, half = proj["rank"], proj["rank_years"], proj["estimate"], proj["half"]
                 projection = {"estimate": round(est, 1), "interval": [round(est - half, 1), round(est + half, 1)],
                               "rank": round(proj_rank, 2), "rank_classes": rank_years,
                               "prior_srs": round(prior_srs, 2) if prior else None,

@@ -17,7 +17,7 @@ import json
 from ballmonitor.core import registry
 from ballmonitor.core import views as V
 
-from .model import available_years, class_status
+from .model import available_years, class_status, load_srs
 from .src.position_model import PositionalRankingEngine
 
 # ESPN team names (ncaaf_bowls/data/teams.json, which holds the 2026 conferences) that the
@@ -139,6 +139,33 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
             **{key: unit_rank[key].get(t.name) for key in UNIT_KEYS},
         })
 
+    # Projected strength over the class's four seasons (model.projected_strength: class rank +
+    # the program's strength the season before), FBS programs, ranked nationally and in conference.
+    projected = []
+    latest_season = max(load_srs(model.dir / "data"), default=0)
+    for t in teams:
+        proj = model.projected_strength(year, t.name, t.rank) if conf_of.get(t.name) else None
+        if proj:
+            prior = proj["prior"]
+            if not (prior and prior["seasons"]) and prior and prior["window"][-1] < latest_season:
+                continue   # an earlier class of a program that was not in FBS yet: no projection
+            projected.append({"team": t.name, "conf": conf_of[t.name], "proj": round(proj["estimate"], 1),
+                              "class_rank": shown_rank[t.name],
+                              "prior": round(proj["prior_srs"], 1) if prior and prior["seasons"] else None})
+    projected.sort(key=lambda r: -r["proj"])
+    in_conf: dict[str, list[dict]] = {}
+    for i, r in enumerate(projected, 1):
+        r["rank"] = i
+        in_conf.setdefault(r["conf"], []).append(r)
+    for conf, members in in_conf.items():
+        for i, r in enumerate(members, 1):
+            r["conf_label"] = conf if conf == "Independent" else f"{conf} (#{i}/{len(members)})"
+    proj_rank = {r["team"]: r["rank"] for r in projected}
+    for r in overall:                                      # for the team pages' "Projected rank"
+        r["proj_rank"] = proj_rank.get(r["team"])
+    window = model.prior_strength(year, teams[0].name)     # the seasons the prior strength comes from
+    prior_season = window["window"][-1] if window else None  # (the same for every team of a class)
+
     label = f"{year} class" + (" (still signing)" if in_progress else "")
 
     def rank(key: str, name: str) -> dict:
@@ -176,6 +203,25 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
         note="Each recruit contributes to the units tied to his position—quarterbacks and receivers mostly to the "
              "passing game, running backs and linemen to both, and so on—using the same diminishing-weight sum as the overall class score.",
         search=True, page_size=25)
+    projected_table = V.table(
+        f"projected_{year}", f"Projected strength, {year}-{year + 3} seasons",
+        [rank("rank", "Rank"), V.col("team", "Team", link="team"), V.col("conf_label", "Conference"),
+         V.col("proj", "Projected strength", "signed", decimals=1),
+         rank("class_rank", f"{year} class rank"),
+         V.col("prior", f"{prior_season} strength", "signed", decimals=1)],
+        projected,
+        subtitle=f"How good each FBS team is expected to be over the {year}-{year + 3} seasons, from this recruiting "
+                 f"class and how good the team was in {prior_season}.",
+        note="Strength is points per game better (+) or worse (-) than an average FBS team, after adjusting for "
+             f"opponents. The projection combines the class rank with the team's {prior_season} strength; the typical "
+             f"miss is about {float(model.params.site_projection_miss):g} points per game, so teams a point or two apart "
+             "are a toss-up. The numbers after a conference are the team's projected rank within it. A team with no "
+             f"{prior_season} strength shown is new to FBS and starts from a typical newcomer's level."
+             + (f" The {prior_season} season counts games through the conference championships."
+                if prior_season == model.params.site_live_season else ""),
+        search=True, page_size=25, quick_filters=("conf", _conf_buttons(projected), "Conference"),
+    ) if projected and prior_season else None
+
     top = sorted(teams, key=lambda t: t.rank)
     leaders = [t.name for t in top[:3]]
     counts: dict[str, int] = {}
@@ -185,7 +231,7 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     by_conf = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     intro = (f"No. 1: {leaders[0]}, then {leaders[1]} and {leaders[2]}. Top-25 classes: "
              + ", ".join(f"{c} {n}" for c, n in by_conf[:4]) + ".")
-    return [overall_table, sides_table], {"label": label, "status": status, "leaders": leaders,
+    return [v for v in (overall_table, projected_table, sides_table) if v], {"label": label, "status": status, "leaders": leaders,
                                            "in_progress": in_progress, "intro": intro, "rows": overall,
                                            "tiers": tiers}
 
@@ -198,20 +244,23 @@ def _team_option(name: str, conf: str, history: list[tuple[int, dict, bool]], ti
         gap = r["industry"] - r["rank"] if r["industry"] else None
         rows.append({"year": f"{year}" + (" (still signing)" if in_progress else ""), "rank": r["rank"],
                      "conf_rank": r["conf_rank"], "industry": r["industry"], "industry_url": r.get("industry_url"),
-                     "gap": gap, "commits": r["commits"],
+                     "gap": gap, "proj_rank": r.get("proj_rank"), "commits": r["commits"],
                      "top_small": r["top_small"], "top_large": r["top_large"]})
     table = V.table(
         f"classes_{V.slug(name)}", "Class rank by year",
         [V.col("year", "Class"), V.col("rank", "Rank", "int", low_first=True),
          V.col("conf_rank", "Rank in conf.", "int", low_first=True),
          V.col("industry", "Industry rank", "int", low_first=True, url="industry_url"),
-         V.col("gap", "Ours vs. industry", "signed", decimals=0), V.col("commits", "Commits", "int"),
+         V.col("gap", "Ours vs. industry", "signed", decimals=0),
+         V.col("proj_rank", "Projected rank", "int", low_first=True), V.col("commits", "Commits", "int"),
          V.col("top_small", f"Top-{tiers[0]:,} commits", "int"),
          V.col("top_large", f"Top-{tiers[1]:,} commits", "int")],
         rows,
         subtitle="Ours vs. industry: how many places higher we rank the class than the star-rating consensus does; "
                  "negative means lower.",
-        note="Conference ranks use 2026 conference alignment across every year. "
+        note="Projected rank: where the team ranks among FBS teams in projected strength over that class's four "
+             "seasons (the class plus how good the team was the season before; see the Projected strength table "
+             "for the class). Conference ranks use 2026 conference alignment across every year. "
              f"Top-{tiers[0]:,} and top-{tiers[1]:,} commits: how many of the class's commits were among the "
              f"{tiers[0]:,} and {tiers[1]:,} best that year by their scholarship offers.")
     old = sorted(history)   # oldest first, for the chart

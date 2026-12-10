@@ -190,25 +190,25 @@ the one chosen; that was not known on the development classes and is not used.
 ## Run log
 
 ```
-[22:06:09] targets for classes 2012-2022; games 12075
-[22:06:09] benchmarks done
-[22:06:23] grid 21/252
-[22:06:47] grid 42/252
-[22:07:24] grid 63/252
-[22:07:35] grid 84/252
-[22:07:45] grid 105/252
-[22:08:03] grid 126/252
-[22:08:27] grid 147/252
-[22:08:38] grid 168/252
-[22:08:47] grid 189/252
-[22:09:00] grid 210/252
-[22:09:19] grid 231/252
-[22:09:30] grid 252/252
-[22:09:30] defaults chosen on 2012-2018: {'rank_decay': 0.95, 'quality_power': 0.5, 'l2_reg': 0.5, 'prestige_years': 1}
-[22:09:32] projection on dev: {'a': 25.62487573312671, 'b': -6.557114206566786, 'sd': 6.530118976223277, 'mae': 4.834935771522594, 'bias': -0.11906513011424748, 'n': 515, 'in_80': 0.8330097087378641}
-[22:09:32] projection: dev leave-one-class-out picks 1 prior seasons (adopt True), roster 4 classes (adopt False)
-[22:09:33] projection walk-forward 2018-2022: rank only MAE 4.95, + 1-season prior 4.49, roster 4 4.36
-[22:09:33] wrote data/outcomes/fbs_team_srs.csv (seasons 2012-2025)
-[22:09:33] wrote data/backtest.csv (515 rows, classes 2019-2022)
-[22:09:33] finished in 203s
+[08:29:22] targets for classes 2012-2022; games 12976
+[08:29:22] benchmarks done
+[08:29:36] grid 21/252
+[08:30:00] grid 42/252
+[08:30:35] grid 63/252
+[08:30:46] grid 84/252
+[08:30:56] grid 105/252
+[08:31:13] grid 126/252
+[08:31:38] grid 147/252
+[08:31:49] grid 168/252
+[08:31:57] grid 189/252
+[08:32:11] grid 210/252
+[08:32:29] grid 231/252
+[08:32:40] grid 252/252
+[08:32:40] defaults chosen on 2012-2018: {'rank_decay': 0.95, 'quality_power': 0.5, 'l2_reg': 0.5, 'prestige_years': 1}
+[08:32:42] projection on dev: {'a': 25.62487573312671, 'b': -6.557114206566786, 'sd': 6.530118976223277, 'mae': 4.834935771522594, 'bias': -0.11906513011424748, 'n': 515, 'in_80': 0.8330097087378641}
+[08:32:42] projection: dev leave-one-class-out picks 1 prior seasons (adopt True), roster 4 classes (adopt False)
+[08:32:43] projection walk-forward 2018-2022: rank only MAE 4.95, + 1-season prior 4.49, roster 4 4.36
+[08:32:43] wrote data/outcomes/fbs_team_srs.csv (seasons 2012-2026)
+[08:32:43] wrote data/backtest.csv (515 rows, classes 2019-2022)
+[08:32:43] finished in 201s
 ```

@@ -141,10 +141,10 @@ def test_prior_strength_edge_cases():
     rank_only = registry.load_model("ncaaf_recruiting", variant="class_rank_only")
     e = rank_only.predict({"year": 2012, "team": "Alabama"}).extras
     assert e["projection"]["estimate"] == pytest.approx(25.62 - 6.56 * math.log(e["rank"]), abs=0.06)
-    # a class newer than the game data uses the latest season there is
+    # the newest class uses the season just played (2026 is in the data since v0.11.0)
     new = m.predict({"year": 2027, "team": "Texas A&M"})
-    assert new.extras["projection"]["prior_seasons"] == [2025]
-    assert "not in it yet" in " ".join(new.steps)
+    assert new.extras["projection"]["prior_seasons"] == [2026]
+    assert "not in it yet" not in " ".join(new.steps)
     # a program with no FBS season before the class gets proj_prior_default
     jmu = m.predict({"year": 2022, "team": "James Madison"}).extras["projection"]
     assert jmu["prior_seasons"] == [] and jmu["prior_srs"] == pytest.approx(float(m.params.proj_prior_default))
@@ -249,7 +249,7 @@ def test_site_page_is_valid_and_ranks_programs():
             assert r["conf_rank"] is None
     assert len(by_conf) >= 9 and all(v == list(range(1, len(v) + 1)) for v in by_conf.values())
     assert all(r["industry"] for r in rows[:50])  # the industry consensus covers every top program
-    units = options[1]["views"][1]["rows"]
+    units = next(v for v in options[1]["views"] if v["id"].startswith("units_"))["rows"]
     assert len(units) == len(rows) and units[0]["team"] == rows[0]["team"]
     for k in ("off", "def", "run_o", "pass_o", "run_d", "pass_d"):
         ranks = sorted(u[k] for u in units if u[k] is not None)
@@ -350,3 +350,41 @@ def test_page_lists_other_schools_only_with_enough_commits():
     assert other and all(r["commits"] >= int(model.params.site_min_commits_other) for r in other)
     _, strict = site._year_views(_model(site_min_commits_other=40), 2027, conf)
     assert all(r["conf"] for r in strict["rows"])
+
+
+def test_page_projected_strength_table_ranks_fbs_programs():
+    from . import site
+
+    model = _model()
+    conf = site.conferences()
+    views, _ = site._year_views(model, 2027, conf)
+    table = next(v for v in views if v["id"] == "projected_2027")
+    rows = table["rows"]
+    assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1)) and len(rows) > 120
+    assert all(a["proj"] >= b["proj"] for a, b in zip(rows, rows[1:]))
+    assert all(conf.get(r["team"]) for r in rows)                      # FBS only
+    georgia = next(r for r in rows if r["team"] == "Georgia")
+    pred = model.predict({"sport": "ncaaf", "year": 2027, "team": "Georgia"})
+    assert georgia["proj"] == pytest.approx(pred.extras["projection"]["estimate"], abs=0.051)
+    assert pred.extras["projection"]["prior_seasons"] == [2026]        # last season, not 2025
+    sec = [r for r in rows if r["conf"] == "SEC"]
+    assert [r["conf_label"] for r in sec] == [f"SEC (#{i}/{len(sec)})" for i in range(1, len(sec) + 1)]
+    # 2012 has no earlier season, so no projection table; an old class leaves out later FBS newcomers
+    assert not any(v["id"].startswith("projected") for v in site._year_views(model, 2012, conf)[0])
+    old = next(v for v in site._year_views(model, 2013, conf)[0] if v["id"] == "projected_2013")
+    assert all(r["prior"] is not None for r in old["rows"])
+
+
+def test_team_pages_show_the_projected_rank():
+    from . import site
+
+    page = site.page(_model())
+    team = next(v for v in page["views"] if v["id"] == "team")
+    georgia = next(o for o in team["options"] if o["label"] == "Georgia")
+    table = next(v for v in georgia["views"] if v["kind"] == "table")
+    assert any(c["key"] == "proj_rank" and c["label"] == "Projected rank" for c in table["columns"])
+    by_class = {r["year"][:4]: r["proj_rank"] for r in table["rows"]}
+    assert by_class["2012"] is None and all(isinstance(by_class[str(y)], int) for y in range(2013, 2028))
+    year = next(v for v in page["views"] if v["id"] == "by_year")["options"][0]      # newest class
+    projected = next(v for v in year["views"] if v["id"].startswith("projected_"))
+    assert by_class["2027"] == next(r["rank"] for r in projected["rows"] if r["team"] == "Georgia")

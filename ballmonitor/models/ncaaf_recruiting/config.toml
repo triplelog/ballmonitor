@@ -1,6 +1,6 @@
 [meta]
 title = "College recruiting rankings"
-version = "0.10.0"
+version = "0.11.0"
 status = "calibrated"  # football: data/backtest.csv + RESEARCH.md; MBB evaluated in RESEARCH_MBB.md (no projection, no backtest rows); WBB untested
 question = "How strong is a program's football recruiting class, judged from head-to-head scholarship offer battles?"
 description = "Global Plackett-Luce choice model inferring program recruiting prestige from competitive scholarship offer networks, with diminishing roster depth decay and positional unit splits. Basketball (MBB/WBB) classes remain available from the CLI for research only (RESEARCH_MBB*.md, RESEARCH_WBB.md)."
@@ -12,7 +12,7 @@ assumptions = [
   "Football classes 2022-2027: On3-ranked recruits plus the unranked commits on each program's own On3 commit list; those lists are complete for most FBS programs and partial for FCS ones.",
   "Men's basketball (RESEARCH_MBB.md): the class score ranks programs' next-season strength (rho ~0.43-0.47) below the On3 consensus (~0.53-0.57) and far below last season's strength (~0.73); per recruit, offers add nothing beyond the industry rating.",
   "Football only: the projected 4-season SRS is a straight line in ln(national class rank) and the program's SRS in the season before the class, fitted on 2013-2018 classes; it ignores transfers, coaching changes and (by default) the other classes on the roster.",
-  "A class signed after the last season in the data (2027) uses the latest earlier season available as the program's prior strength.",
+  "The 2027 class's prior strength is the 2026 season through the conference championships (bowls and playoff games not yet in the data). A class signed after the last season in the data would use the latest earlier season.",
   "Classes marked in progress (2027) contain only the commitments known when the data was fetched.",
   "Blended rank (football): each recruit's offer score is mixed half and half with the recruiting services' industry rating (On3's average of 247Sports, Rivals, ESPN and On3; pre-2021 classes compiled after the fact); recruits On3 does not list use the typical rating of their stars, and a recruit with no competing offer on record still adds nothing. The class score, projection and unit scores use offers only.",
 ]
@@ -251,6 +251,20 @@ description = "Site only: a school outside FBS (FCS and below) is listed in a cl
 unit = "commits"
 source = "Owner's choice (2026-12-09): On3 covers FCS commit lists only in part (RESEARCH_FCS.md: 2-9 known commits for the median program of a class that signs 20-25), so a school with a handful of known commits is not ranked."
 range = [1, 40]
+
+[params.site_projection_miss]
+value = 4.4
+description = "Site only: the typical miss quoted in the projected-strength table's note (mean absolute error of the projected 4-season SRS)."
+unit = "points/game"
+source = "RESEARCH.md / MODEL.md backtest: holdout classes 2019-2022, MAE 4.44 points/game."
+range = [0.0, 20.0]
+
+[params.site_live_season]
+value = 2026
+description = "Site only: the season whose strength ratings do not yet include bowls and playoff games (the projected-strength table says so). Set to 0 once the postseason is in the data."
+unit = "season"
+source = "data/outcomes/fbs_games.csv as fetched 2026-12-10: 2026 games through the conference championships (Dec 6)."
+range = [0, 2100]
 
 [params.site_default_team]
 value = "South Carolina"

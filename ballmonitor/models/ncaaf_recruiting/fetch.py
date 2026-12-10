@@ -77,7 +77,9 @@ BART = "https://barttorvik.com"
 COMMIT_STATUSES = ("Enrolled", "Signed", "Committed")  # first found wins (most final first)
 # Classes still being recruited when fetched (signing day not yet passed).
 IN_PROGRESS = {("ncaaf", 2027), ("mbb", 2027), ("wbb", 2027)}
-SCORE_SEASONS = range(2012, 2026)  # completed seasons (the 2026 season is in progress)
+SCORE_SEASONS = range(2012, 2027)  # 2026: regular season and conference title games; its bowls and
+#                                    playoff are added as they are played (the postseason page is re-read)
+LIVE_POSTSEASON = 2026             # season whose postseason scoreboard is not taken from the cache
 RANKING_YEARS = {"ncaaf": range(2012, 2028), "mbb": range(2014, 2028), "wbb": range(2025, 2028)}
 WORKERS = 6
 
@@ -570,7 +572,10 @@ def build_games(model_dir: Path, offline: bool) -> str:
     for season in SCORE_SEASONS:
         for st, weeks in ((2, range(1, 18)), (3, range(1, 2))):
             for wk in weeks:
-                data = _cached(raw / f"{season}_{st}_{wk}.json", ESPN.format(season=season, st=st, wk=wk), offline)
+                path = raw / f"{season}_{st}_{wk}.json"
+                if season == LIVE_POSTSEASON and st == 3 and not offline:
+                    path.unlink(missing_ok=True)
+                data = _cached(path, ESPN.format(season=season, st=st, wk=wk), offline)
                 for ev in (data or {}).get("events", []):
                     if not ev.get("competitions"):
                         continue
