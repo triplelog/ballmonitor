@@ -1,6 +1,6 @@
 [meta]
 title = "College recruiting rankings"
-version = "0.9.1"
+version = "0.10.0"
 status = "calibrated"  # football: data/backtest.csv + RESEARCH.md; MBB evaluated in RESEARCH_MBB.md (no projection, no backtest rows); WBB untested
 question = "How strong is a program's football recruiting class, judged from head-to-head scholarship offer battles?"
 description = "Global Plackett-Luce choice model inferring program recruiting prestige from competitive scholarship offer networks, with diminishing roster depth decay and positional unit splits. Basketball (MBB/WBB) classes remain available from the CLI for research only (RESEARCH_MBB*.md, RESEARCH_WBB.md)."
@@ -9,6 +9,7 @@ assumptions = [
   "A recruit's caliber is determined by the collective latent prestige of the programs that offered them and lost; recruits with no competing offers score 0 (football) or 1 (basketball).",
   "Class strength aggregates committed recruit scores with diminishing returns (rank_decay for football 85-man rosters; rotation_decay for basketball rotations).",
   "Offer lists come from on3.com profile scrapes and are incomplete for lower-ranked recruits; basketball files cover only roughly the top 80-410 recruits.",
+  "Football classes 2022-2027: On3-ranked recruits plus the unranked commits on each program's own On3 commit list; those lists are complete for most FBS programs and partial for FCS ones.",
   "Men's basketball (RESEARCH_MBB.md): the class score ranks programs' next-season strength (rho ~0.43-0.47) below the On3 consensus (~0.53-0.57) and far below last season's strength (~0.73); per recruit, offers add nothing beyond the industry rating.",
   "Football only: the projected 4-season SRS is a straight line in ln(national class rank) and the program's SRS in the season before the class, fitted on 2013-2018 classes; it ignores transfers, coaching changes and (by default) the other classes on the roster.",
   "A class signed after the last season in the data (2027) uses the latest earlier season available as the program's prior strength.",
@@ -194,7 +195,7 @@ range = [0.0, 1.0]
 [params.blend_rating_weight]
 value = 0.5
 description = "Blended ranking (football; the second ranking beside the offers-only one): share of the recruiting services' rating in a recruit's blended score, blended_recruit_score = offer_score^(1 - w) x rating_score^w. 0 = no blended ranking; 1 = the rating alone for every recruit with a competing offer."
-source = "Judgement (an even split), checked in RESEARCH_STARS.md (research_stars.py): rank correlation with the next four seasons' SRS 0.704 vs 0.696 offers-only over test classes 2017-2022 (better in 5 of 6, +0.008 +/- 0.002; every class 2012-2022 at or above offers-only), flat from 0.4 to 0.7; under the 0.01 adoption margin and the walk-forward-chosen weight (1.0) does worse (0.685), so this is a second ranking, not the default. On3 consensus team ranking: 0.714."
+source = "Judgement (an even split), checked in RESEARCH_STARS.md (research_stars.py): rank correlation with the next four seasons' SRS 0.704 vs 0.696 offers-only over test classes 2017-2022 (better in 5 of 6, +0.008 +/- 0.002; every class 2012-2022 at or above offers-only), flat from 0.4 to 0.7; under the 0.01 adoption margin and the walk-forward-chosen weight (1.0) does worse (0.685), so this is a second ranking, not the default. On3 consensus team ranking: 0.713."
 range = [0.0, 1.0]
 
 [params.no_offer_rating_credit]
@@ -243,6 +244,13 @@ description = "Site only: the page's second, wider count of top commits (the cla
 unit = "recruits"
 source = "Owner's choice of a wide tier (2026-12-09); 1,000 over 1,500 from RESEARCH_DRAFT.md (wider offer tiers): a program's count of top-1,000 commits ranks its next four seasons better (rho 0.675 vs 0.658, test classes 2017-2022), and 1,500 is nearly every recruit with offers in the thinnest class file (2022: 1,632)."
 range = [10, 5000]
+
+[params.site_min_commits_other]
+value = 10
+description = "Site only: a school outside FBS (FCS and below) is listed in a class table once it has this many commits in the class; FBS programs are always listed. Ranks on the page are counted among the listed programs."
+unit = "commits"
+source = "Owner's choice (2026-12-09): On3 covers FCS commit lists only in part (RESEARCH_FCS.md: 2-9 known commits for the median program of a class that signs 20-25), so a school with a handful of known commits is not ranked."
+range = [1, 40]
 
 [params.site_default_team]
 value = "South Carolina"

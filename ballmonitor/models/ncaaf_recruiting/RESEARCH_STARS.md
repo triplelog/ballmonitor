@@ -8,7 +8,7 @@ recruits with one offer — rank classes better?
 
 **Method.** As in RESEARCH.md: Spearman ρ within a class year between the class score and the
 program's mean SRS over seasons Y..Y+3, classes 2012–2022; for test class Y a setting is
-chosen on classes ≤ Y−4 only. Test classes 2017–2022: **6 class years** (766 program-classes;
+chosen on classes ≤ Y−4 only. Test classes 2017–2022: **6 class years** (768 program-classes;
 overlapping four-season targets, about 1.5 non-overlapping periods). "After prior" is ρ with the
 part of the target a line on the previous season's SRS does not explain.
 
@@ -16,10 +16,10 @@ part of the target a line on the previous season's SRS does not explain.
 
 | ranking | dev 2012–2018 | holdout 2019–2022 | test 2017–2022 | after prior (test) |
 |---|---:|---:|---:|---:|
-| **offers only (the model's ranking)** | 0.731 | 0.724 | 0.696 | 0.374 |
-| **blended: rating weight 0.5, no credit without offers** | 0.742 | 0.730 | 0.704 | 0.377 |
-| On3 industry consensus (team ranking) | 0.744 | 0.738 | 0.714 | 0.377 |
-| mean commit stars | 0.725 | 0.719 | 0.687 | 0.356 |
+| **offers only (the model's ranking)** | 0.731 | 0.724 | 0.696 | 0.372 |
+| **blended: rating weight 0.5, no credit without offers** | 0.742 | 0.730 | 0.704 | 0.375 |
+| On3 industry consensus (team ranking) | 0.744 | 0.736 | 0.713 | 0.373 |
+| mean commit stars | 0.725 | 0.718 | 0.687 | 0.352 |
 
 Blended minus offers only over the test classes: **+0.008** ± 0.002 (better in 5 of 6 years). The weight 0.5 is an even split, not a tuned value; the walk-forward choice of the weight is in the table below.
 
@@ -35,7 +35,7 @@ Blended minus offers only over the test classes: **+0.008** ± 0.002 (better in 
 | 2019 (test) | 127 | 0.686 | 0.694 | 0.705 | 4.0 | 19 |
 | 2020 (test) | 127 | 0.718 | 0.727 | 0.718 | 3.6 | 14 |
 | 2021 (test) | 130 | 0.795 | 0.795 | 0.806 | 3.9 | 16 |
-| 2022 (test) | 129 | 0.696 | 0.704 | 0.722 | 3.1 | 14 |
+| 2022 (test) | 131 | 0.697 | 0.705 | 0.712 | 3.4 | 13 |
 
 ## Walk-forward result per idea
 
@@ -47,7 +47,7 @@ Difference = the idea, its setting chosen on earlier classes, minus the offers-o
 | `star_credit` | no competing offer: credit x the class's mean offer score for his stars | 0.696 | -0.000 | 0.000 | 0/6 | 0.5, 0, 0, 0, 0, 0 |
 | `star_shrink` | (n x offer score + k x star mean) / (n + k), n = competing offers | 0.693 | -0.003 | 0.002 | 0/6 | 4, 0, 0, 4, 0, 0 |
 | `star_power` | offer score x (stars / 3) ^ power | 0.699 | +0.003 | 0.005 | 4/6 | 2, 2, 2, 2, 1, 1 |
-| `rating_weight` | offer_score^(1-w) x rating_score^w (the blended ranking; w = 0.5 in config) | 0.685 | -0.010 | 0.010 | 1/6 | 1, 1, 1, 1, 1, 1 |
+| `rating_weight` | offer_score^(1-w) x rating_score^w (the blended ranking; w = 0.5 in config) | 0.684 | -0.012 | 0.010 | 1/6 | 1, 1, 1, 1, 1, 1 |
 | `rating_credit` | blended at w = 0.5, and no competing offer: credit x rating_score | 0.703 | -0.001 | 0.001 | 0/6 | 0.5, 0, 0, 0, 0, 0 |
 
 ### `star_credit`
@@ -56,10 +56,10 @@ no competing offer: credit x the class's mean offer score for his stars.
 
 | setting | dev | holdout | test | after prior (test) | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.696 |
-| 0.25 | 0.730 | 0.722 | 0.694 | 0.372 | 0.667 | 0.611 | 0.686 | 0.720 | 0.794 | 0.689 |
-| 0.5 | 0.729 | 0.721 | 0.693 | 0.372 | 0.666 | 0.609 | 0.687 | 0.719 | 0.794 | 0.684 |
-| 1 | 0.722 | 0.711 | 0.685 | 0.367 | 0.665 | 0.599 | 0.684 | 0.711 | 0.792 | 0.655 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.697 |
+| 0.25 | 0.730 | 0.721 | 0.694 | 0.369 | 0.667 | 0.611 | 0.686 | 0.720 | 0.794 | 0.684 |
+| 0.5 | 0.729 | 0.716 | 0.690 | 0.367 | 0.666 | 0.609 | 0.687 | 0.719 | 0.794 | 0.665 |
+| 1 | 0.722 | 0.698 | 0.676 | 0.358 | 0.665 | 0.599 | 0.684 | 0.711 | 0.792 | 0.605 |
 
 ### `star_shrink`
 
@@ -67,10 +67,10 @@ no competing offer: credit x the class's mean offer score for his stars.
 
 | setting | dev | holdout | test | after prior (test) | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.696 |
-| 1 | 0.726 | 0.714 | 0.687 | 0.368 | 0.662 | 0.604 | 0.685 | 0.710 | 0.799 | 0.661 |
-| 2 | 0.728 | 0.715 | 0.688 | 0.367 | 0.663 | 0.603 | 0.686 | 0.710 | 0.801 | 0.661 |
-| 4 | 0.729 | 0.713 | 0.686 | 0.363 | 0.662 | 0.603 | 0.685 | 0.706 | 0.801 | 0.660 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.697 |
+| 1 | 0.726 | 0.701 | 0.678 | 0.359 | 0.662 | 0.604 | 0.685 | 0.710 | 0.799 | 0.610 |
+| 2 | 0.728 | 0.702 | 0.679 | 0.358 | 0.663 | 0.603 | 0.686 | 0.710 | 0.801 | 0.612 |
+| 4 | 0.729 | 0.701 | 0.678 | 0.354 | 0.662 | 0.603 | 0.685 | 0.706 | 0.801 | 0.610 |
 
 ### `star_power`
 
@@ -78,10 +78,10 @@ offer score x (stars / 3) ^ power.
 
 | setting | dev | holdout | test | after prior (test) | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.696 |
-| 0.5 | 0.735 | 0.728 | 0.700 | 0.376 | 0.668 | 0.618 | 0.695 | 0.713 | 0.801 | 0.705 |
-| 1 | 0.737 | 0.731 | 0.702 | 0.377 | 0.666 | 0.622 | 0.697 | 0.712 | 0.805 | 0.710 |
-| 2 | 0.736 | 0.732 | 0.701 | 0.376 | 0.654 | 0.622 | 0.699 | 0.705 | 0.806 | 0.720 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.697 |
+| 0.5 | 0.735 | 0.729 | 0.700 | 0.373 | 0.668 | 0.618 | 0.695 | 0.713 | 0.801 | 0.706 |
+| 1 | 0.737 | 0.730 | 0.702 | 0.373 | 0.666 | 0.622 | 0.697 | 0.712 | 0.805 | 0.708 |
+| 2 | 0.736 | 0.731 | 0.700 | 0.371 | 0.654 | 0.622 | 0.699 | 0.705 | 0.806 | 0.714 |
 
 ### `rating_weight`
 
@@ -89,14 +89,14 @@ offer_score^(1-w) x rating_score^w (the blended ranking; w = 0.5 in config).
 
 | setting | dev | holdout | test | after prior (test) | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.696 |
-| 0.2 | 0.736 | 0.727 | 0.699 | 0.376 | 0.665 | 0.620 | 0.693 | 0.722 | 0.794 | 0.698 |
-| 0.3 | 0.738 | 0.729 | 0.701 | 0.376 | 0.668 | 0.624 | 0.696 | 0.725 | 0.796 | 0.700 |
-| 0.4 | 0.740 | 0.730 | 0.703 | 0.376 | 0.668 | 0.628 | 0.695 | 0.727 | 0.796 | 0.702 |
-| 0.5 | 0.742 | 0.730 | 0.704 | 0.377 | 0.671 | 0.631 | 0.694 | 0.727 | 0.795 | 0.704 |
-| 0.6 | 0.742 | 0.729 | 0.703 | 0.375 | 0.671 | 0.632 | 0.693 | 0.725 | 0.794 | 0.705 |
-| 0.7 | 0.742 | 0.727 | 0.702 | 0.372 | 0.668 | 0.634 | 0.691 | 0.724 | 0.789 | 0.703 |
-| 1 | 0.745 | 0.702 | 0.685 | 0.360 | 0.666 | 0.639 | 0.654 | 0.706 | 0.752 | 0.694 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.666 | 0.613 | 0.686 | 0.718 | 0.795 | 0.697 |
+| 0.2 | 0.736 | 0.727 | 0.699 | 0.374 | 0.665 | 0.620 | 0.693 | 0.722 | 0.794 | 0.699 |
+| 0.3 | 0.738 | 0.730 | 0.702 | 0.375 | 0.668 | 0.624 | 0.696 | 0.725 | 0.796 | 0.705 |
+| 0.4 | 0.740 | 0.730 | 0.703 | 0.374 | 0.668 | 0.628 | 0.695 | 0.727 | 0.796 | 0.702 |
+| 0.5 | 0.742 | 0.730 | 0.704 | 0.375 | 0.671 | 0.631 | 0.694 | 0.727 | 0.795 | 0.705 |
+| 0.6 | 0.742 | 0.729 | 0.703 | 0.373 | 0.671 | 0.632 | 0.693 | 0.725 | 0.794 | 0.705 |
+| 0.7 | 0.742 | 0.727 | 0.702 | 0.370 | 0.668 | 0.634 | 0.691 | 0.724 | 0.789 | 0.704 |
+| 1 | 0.745 | 0.700 | 0.684 | 0.358 | 0.666 | 0.639 | 0.654 | 0.706 | 0.752 | 0.686 |
 
 ### `rating_credit`
 
@@ -104,10 +104,10 @@ blended at w = 0.5, and no competing offer: credit x rating_score.
 
 | setting | dev | holdout | test | after prior (test) | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 0.742 | 0.730 | 0.704 | 0.377 | 0.671 | 0.631 | 0.694 | 0.727 | 0.795 | 0.704 |
-| 0.25 | 0.741 | 0.730 | 0.703 | 0.376 | 0.669 | 0.632 | 0.694 | 0.728 | 0.796 | 0.700 |
-| 0.5 | 0.740 | 0.725 | 0.700 | 0.376 | 0.667 | 0.631 | 0.686 | 0.726 | 0.795 | 0.694 |
-| 1 | 0.734 | 0.708 | 0.686 | 0.370 | 0.666 | 0.621 | 0.658 | 0.725 | 0.778 | 0.671 |
+| 0 | 0.742 | 0.730 | 0.704 | 0.375 | 0.671 | 0.631 | 0.694 | 0.727 | 0.795 | 0.705 |
+| 0.25 | 0.741 | 0.728 | 0.702 | 0.373 | 0.669 | 0.632 | 0.694 | 0.728 | 0.796 | 0.693 |
+| 0.5 | 0.740 | 0.718 | 0.695 | 0.370 | 0.667 | 0.631 | 0.686 | 0.726 | 0.795 | 0.667 |
+| 1 | 0.734 | 0.674 | 0.664 | 0.354 | 0.666 | 0.621 | 0.658 | 0.725 | 0.778 | 0.538 |
 
 ## Blended rank mixed with the consensus team rank
 
@@ -115,11 +115,11 @@ blended at w = 0.5, and no competing offer: credit x rating_score.
 
 | consensus share s | dev | holdout | test | after prior (test) |
 |---:|---:|---:|---:|---:|
-| 0 (blended) | 0.742 | 0.730 | 0.704 | 0.377 |
-| 0.25 | 0.746 | 0.737 | 0.711 | 0.379 |
-| 0.5 | 0.747 | 0.740 | 0.714 | 0.381 |
-| 0.75 | 0.745 | 0.740 | 0.715 | 0.378 |
-| 1 (consensus) | 0.744 | 0.738 | 0.714 | 0.377 |
+| 0 (blended) | 0.742 | 0.730 | 0.704 | 0.375 |
+| 0.25 | 0.746 | 0.737 | 0.711 | 0.377 |
+| 0.5 | 0.747 | 0.741 | 0.715 | 0.378 |
+| 0.75 | 0.745 | 0.739 | 0.714 | 0.375 |
+| 1 (consensus) | 0.744 | 0.736 | 0.713 | 0.373 |
 
 ## 4-season forecast with prior SRS
 
@@ -128,9 +128,9 @@ absolute error in points per game, classes 2017–2022.
 
 | class rank from | MAE | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| offers only | 4.561 | 4.94 | 4.66 | 4.77 | 3.91 | 4.54 | 4.54 |
-| blended (rating weight 0.5) | 4.492 | 4.93 | 4.61 | 4.69 | 3.75 | 4.48 | 4.50 |
-| On3 industry consensus | 4.516 | 4.84 | 4.63 | 4.69 | 3.85 | 4.54 | 4.55 |
+| offers only | 4.565 | 4.94 | 4.66 | 4.77 | 3.91 | 4.54 | 4.56 |
+| blended (rating weight 0.5) | 4.496 | 4.93 | 4.61 | 4.69 | 3.75 | 4.48 | 4.52 |
+| On3 industry consensus | 4.519 | 4.84 | 4.63 | 4.69 | 3.85 | 4.54 | 4.57 |
 
 ## Ratings coverage
 
@@ -146,15 +146,15 @@ absolute error in points per game, classes 2017–2022.
 | 2019 | 4055 | 62% | -8.44 + 0.1168 × rating | 2234 |
 | 2020 | 3880 | 62% | -8.51 + 0.1176 × rating | 2128 |
 | 2021 | 3230 | 60% | -7.93 + 0.1105 × rating | 1798 |
-| 2022 | 1962 | 95% | -5.88 + 0.0829 × rating | 1565 |
+| 2022 | 2859 | 66% | -5.47 + 0.0778 × rating | 1570 |
 
 ## Reading
 
-- **Credit for recruits without a competing offer lowers accuracy**, by stars (0.696 → 0.685 at full credit) and by rating (0.704 → 0.686), and partial credit sits in between. A commit nobody else is on record as offering is a weaker recruit than his stars say, and programs whose commits lack listed offers are weaker programs. `no_offer_rating_credit` stays 0.
+- **Credit for recruits without a competing offer lowers accuracy**, by stars (0.696 → 0.676 at full credit) and by rating (0.704 → 0.664), and partial credit sits in between. A commit nobody else is on record as offering is a weaker recruit than his stars say, and programs whose commits lack listed offers are weaker programs. `no_offer_rating_credit` stays 0.
 - **Stars alone add little**: the class files' star counts are coarse (from 2022 nearly every recruit is a 3-star), best case 0.702 vs 0.696.
-- **The finer rating helps a little when mixed into recruits who have offers**: 0.696 → 0.704 at an even split, better in 5 of 6 test years, and about the same from weight 0.4 to 0.7. The rating alone (weight 1) is the best setting in the early classes and the worst in the later ones, so the walk-forward pick (1, 1, 1, 1, 1, 1) scores 0.685: the gain depends on not leaning fully on either source, and its size (+0.008) is under research.py's 0.01 adoption margin. That is why the blended ranking is a second ranking and the offers-only ranking stays the model's own.
-- **The services' own team ranking still orders classes best** (0.714); mixing it with the blended rank reproduces it and does not beat it.
-- **As a forecast next to prior strength the three are close**: MAE 4.56 (offers only), 4.49 (blended), 4.52 (consensus) points per game; blended is at or below offers only in 6 of 6 classes. Differences of this size are within noise.
+- **The finer rating helps a little when mixed into recruits who have offers**: 0.696 → 0.704 at an even split, better in 5 of 6 test years, and about the same from weight 0.4 to 0.7. The rating alone (weight 1) is the best setting in the early classes and the worst in the later ones, so the walk-forward pick (1, 1, 1, 1, 1, 1) scores 0.684: the gain depends on not leaning fully on either source, and its size (+0.008) is under research.py's 0.01 adoption margin. That is why the blended ranking is a second ranking and the offers-only ranking stays the model's own.
+- **The services' own team ranking still orders classes best** (0.713); mixing it with the blended rank reproduces it and does not beat it.
+- **As a forecast next to prior strength the three are close**: MAE 4.57 (offers only), 4.50 (blended), 4.52 (consensus) points per game; blended is at or below offers only in 6 of 6 classes. Differences of this size are within noise.
 
 ## Caveats
 
@@ -168,11 +168,11 @@ absolute error in points per game, classes 2017–2022.
 ## Run log
 
 ```
-[09:44:52] classes 2012-2022: offer scores, stars and ratings ready
-[09:44:52] star_credit: walk-forward 0.696 (reference 0.696)
-[09:44:52] star_shrink: walk-forward 0.693 (reference 0.696)
-[09:44:52] star_power: walk-forward 0.699 (reference 0.696)
-[09:44:52] rating_weight: walk-forward 0.685 (reference 0.696)
-[09:44:52] rating_credit: walk-forward 0.703 (reference 0.704)
-[09:44:53] finished in 6s
+[22:09:47] classes 2012-2022: offer scores, stars and ratings ready
+[22:09:47] star_credit: walk-forward 0.696 (reference 0.696)
+[22:09:47] star_shrink: walk-forward 0.693 (reference 0.696)
+[22:09:48] star_power: walk-forward 0.699 (reference 0.696)
+[22:09:48] rating_weight: walk-forward 0.684 (reference 0.696)
+[22:09:48] rating_credit: walk-forward 0.703 (reference 0.704)
+[22:09:48] finished in 6s
 ```

@@ -266,7 +266,8 @@ def test_blended_rank_mixes_ratings_into_offer_scores():
     base = model.rank_class("ncaaf", 2024)
     run = model.rank_class("ncaaf", 2024, blended=True)
     info = run["blend"]
-    assert info["rated"] / info["recruits"] > 0.9 and info["fit_slope"] > 0
+    # (the unranked commits from the programs' lists have no rating of their own)
+    assert info["rated"] / info["recruits"] > 0.6 and info["fit_slope"] > 0
     offer = {r.url: r.score for r in base["result"].recruits}
     # the line is the least-squares fit on the offers-only scores
     scored = [r for r in base["result"].recruits if r.committed_team]
@@ -315,3 +316,37 @@ def test_rating_matching_by_address_and_name():
     by_name = rating_for(data, 2023, "https://n.rivals.com/x", "Arch Manning", "New Orleans, LA")
     assert by_url == by_name and by_url > 98
     assert rating_for(data, 2023, "", "NO SUCH RECRUIT", "Nowhere, ZZ") is None
+
+
+def test_unranked_commits_from_program_lists_are_added_once():
+    """football{year}_extra.csv rows join the class; a recruit already in the class file is not doubled."""
+    import csv
+
+    from src.data_loader import DataLoader
+
+    data = _model().dir / "data"
+    recruits = DataLoader(data).load_recruits(2024)
+    with open(data / "recruits" / "football2024done.csv", newline="", encoding="utf-8") as fh:
+        main = [r for r in csv.reader(fh) if len(r) >= 7 and r[6].strip()]
+    with open(data / "recruits" / "football2024_extra.csv", newline="", encoding="utf-8") as fh:
+        extra = [r for r in csv.reader(fh) if len(r) >= 7 and r[6].strip()]
+    assert len(main) < len(recruits) <= len(main) + len(extra) and len(extra) > 500
+    urls = [r.url for r in recruits]
+    assert len(urls) == len(set(urls))
+    navy = [r for r in recruits if r.committed_team == "Navy"]
+    assert len(navy) >= 20          # the class file has one or two On3-ranked Navy commits
+    assert not (data / "recruits" / "football2019_extra.csv").exists()   # the Rivals-era files are whole
+
+
+def test_page_lists_other_schools_only_with_enough_commits():
+    from . import site
+
+    model = _model()
+    conf = site.conferences()
+    _, info = site._year_views(model, 2027, conf)
+    rows = info["rows"]
+    assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1))       # counted among the listed
+    other = [r for r in rows if not r["conf"]]
+    assert other and all(r["commits"] >= int(model.params.site_min_commits_other) for r in other)
+    _, strict = site._year_views(_model(site_min_commits_other=40), 2027, conf)
+    assert all(r["conf"] for r in strict["rows"])

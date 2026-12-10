@@ -21,12 +21,12 @@ program.
 | 2019 | 1038 | 662 | 129 | 6 | 1397 | 949 | 133 | 9 |
 | 2020 | 928 | 611 | 128 | 5 | 1278 | 885 | 132 | 7 |
 | 2021 | 718 | 559 | 127 | 3 | 1085 | 815 | 134 | 5 |
-| 2022 | 166 | 138 | 50 | 0 | 490 | 252 | 112 | 2 |
-| 2023 | 187 | 151 | 58 | 0 | 754 | 469 | 123 | 4 |
-| 2024 | 228 | 204 | 58 | 0 | 669 | 515 | 119 | 3 |
-| 2025 | 208 | 172 | 48 | 0 | 574 | 424 | 103 | 2 |
-| 2026 | 356 | 265 | 56 | 0 | 749 | 534 | 122 | 2 |
-| 2027 | 326 | 303 | 41 | 0 | 805 | 661 | 107 | 2 |
+| 2022 | 491 | 252 | 112 | 2 | 491 | 252 | 112 | 2 |
+| 2023 | 755 | 468 | 123 | 4 | 756 | 469 | 123 | 4 |
+| 2024 | 668 | 514 | 119 | 3 | 670 | 515 | 119 | 3 |
+| 2025 | 574 | 424 | 103 | 2 | 575 | 425 | 103 | 2 |
+| 2026 | 749 | 534 | 121 | 2 | 750 | 535 | 122 | 2 |
+| 2027 | 793 | 648 | 106 | 2 | 810 | 665 | 107 | 2 |
 
 FCS programs a season: 122-131. A real FCS class is roughly 20-25 signees, so
 even the merged data sees only part of each class.
@@ -47,11 +47,11 @@ over seasons Y..Y+3 ("resid" = after removing what the prior-season SRS explains
 | 2019 | 123 | 0.70 | 0.62 | 0.60 | 0.53 | 0.29 | 0.26 | 0.29 |
 | 2020 | 125 | 0.65 | 0.62 | 0.53 | 0.43 | 0.36 | 0.28 | 0.19 |
 | 2021 | 125 | 0.64 | 0.37 | 0.51 | 0.41 | 0.30 | 0.37 | 0.32 |
-| 2022 | 127 | 0.75 | 0.37 | 0.41 | 0.45 | 0.16 | 0.22 | 0.29 |
+| 2022 | 127 | 0.75 | 0.41 | 0.41 | 0.45 | 0.22 | 0.22 | 0.29 |
 | **mean 2013-2021** | | 0.69 | 0.51 | 0.49 | 0.48 | 0.27 | 0.26 | 0.27 |
 
 Model beats the plain commit count after removing prior strength in 4 of 10 classes
-(merged data). Programs with commits in the data, 2022 class: main 39, merged 77 of 127.
+(merged data). Programs with commits in the data, 2022 class: main 77, merged 77 of 127.
 
 ## Walk-forward error
 
@@ -65,10 +65,10 @@ on classes <= Y-4 only.
 | 2019 | 7.83 | 5.29 | 4.95 | 5.07 |
 | 2020 | 8.47 | 5.96 | 5.36 | 5.58 |
 | 2021 | 8.02 | 5.58 | 5.25 | 5.23 |
-| 2022 | 7.38 | 4.59 | 4.86 | 4.69 |
-| **mean** | 7.87 | 5.33 | 5.06 | 5.15 |
+| 2022 | 7.38 | 4.59 | 4.54 | 4.67 |
+| **mean** | 7.87 | 5.33 | 5.00 | 5.14 |
 
-Class score beats prior SRS alone in 5 of 6 test classes (main) and 5 of 6 (merged). Test classes 2017-2022; their 4-season windows overlap, so about
+Class score beats prior SRS alone in 6 of 6 test classes (main) and 5 of 6 (merged). Test classes 2017-2022; their 4-season windows overlap, so about
 2 independent periods. Fitted line for the last test class (merged): SRS = -8.13 + 0.56 x prior + 1.98 x ln(1 + score).
 
 ## Effect on the FBS rankings
@@ -80,8 +80,8 @@ ranks, main vs merged data:
 |---|---:|---:|---:|
 | 2016 | 128 | 0.995 | 7.0 |
 | 2020 | 127 | 0.995 | 4.9 |
-| 2024 | 134 | 0.993 | 4.6 |
-| 2026 | 136 | 0.996 | 3.0 |
+| 2024 | 134 | 1.000 | 0.0 |
+| 2026 | 136 | 1.000 | 0.0 |
 
 ## Top 25 FCS classes, 2026 (merged data)
 
@@ -89,31 +89,31 @@ ranks, main vs merged data:
 
 | rank | program | class score | commits in data |
 |---:|---|---:|---:|
-| 1 | Sacramento State | 28.3 | 32 |
-| 2 | South Dakota State | 27.3 | 15 |
-| 3 | Idaho | 23.4 | 18 |
-| 4 | North Dakota State | 21.3 | 29 |
-| 5 | South Carolina State | 18.4 | 6 |
-| 6 | Harvard | 17.8 | 8 |
-| 7 | North Dakota | 17.3 | 9 |
-| 8 | West Georgia | 16.1 | 5 |
-| 9 | North Carolina Central | 15.3 | 12 |
-| 10 | Florida A&M | 15.3 | 7 |
-| 11 | Pennsylvania | 14.8 | 3 |
-| 12 | Central Arkansas | 14.1 | 8 |
-| 13 | Towson | 14.1 | 3 |
-| 14 | Portland State | 14.0 | 5 |
-| 15 | Fordham | 13.7 | 2 |
-| 16 | Cal Poly | 13.7 | 13 |
-| 17 | South Dakota | 13.0 | 6 |
-| 18 | Furman | 12.8 | 4 |
-| 19 | Tarleton State | 12.3 | 8 |
-| 20 | Samford | 12.0 | 6 |
-| 21 | Wofford | 10.4 | 4 |
-| 22 | Southeastern Louisiana | 10.3 | 3 |
-| 23 | Lindenwood | 9.4 | 2 |
-| 24 | UC Davis | 9.4 | 9 |
-| 25 | Abilene Christian | 9.4 | 4 |
+| 1 | South Dakota State | 28.3 | 15 |
+| 2 | Sacramento State | 28.3 | 32 |
+| 3 | Idaho | 24.5 | 18 |
+| 4 | North Dakota State | 22.2 | 29 |
+| 5 | Harvard | 18.9 | 8 |
+| 6 | South Carolina State | 18.7 | 6 |
+| 7 | North Dakota | 18.2 | 9 |
+| 8 | West Georgia | 16.4 | 5 |
+| 9 | Florida A&M | 15.9 | 7 |
+| 10 | North Carolina Central | 15.6 | 12 |
+| 11 | Pennsylvania | 15.5 | 3 |
+| 12 | Portland State | 15.1 | 5 |
+| 13 | Towson | 15.0 | 3 |
+| 14 | Central Arkansas | 14.1 | 8 |
+| 15 | Fordham | 14.0 | 2 |
+| 16 | Furman | 13.6 | 4 |
+| 17 | South Dakota | 13.6 | 6 |
+| 18 | Cal Poly | 12.9 | 13 |
+| 19 | Samford | 12.5 | 6 |
+| 20 | Tarleton State | 11.9 | 8 |
+| 21 | Wofford | 11.1 | 4 |
+| 22 | Southeastern Louisiana | 10.5 | 3 |
+| 23 | Lindenwood | 9.9 | 2 |
+| 24 | Abilene Christian | 9.9 | 4 |
+| 25 | UC Davis | 9.6 | 9 |
 
 ## Top 25 FCS classes, 2027 (merged data, in progress)
 
@@ -121,31 +121,31 @@ ranks, main vs merged data:
 
 | rank | program | class score | commits in data |
 |---:|---|---:|---:|
-| 1 | South Dakota State | 38.2 | 27 |
-| 2 | North Dakota State | 37.9 | 21 |
-| 3 | Harvard | 33.6 | 9 |
-| 4 | Sacramento State | 33.4 | 23 |
-| 5 | Cal Poly | 29.9 | 12 |
-| 6 | Northern Arizona | 27.1 | 19 |
-| 7 | Montana State | 27.1 | 25 |
-| 8 | Stephen F. Austin | 25.4 | 17 |
-| 9 | South Dakota | 24.6 | 20 |
-| 10 | North Dakota | 22.9 | 10 |
-| 11 | Youngstown State | 22.3 | 14 |
-| 12 | Pennsylvania | 21.1 | 7 |
-| 13 | Elon | 20.9 | 10 |
-| 14 | Austin Peay | 20.5 | 10 |
-| 15 | Western Illinois | 20.2 | 6 |
-| 16 | West Georgia | 19.6 | 5 |
-| 17 | Idaho | 19.3 | 16 |
-| 18 | Princeton | 17.0 | 7 |
-| 19 | Illinois State | 16.6 | 5 |
-| 20 | Lamar | 16.3 | 10 |
-| 21 | Lehigh | 16.3 | 4 |
-| 22 | Richmond | 16.3 | 4 |
-| 23 | Northern Iowa | 16.1 | 6 |
-| 24 | Montana | 16.1 | 15 |
-| 25 | UC Davis | 15.9 | 8 |
+| 1 | South Dakota State | 39.3 | 27 |
+| 2 | North Dakota State | 38.9 | 21 |
+| 3 | Harvard | 34.9 | 9 |
+| 4 | Sacramento State | 34.2 | 23 |
+| 5 | Cal Poly | 30.7 | 12 |
+| 6 | Northern Arizona | 27.9 | 19 |
+| 7 | Montana State | 27.2 | 25 |
+| 8 | Stephen F. Austin | 25.5 | 17 |
+| 9 | South Dakota | 24.9 | 20 |
+| 10 | North Dakota | 23.9 | 10 |
+| 11 | Youngstown State | 22.9 | 14 |
+| 12 | Pennsylvania | 21.9 | 7 |
+| 13 | Elon | 21.4 | 10 |
+| 14 | Austin Peay | 20.6 | 10 |
+| 15 | Western Illinois | 20.6 | 6 |
+| 16 | Idaho | 19.8 | 16 |
+| 17 | West Georgia | 19.7 | 5 |
+| 18 | Princeton | 17.1 | 7 |
+| 19 | UC Davis | 17.1 | 8 |
+| 20 | Montana | 17.0 | 15 |
+| 21 | Illinois State | 16.8 | 5 |
+| 22 | Lamar | 16.6 | 10 |
+| 23 | Richmond | 16.5 | 4 |
+| 24 | Lehigh | 16.4 | 4 |
+| 25 | Northern Iowa | 16.4 | 6 |
 
 ## Caveats
 

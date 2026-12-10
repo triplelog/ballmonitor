@@ -224,7 +224,22 @@ def _load_raw_recruits_cached(
     records = []
     locator = _get_cached_locator(str(data_dir / "reference" / "uscities.csv")) if geolocate else None
 
-    with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+    # Football: the class file, then the unranked commits from the programs' own commit lists
+    # (football{year}_extra.csv, fetch.build_extras). A recruit in both keeps the class file's row.
+    paths = [file_path]
+    extra = data_dir / "recruits" / f"football{year}_extra.csv"
+    if sport == "ncaaf" and extra.exists():
+        paths.append(extra)
+    seen_urls: set = set()
+    seen_names: set = set()
+    for path in paths:
+        _read_recruit_rows(path, year, include_uncommitted, locator, records, seen_urls, seen_names,
+                           skip_known=path is not file_path)
+    return tuple(records)
+
+
+def _read_recruit_rows(path, year, include_uncommitted, locator, records, seen_urls, seen_names, skip_known):
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
         reader = csv.reader(f)
         for row in reader:
             if len(row) < 7:
@@ -267,8 +282,11 @@ def _load_raw_recruits_cached(
             if locator and hometown:
                 lat, lon = locator.locate(hometown)
 
+            who = (name.upper(), committed_team)
+            if skip_known and (url in seen_urls or who in seen_names):
+                continue
+            seen_urls.add(url)
+            seen_names.add(who)
             records.append(
                 (url, yr, name, position, hometown, stars, committed_team, tuple(offers), lat, lon)
             )
-
-    return tuple(records)

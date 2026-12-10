@@ -73,6 +73,18 @@ Zion Williamson 2019 (22.6 pts, pick 1), Ja Morant 2019 (24.5 pts, 9.9 ast, pick
 Cade Cunningham 2021 (20.2 pts). On3 school names are matched to barttorvik names by
 `src/mbb_names.py` (99.2% of commits; the rest are G League / pro / non-D-I schools).
 
+**Unranked commits (football, v0.10.0).** The 2022–2027 class files come from On3's ranked player
+list, so a program's commits On3 does not rank were missing (2–5 for the median FBS program, 30 or
+more for each service academy, nearly all of an FCS program's). `data/recruits/football{year}_extra.csv`
+(same row format; `fetch.py` `build_extras`) holds them: every recruit Enrolled, Signed or Committed on
+a program's own On3 commit list (`commits/organizations/{key}`, the lists of every school with a commit
+in a class file and of every FCS program in `data/reference/fcs_on3_orgs.csv`) who is not in the class
+file, with his offers: 820–1,200 a class, about half with a competing offer. The loader
+(`src/data_loader.py`) adds them to the class; a recruit in both keeps the class file's row. FCS lists
+stay partial (On3 lists what it tracks), so the page shows a school outside FBS only from
+`site_min_commits_other` (10) commits. These files are rebuilt by the full fetch only (by hand); the
+daily update does not touch them, so a 2027 unranked commit who flips stays where he was until then.
+
 Ratings (football, v0.9.0): `data/recruits/football_recruit_ratings.csv` (columns `year, on3_key,
 url, name, position, hometown, industry_rating, industry_rank, stars`: every football recruit On3
 lists for classes 2012–2027, 2,100–3,100 a class, with the industry rating; `fetch.py`
@@ -182,7 +194,7 @@ Instead of relying on subjective human recruiting analysts who may have regional
      to its offers-only rank (`extras["blended"]`; `rank_class(..., blended=True)` for the page).
    Evidence (RESEARCH_STARS.md): rank correlation with the next four seasons 0.704 vs 0.696
    offers-only over test classes 2017–2022 (better in 5 of 6; +0.008 ± 0.002), On3's consensus
-   team ranking 0.714; as a forecast next to prior-season SRS the three are within 0.07
+   team ranking 0.713; as a forecast next to prior-season SRS the three are within 0.07
    points/game of each other. The gain is under the 0.01 adoption margin, which is why it is a
    second ranking and not the default. `--set blend_rating_weight=0` switches it off.
 
@@ -203,7 +215,7 @@ opponent-adjusted margin rating from ESPN scores, margins capped at ±28, comput
 (`python -m ballmonitor.models.ncaaf_recruiting.research`).
 
 `data/backtest.csv` (columns `year, team, future_srs, consensus_rank, prior_srs`; the
-model reads `year`, `team`, `future_srs`) holds the 513 FBS program-classes of the
+model reads `year`, `team`, `future_srs`) holds the 515 FBS program-classes of the
 **holdout classes 2019–2022**. No default and no projection coefficient was chosen with
 them. `ballmonitor backtest ncaaf_recruiting` scores the projected SRS (`score()` is
 overridden):
@@ -234,11 +246,11 @@ where params for class Y are chosen on classes ≤ Y−4; test classes 2017–20
 
 | ranking | mean ρ (2017–22) | after removing prior-season SRS |
 |---|---:|---:|
-| offer model, walk-forward params | 0.693 ± 0.025 | 0.373 |
-| offer model, defaults | 0.696 | 0.374 |
-| On3 industry consensus | 0.714 ± 0.021 | 0.377 |
-| Rivals top 100 | 0.672 | 0.341 |
-| mean commit stars | 0.687 | 0.356 |
+| offer model, walk-forward params | 0.693 ± 0.025 | 0.371 |
+| offer model, defaults | 0.696 | 0.372 |
+| On3 industry consensus | 0.713 ± 0.021 | 0.373 |
+| Rivals top 100 | 0.672 | 0.340 |
+| mean commit stars | 0.687 | 0.352 |
 | prior-season SRS (not recruiting) | 0.616 | – |
 
 Honest summary: offers alone rank programs about as well as star averages and better
@@ -446,6 +458,11 @@ python evaluate.py --start 2012 --end 2017
 
 ## Changelog
 
+- 0.10.0 — Data: classes 2022–2027 now include the commits On3 does not rank, read from every program's
+  own commit list (`football{year}_extra.csv`, `fetch.build_extras`; 820–1,200 a class). The median FBS
+  class gains 2–5 commits and the service academies their whole classes (Navy had none listed). The 2022
+  class ranks its next four seasons as before (ρ 0.697 vs 0.696). Page: a school outside FBS is listed
+  once it has `site_min_commits_other` = 10 commits, and ranks are counted among the listed programs.
 - 0.9.1 — Public page: the "4-5 star commits" column is replaced by two offers-only counts, "Top-250
   commits" and "Top-1,000 commits" (how many of a program's commits are among the class's best 250 /
   1,000 recruits by offer score; new params `site_top_tier_small`, `site_top_tier_large`). RESEARCH_DRAFT.md

@@ -10,7 +10,7 @@ handling class size differently?
 **Method.** As in RESEARCH.md: Spearman ρ within a class year between the class score and the
 program's mean SRS over seasons Y..Y+3, classes 2012–2022. For test class Y a family's
 setting is chosen on classes ≤ Y−4 only. Test classes 2017–2022: **6 class years**
-(766 program-classes; overlapping four-season targets, about 1.5 non-overlapping
+(768 program-classes; overlapping four-season targets, about 1.5 non-overlapping
 periods). "After prior" is ρ with the part of the target a line on the previous season's SRS
 does not explain. Wins = ρ with the share of games won in the same four seasons.
 
@@ -18,9 +18,9 @@ does not explain. Wins = ρ with the share of games won in the same four seasons
 
 | ranking | dev 2012–2018 | holdout 2019–2022 | test 2017–2022 | after prior (test) | wins (test) |
 |---|---:|---:|---:|---:|---:|
-| **offer model, defaults** | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| On3 industry consensus | 0.744 | 0.738 | 0.714 | 0.377 | 0.372 |
-| mean commit stars | 0.725 | 0.719 | 0.687 | 0.356 | 0.343 |
+| **offer model, defaults** | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| On3 industry consensus | 0.744 | 0.736 | 0.713 | 0.373 | 0.368 |
+| mean commit stars | 0.725 | 0.718 | 0.687 | 0.352 | 0.340 |
 
 ## Walk-forward result per idea
 
@@ -29,15 +29,15 @@ test class years ± one standard error of the paired yearly differences.
 
 | idea | walk-forward ρ | default ρ | difference | ± se | years better | settings chosen |
 |---|---:|---:|---:|---:|---:|---|
-| `commit_weight` | 0.695 | 0.696 | -0.001 | 0.001 | 2/6 | 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 |
-| `top_offers` | 0.696 | 0.696 | -0.000 | 0.002 | 1/6 | 5, 5, 5, 8, 8, 8 |
+| `commit_weight` | 0.692 | 0.696 | -0.003 | 0.004 | 2/6 | 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 |
+| `top_offers` | 0.695 | 0.696 | -0.000 | 0.003 | 1/6 | 5, 5, 5, 8, 8, 8 |
 | `star_power` | 0.699 | 0.696 | +0.003 | 0.005 | 4/6 | 2, 2, 2, 2, 1, 1 |
 | `qb_weight` | 0.695 | 0.696 | -0.001 | 0.001 | 1/6 | 1.5, 1.5, 0.5, 0.5, 1, 1 |
-| `line_weight` | 0.692 | 0.696 | -0.004 | 0.003 | 1/6 | 2, 2, 1.5, 2, 2, 2 |
+| `line_weight` | 0.691 | 0.696 | -0.005 | 0.003 | 1/6 | 2, 2, 1.5, 2, 2, 2 |
 | `top_commits` | 0.695 | 0.696 | -0.001 | 0.002 | 3/6 | 10, 10, 10, 15, 15, 20 |
-| `average_blend` | 0.694 | 0.696 | -0.001 | 0.006 | 2/6 | 1, 0.75, 0.75, 0.5, 0.75, 0.5 |
+| `average_blend` | 0.696 | 0.696 | -0.000 | 0.007 | 2/6 | 1, 0.75, 0.75, 0.5, 0.75, 0.5 |
 
-**Verdict.** The largest walk-forward gain is +0.003 ρ; research.py's adoption margin is 0.01 ρ and the default-vs-consensus gap is 0.019. No idea clears the margin, so none was adopted and none was added to the model.
+**Verdict.** The largest walk-forward gain is +0.003 ρ; research.py's adoption margin is 0.01 ρ and the default-vs-consensus gap is 0.017. No idea clears the margin, so none was adopted and none was added to the model.
 
 ## Every setting
 
@@ -47,11 +47,11 @@ What it does: also count the committed school's strength (x weight) in the recru
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 0.25 | 0.731 | 0.723 | 0.695 | 0.374 | 0.354 |
-| 0.5 | 0.731 | 0.722 | 0.695 | 0.372 | 0.355 |
-| 1 | 0.731 | 0.720 | 0.694 | 0.372 | 0.355 |
-| 2 | 0.729 | 0.716 | 0.691 | 0.367 | 0.354 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 0.25 | 0.731 | 0.721 | 0.694 | 0.371 | 0.354 |
+| 0.5 | 0.731 | 0.718 | 0.692 | 0.370 | 0.354 |
+| 1 | 0.731 | 0.715 | 0.690 | 0.368 | 0.354 |
+| 2 | 0.729 | 0.707 | 0.685 | 0.362 | 0.351 |
 
 ### `top_offers`
 
@@ -59,12 +59,12 @@ What it does: count only the recruit's strongest N other offers (drops courtesy 
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 1 | 0.722 | 0.722 | 0.689 | 0.371 | 0.353 |
-| 3 | 0.729 | 0.724 | 0.694 | 0.373 | 0.354 |
-| 5 | 0.730 | 0.726 | 0.696 | 0.374 | 0.354 |
-| 8 | 0.731 | 0.726 | 0.696 | 0.374 | 0.354 |
-| 12 | 0.730 | 0.724 | 0.695 | 0.373 | 0.353 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 1 | 0.722 | 0.722 | 0.689 | 0.369 | 0.353 |
+| 3 | 0.729 | 0.725 | 0.694 | 0.371 | 0.356 |
+| 5 | 0.730 | 0.726 | 0.696 | 0.372 | 0.356 |
+| 8 | 0.731 | 0.725 | 0.696 | 0.372 | 0.354 |
+| 12 | 0.730 | 0.724 | 0.695 | 0.371 | 0.354 |
 
 ### `star_power`
 
@@ -72,11 +72,11 @@ What it does: multiply the recruit's score by (stars / 3) ^ power (blends the se
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 0.5 | 0.735 | 0.728 | 0.700 | 0.376 | 0.356 |
-| 1 | 0.737 | 0.731 | 0.702 | 0.377 | 0.358 |
-| 2 | 0.736 | 0.732 | 0.701 | 0.376 | 0.358 |
-| 3 | 0.735 | 0.732 | 0.700 | 0.374 | 0.357 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 0.5 | 0.735 | 0.729 | 0.700 | 0.373 | 0.355 |
+| 1 | 0.737 | 0.730 | 0.702 | 0.373 | 0.356 |
+| 2 | 0.736 | 0.731 | 0.700 | 0.371 | 0.355 |
+| 3 | 0.735 | 0.731 | 0.700 | 0.370 | 0.354 |
 
 ### `qb_weight`
 
@@ -84,11 +84,11 @@ What it does: multiply quarterbacks' scores (position scarcity). Default: 1.
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 0.5 | 0.730 | 0.721 | 0.693 | 0.370 | 0.351 |
-| 1.5 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 2 | 0.730 | 0.725 | 0.697 | 0.375 | 0.354 |
-| 3 | 0.728 | 0.723 | 0.695 | 0.374 | 0.354 |
+| 1 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 0.5 | 0.730 | 0.721 | 0.692 | 0.368 | 0.352 |
+| 1.5 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 2 | 0.730 | 0.724 | 0.696 | 0.373 | 0.354 |
+| 3 | 0.728 | 0.720 | 0.693 | 0.371 | 0.354 |
 
 ### `line_weight`
 
@@ -96,11 +96,11 @@ What it does: multiply offensive and defensive linemen's scores. Default: 1.
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 0.5 | 0.723 | 0.717 | 0.690 | 0.372 | 0.348 |
-| 0.75 | 0.728 | 0.722 | 0.695 | 0.375 | 0.352 |
-| 1.5 | 0.733 | 0.723 | 0.694 | 0.372 | 0.355 |
-| 2 | 0.734 | 0.720 | 0.691 | 0.370 | 0.355 |
+| 1 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 0.5 | 0.723 | 0.717 | 0.690 | 0.369 | 0.348 |
+| 0.75 | 0.728 | 0.722 | 0.695 | 0.372 | 0.353 |
+| 1.5 | 0.733 | 0.724 | 0.694 | 0.370 | 0.355 |
+| 2 | 0.734 | 0.719 | 0.691 | 0.367 | 0.355 |
 
 ### `top_commits`
 
@@ -108,11 +108,11 @@ What it does: count only the class's best N commits (class size beyond N ignored
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 10 | 0.730 | 0.727 | 0.696 | 0.375 | 0.358 |
-| 15 | 0.731 | 0.726 | 0.696 | 0.374 | 0.355 |
-| 20 | 0.731 | 0.723 | 0.695 | 0.373 | 0.353 |
-| 25 | 0.731 | 0.724 | 0.696 | 0.374 | 0.354 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 10 | 0.730 | 0.727 | 0.696 | 0.372 | 0.358 |
+| 15 | 0.731 | 0.725 | 0.695 | 0.372 | 0.356 |
+| 20 | 0.731 | 0.724 | 0.695 | 0.371 | 0.354 |
+| 25 | 0.731 | 0.724 | 0.696 | 0.373 | 0.355 |
 
 ### `average_blend`
 
@@ -120,11 +120,11 @@ What it does: class score = sum ^ (1 - w) x mean recruit score ^ w (w = 1 ranks 
 
 | setting | dev | holdout | test | after prior (test) | wins (test) |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 0.731 | 0.724 | 0.696 | 0.374 | 0.353 |
-| 0.25 | 0.733 | 0.726 | 0.697 | 0.375 | 0.354 |
-| 0.5 | 0.734 | 0.728 | 0.698 | 0.374 | 0.354 |
-| 0.75 | 0.734 | 0.724 | 0.695 | 0.376 | 0.351 |
-| 1 | 0.733 | 0.717 | 0.690 | 0.374 | 0.350 |
+| 0 | 0.731 | 0.724 | 0.696 | 0.372 | 0.354 |
+| 0.25 | 0.733 | 0.727 | 0.697 | 0.371 | 0.354 |
+| 0.5 | 0.734 | 0.729 | 0.699 | 0.371 | 0.354 |
+| 0.75 | 0.734 | 0.727 | 0.697 | 0.372 | 0.351 |
+| 1 | 0.733 | 0.722 | 0.694 | 0.370 | 0.349 |
 
 ## Unit scores: rank decay on offense and defense
 
@@ -139,23 +139,23 @@ with the ball − defense of the other + home edge; both higher = better). Spear
 a class year between the offense unit score and the offense rating, and between the defense
 unit score and the defense rating. Walk-forward: for test class Y the setting with the best
 mean of the two on classes ≤ Y−4 is used. Test classes 2017–2022: **6 class years**
-(766 program-classes, overlapping targets, about 1.5 non-overlapping periods).
+(768 program-classes, overlapping targets, about 1.5 non-overlapping periods).
 "Balance" is ρ between log(offense unit / defense unit) and offense minus defense rating:
 whether a class tilted to one side predicts a team better on that side. Run / pass units
 cannot be checked: the scores file has points only, no rushing or passing splits.
 
 | unit_rank_decay | offense ρ dev 2012–2018 | offense ρ holdout | defense ρ dev | defense ρ holdout | mean of both (test 2017–2022) | balance (test) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 (undiscounted, before v0.8.0) | 0.654 | 0.639 | 0.626 | 0.675 | 0.634 | -0.009 |
-| 0.98 | 0.657 | 0.645 | 0.629 | 0.676 | 0.637 | -0.010 |
-| 0.95 (= rank_decay) | 0.659 | 0.654 | 0.633 | 0.676 | 0.641 | -0.011 |
-| 0.9 | 0.663 | 0.663 | 0.637 | 0.674 | 0.646 | -0.015 |
-| 0.85 | 0.663 | 0.668 | 0.637 | 0.673 | 0.648 | -0.015 |
-| overall class score (reference) | 0.674 | 0.688 | 0.664 | 0.700 | 0.665 | – |
+| 1 (undiscounted, before v0.8.0) | 0.654 | 0.635 | 0.626 | 0.669 | 0.630 | -0.018 |
+| 0.98 | 0.657 | 0.641 | 0.629 | 0.669 | 0.634 | -0.018 |
+| 0.95 (= rank_decay) | 0.659 | 0.650 | 0.633 | 0.669 | 0.638 | -0.019 |
+| 0.9 | 0.663 | 0.660 | 0.637 | 0.667 | 0.643 | -0.023 |
+| 0.85 | 0.663 | 0.666 | 0.637 | 0.667 | 0.645 | -0.024 |
+| overall class score (reference) | 0.674 | 0.686 | 0.664 | 0.699 | 0.664 | – |
 
-Walk-forward choice: 0.85, 0.85, 0.85, 0.9, 0.85, 0.85; minus undiscounted +0.015 ± 0.002 (6/6 years better). Decay 0.95 (shared with rank_decay) minus undiscounted +0.008 ± 0.001 (6/6 years better).
+Walk-forward choice: 0.85, 0.85, 0.85, 0.9, 0.85, 0.85; minus undiscounted +0.016 ± 0.001 (6/6 years better). Decay 0.95 (shared with rank_decay) minus undiscounted +0.008 ± 0.001 (6/6 years better).
 
-**Verdict.** Discounting beats plain sums in every test year, by +0.008 ρ at 0.95 (below the 0.01 tuning margin) and +0.015 with the walk-forward pick. But the overall class score ranks both units better than any unit score, and the balance column is about zero with or without decay: the unit split says next to nothing about which side of the ball a team will be better on, so stronger decay helps mostly by making the unit scores more like the overall score. So the choice rests on consistency, not on the larger walk-forward gain: v0.8.0 adds `unit_rank_decay` = 0.95, the same discount as the class score, and keeps the plain sums as variant `undiscounted_units`.
+**Verdict.** Discounting beats plain sums in every test year, by +0.008 ρ at 0.95 (below the 0.01 tuning margin) and +0.016 with the walk-forward pick. But the overall class score ranks both units better than any unit score, and the balance column is about zero with or without decay: the unit split says next to nothing about which side of the ball a team will be better on, so stronger decay helps mostly by making the unit scores more like the overall score. So the choice rests on consistency, not on the larger walk-forward gain: v0.8.0 adds `unit_rank_decay` = 0.95, the same discount as the class score, and keeps the plain sums as variant `undiscounted_units`.
 
 ## Not testable with the data in this repo
 
@@ -179,14 +179,14 @@ Walk-forward choice: 0.85, 0.85, 0.85, 0.9, 0.85, 0.85; minus undiscounted +0.01
 ## Run log
 
 ```
-[22:27:57] fitted default program strengths for classes 2012-2022
-[22:27:57] commit_weight: walk-forward 0.695 vs default 0.696
-[22:27:58] top_offers: walk-forward 0.696 vs default 0.696
-[22:27:59] star_power: walk-forward 0.699 vs default 0.696
-[22:27:59] qb_weight: walk-forward 0.695 vs default 0.696
-[22:28:00] line_weight: walk-forward 0.692 vs default 0.696
-[22:28:00] top_commits: walk-forward 0.695 vs default 0.696
-[22:28:01] average_blend: walk-forward 0.694 vs default 0.696
-[22:28:02] unit scores: walk-forward 0.649, shared decay 0.641, undiscounted 0.634
-[22:28:02] finished in 10s
+[22:09:38] fitted default program strengths for classes 2012-2022
+[22:09:38] commit_weight: walk-forward 0.692 vs default 0.696
+[22:09:39] top_offers: walk-forward 0.695 vs default 0.696
+[22:09:39] star_power: walk-forward 0.699 vs default 0.696
+[22:09:40] qb_weight: walk-forward 0.695 vs default 0.696
+[22:09:40] line_weight: walk-forward 0.691 vs default 0.696
+[22:09:41] top_commits: walk-forward 0.695 vs default 0.696
+[22:09:41] average_blend: walk-forward 0.696 vs default 0.696
+[22:09:42] unit scores: walk-forward 0.646, shared decay 0.638, undiscounted 0.630
+[22:09:42] finished in 8s
 ```

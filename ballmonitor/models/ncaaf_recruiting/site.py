@@ -28,6 +28,11 @@ ALIASES = {"Hawaii": "Hawai'i", "Middle Tennessee": "Middle Tennessee State", "P
 CONF_ORDER = ("SEC", "Big Ten", "Big 12", "ACC")
 
 
+# sides-table column -> the unit score it ranks (src/position_model.py)
+UNIT_KEYS = {"off": "offense_score", "def": "defense_score", "run_o": "run_offense_score",
+             "pass_o": "pass_offense_score", "run_d": "run_defense_score", "pass_d": "pass_defense_score"}
+
+
 def _day(iso: str) -> str:
     d = dt.date.fromisoformat(iso)
     return f"{d:%b} {d.day}, {d.year}"
@@ -78,7 +83,13 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     industry = consensus(model.dir / "data", year)
     slugs = on3_slugs(model.dir / "data")
 
-    teams = [t for t in res.teams if t.commits_count > 0]  # offered recruits but signed none: skip
+    # Listed: every FBS program with a commit, and other schools (FCS and below, whose commit
+    # lists On3 covers only in part) once they have site_min_commits_other commits in the class.
+    # Ranks are counted among the listed programs.
+    min_other = int(model.params.site_min_commits_other)
+    teams = [t for t in res.teams
+             if t.commits_count > 0 and (conf_of.get(t.name) or t.commits_count >= min_other)]
+    shown_rank = {t.name: i for i, t in enumerate(teams, 1)}
     # how many of each program's commits are among the class's best N by offer score
     # (site_top_tier_small / site_top_tier_large; a recruit with no competing offer never counts)
     tiers = (int(model.params.site_top_tier_small), int(model.params.site_top_tier_large))
@@ -94,15 +105,21 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     conf_rank: dict[str, int] = {}
     conf_size: dict[str, int] = {}
     for conf in set(conf_of.values()) - {"Independent"}:
-        members = sorted((t for t in teams if conf_of.get(t.name) == conf), key=lambda t: t.rank)
+        members = [t for t in teams if conf_of.get(t.name) == conf]   # teams is best first
         conf_rank.update({t.name: i for i, t in enumerate(members, 1)})
         conf_size.update({t.name: len(members) for t in members})
+
+    # unit ranks, counted among the listed programs like the overall rank
+    unit_rank: dict[str, dict[str, int]] = {}
+    for key, attr in UNIT_KEYS.items():
+        scored = [(getattr(units[t.name.lower()], attr), t.name) for t in teams if t.name.lower() in units]
+        unit_rank[key] = {name: i for i, (_, name) in enumerate(sorted(scored, key=lambda x: -x[0]), 1)}
 
     overall, sides = [], []
     for t in teams:
         u = units.get(t.name.lower())
         overall.append({
-            "rank": t.rank,
+            "rank": shown_rank[t.name],
             "team": t.name,
             "conf": conf_of.get(t.name, ""),          # plain name: the filter buttons and the team pages
             # shown: "SEC (#1/16)" = first of the conference's 16 programs in this class
@@ -117,14 +134,9 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
             "score": round(float(t.total_score), 1),
         })
         sides.append({
-            "rank": t.rank,
+            "rank": shown_rank[t.name],
             "team": t.name,
-            "off": u.offense_rank if u else None,
-            "def": u.defense_rank if u else None,
-            "run_o": u.run_offense_rank if u else None,
-            "pass_o": u.pass_offense_rank if u else None,
-            "run_d": u.run_defense_rank if u else None,
-            "pass_d": u.pass_defense_rank if u else None,
+            **{key: unit_rank[key].get(t.name) for key in UNIT_KEYS},
         })
 
     label = f"{year} class" + (" (still signing)" if in_progress else "")
@@ -146,6 +158,8 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
         note="The numbers after a conference are the class's rank among that conference's programs, so SEC (#1/16) "
              "is the best of the SEC's 16 classes. "
              "Conferences reflect 2026 FBS alignment (blank for FCS and other schools), even for earlier classes. "
+             f"Schools outside FBS are listed once they have {min_other} commits in the class; their commit lists are "
+             "less complete than FBS programs'. "
              "Class score totals a school's commits, best first, with each extra commit counting a little less. "
              f"Top-{tiers[0]:,} and top-{tiers[1]:,} commits: how many of the school's commits are among the "
              f"{tiers[0]:,} and {tiers[1]:,} best in the class by their scholarship offers"

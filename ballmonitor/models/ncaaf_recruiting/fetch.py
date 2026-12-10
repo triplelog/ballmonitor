@@ -299,6 +299,70 @@ def build_mbb_ratings(model_dir: Path, offline: bool) -> str:
     return f"mbb ratings: {len(rows)} recruits {MBB_RATING_YEARS.start}-{MBB_RATING_YEARS.stop - 1} -> {out.relative_to(model_dir)}"
 
 
+EXTRA_YEARS = range(2022, 2028)   # the On3-era class files, which hold On3-ranked recruits only
+
+
+def extras_path(model_dir: Path, year: int) -> Path:
+    return model_dir / "data" / "recruits" / f"football{year}_extra.csv"
+
+
+def build_extras(model_dir: Path, offline: bool, refresh: tuple[int, ...] = ()) -> str:
+    """data/recruits/football{year}_extra.csv, classes 2022-2027: the committed recruits On3
+    does not rank. The class files come from On3's ranked player list, so a program's unranked
+    commits are missing from them (a few for most FBS programs, nearly all for FCS ones). Each
+    program keeps a commit list of its own (commits/organizations/{key}); every recruit
+    Enrolled, Signed or Committed on one who is not in the class file is written here with
+    his team-targets (offers), in the class files' row format. Programs read: every school
+    with a commit in a 2022-2027 class file plus every FCS program (data/reference/
+    fcs_on3_orgs.csv, fetch_fcs.py). The loader (src/data_loader.py) adds these rows to the
+    class; the class file's row wins when a recruit is in both.
+
+    `refresh`: class years whose cached commit lists are read again (the class being signed)."""
+    from ballmonitor.models.ncaaf_recruiting import fetch_fcs   # imports this module
+
+    orgs = fetch_fcs.on3_orgs()
+    programs: set[str] = set()
+    main: dict[int, dict[int, dict]] = {}
+    for year in EXTRA_YEARS:
+        main[year] = _read_class_csv(_recruit_path(model_dir, "ncaaf", year))
+        programs.update(r["committed"] for r in main[year].values() if r.get("committed"))
+    ref = model_dir / "data" / "reference" / "fcs_on3_orgs.csv"
+    if ref.exists():
+        with open(ref, newline="") as fh:
+            programs.update(r["program"] for r in csv.DictReader(fh))
+    keyed = sorted((name, orgs[name]) for name in programs if name in orgs)
+    raw = model_dir / "data" / "raw"
+    lines = []
+    for year in EXTRA_YEARS:
+        if year in refresh and not offline:
+            for _, key in keyed:
+                (raw / "on3_fcs" / "commits" / f"{key}_{year}.json").unlink(missing_ok=True)
+        with ThreadPoolExecutor(WORKERS) as pool:
+            lists = list(pool.map(lambda k: fetch_fcs.commit_list(k[1], year, offline), keyed))
+        found: dict[int, tuple[int, dict, str]] = {}
+        for (name, _), lst in zip(keyed, lists):
+            for k, (rank, p) in lst.items():
+                if k not in main[year] and (k not in found or rank < found[k][0]):
+                    found[k] = (rank, p, name)
+        keys = sorted(found)
+        with ThreadPoolExecutor(WORKERS) as pool:
+            targets = dict(zip(keys, pool.map(lambda k: _targets(raw / "on3", k, offline), keys)))
+        rows = []
+        for k in keys:
+            _, p, program = found[k]
+            committed, _, offers = _commit_and_offers(targets.get(k) or [])
+            committed = committed or program
+            rows.append([f"https://www.on3.com/db/{p.get('slug', '')}/", year,
+                         str(p.get("name", "")).strip().upper(), p.get("positionAbbreviation") or "",
+                         (p.get("homeTownName") or "").strip("()"),
+                         int((p.get("rating") or {}).get("stars") or 0), committed,
+                         *[o for o in offers if o != committed]])
+        rows.sort(key=lambda r: (r[6], r[2]))
+        _write_csv_atomic(extras_path(model_dir, year), rows)
+        lines.append(f"{year}: {len(rows)}")
+    return f"unranked commits from {len(keyed)} programs' lists -> football{{year}}_extra.csv ({', '.join(lines)})"
+
+
 NCAAF_RATING_YEARS = range(2012, 2028)
 NCAAF_RATINGS = Path("data") / "recruits" / "football_recruit_ratings.csv"
 NCAAF_RATING_COLS = ["year", "on3_key", "url", "name", "position", "hometown",
@@ -1128,6 +1192,7 @@ def fetch(model_dir: Path, offline: bool = False, scheduled: bool = False) -> li
     lines.append(build_rankings(model_dir, offline))
     lines.append(build_mbb_ratings(model_dir, offline))
     lines.append(build_ncaaf_ratings(model_dir, offline))
+    lines.append(build_extras(model_dir, offline, refresh=(SCHEDULED_CLASS[1],)))
     lines.append(build_bart_players(model_dir, offline))
     lines.append(build_bart_teams(model_dir, offline))
     lines.append(build_wbb_espn(model_dir, offline))
