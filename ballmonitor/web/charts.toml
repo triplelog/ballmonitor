@@ -22,15 +22,23 @@ formulas = { title = "\"Home runs vs. batting average\"", x_label = "\"Home runs
 id = "obp-slugging"
 group = "Hitters"
 title = "On-base vs. slugging"
-intro = "Getting on base compared to hitting for power across every 400-at-bat season since 1954."
+intro = "Getting on base compared to hitting for power across every 400-at-bat season since 1954, shaded from older seasons in purple to newer ones in yellow."
 template = "charts/scatter.py"
 formulas = { title = "\"On-base vs. slugging\"", keep = "year >= 1954", x = "(H + BB + HBP) / (AB + BB + HBP + SF)", y = "(H + 2B + 2*3B + 3 HR) / AB", x_range = "[0.25, 1.02 max(x(data))]", x_label = "\"On-base percentage\"", y_label = "\"Slugging percentage\"" }
+
+[[chart]]
+id = "plate-discipline"
+group = "Hitters"
+title = "Walks, strikeouts, and power"
+intro = "Every 400-at-bat season since 1990, plotting walks against strikeouts and shading big home run totals in yellow."
+template = "charts/scatter.py"
+formulas = { title = "\"Walks vs. strikeouts (shaded by HR)\"", keep = "year >= 1990", x = "BB", y = "SO", shade = "HR", x_label = "\"Walks\"", y_label = "\"Strikeouts\"" }
 
 [[chart]]
 id = "speed-power"
 group = "Hitters"
 title = "Speed vs. power"
-intro = "Stolen bases against home runs since 1901. The rare seasons in the top right had plenty of both."
+intro = "Stolen bases against home runs since 1901, shaded by season. The rare dots toward the upper right had plenty of both."
 template = "charts/scatter.py"
 formulas = { title = "\"Speed vs. power\"", keep = "year >= 1901", x = "SB", y = "HR", x_label = "\"Stolen bases\"", y_label = "\"Home runs\"" }
 
@@ -38,39 +46,63 @@ formulas = { title = "\"Speed vs. power\"", keep = "year >= 1901", x = "SB", y =
 id = "batting-average-spread"
 group = "Hitters"
 title = "Batting average distribution"
-intro = "Every 500-at-bat season's batting average, with a line marking the overall average."
+intro = "Every 500-at-bat season's batting average, with a dashed line marking the overall average."
 template = "charts/histogram.py"
 formulas = { title = "\"Batting average distribution\"", x_label = "\"Batting average\"", y_label = "\"Seasons\"" }
 
 [[chart]]
-id = "best-seasons-power-speed"
+id = "best-seasons-ops"
 group = "Leaders"
-title = "Best power-speed seasons"
-intro = "Ranked by the lower of a player's home runs and stolen bases, so you need big numbers in both."
+title = "Highest OPS seasons"
+intro = "Single-season on-base plus slugging among 400-at-bat seasons since 1954. (Barry Bonds's 1.422 in 2004 came on 373 at-bats because he walked 232 times.)"
 template = "charts/top.py"
-formulas = { title = "\"Best power-speed seasons\"", x_label = "\"Lower of HR and SB\"" }
-
-[[chart]]
-id = "best-seasons-total-bases"
-group = "Leaders"
-title = "Most total bases in a season"
-intro = "Singles count as 1, doubles 2, triples 3, and home runs 4."
-template = "charts/top.py"
-formulas = { title = "\"Most total bases in a season\"", score = "H + 2B + 2*3B + 3 HR", x_label = "\"Total bases\"" }
+formulas = { title = "\"Highest OPS seasons\"", keep = "year >= 1954", score = "(H + BB + HBP) / (AB + BB + HBP + SF) + (H + 2B + 2*3B + 3 HR) / AB", x_label = "\"OPS (on-base plus slugging)\"" }
 
 [[chart]]
 id = "best-seasons-on-base"
 group = "Leaders"
 title = "Highest on-base seasons"
-intro = "The best single-season on-base percentages since 1954 (when sacrifice flies became an official stat)."
+intro = "The best single-season on-base percentages among 400-at-bat seasons since 1954, when sacrifice flies became an official stat. (Bonds's .609 in 2004 came on 373 at-bats.)"
 template = "charts/top.py"
 formulas = { title = "\"Highest on-base seasons\"", keep = "year >= 1954", score = "(H + BB + HBP) / (AB + BB + HBP + SF)", x_label = "\"On-base percentage\"" }
+
+[[chart]]
+id = "best-seasons-total-bases"
+group = "Leaders"
+title = "Most total bases in a season"
+intro = "Singles count as 1, doubles 2, triples 3, and home runs 4, across every 400-at-bat season since 1901."
+template = "charts/top.py"
+formulas = { title = "\"Most total bases in a season\"", score = "H + 2B + 2*3B + 3 HR", x_label = "\"Total bases\"" }
+
+[[chart]]
+id = "best-seasons-power-speed"
+group = "Leaders"
+title = "Best power-speed seasons"
+intro = "Ranked by the lower of a player's home runs and stolen bases since 1901, so you need big numbers in both."
+template = "charts/top.py"
+formulas = { title = "\"Best power-speed seasons\"", x_label = "\"Lower of HR and SB\"" }
+
+[[chart]]
+id = "hardest-to-strike-out"
+group = "Leaders"
+title = "Hardest hitters to strike out"
+intro = "The most at-bats per strikeout in a 400-at-bat season since 1920. Joe Sewell fanned just three times in 503 at-bats in 1932."
+template = "charts/top.py"
+formulas = { title = "\"Hardest hitters to strike out\"", keep = "year >= 1920 and SO > 0", score = "AB / SO", x_label = "\"At-bats per strikeout\"" }
+
+[[chart]]
+id = "best-base-stealers"
+group = "Leaders"
+title = "Highest stolen-base percentage"
+intro = "Success rate on the bases among 400-at-bat hitters with at least 50 steal attempts in a season since 1951."
+template = "charts/top.py"
+formulas = { title = "\"Highest stolen-base percentage (50+ attempts)\"", keep = "year >= 1951 and SB + CS >= 50", score = "100 SB / (SB + CS)", x_label = "\"Stolen-base percentage\"" }
 
 [[chart]]
 id = "aging-on-base"
 group = "Careers"
 title = "How hitters age: on-base percentage"
-intro = "Combined on-base percentage at each age since 1954, with the number of seasons shown underneath."
+intro = "Combined on-base percentage by age across 400-at-bat seasons since 1954, with season counts below. The late-30s climb reflects who still holds an everyday job at that age."
 template = "charts/aging.py"
 formulas = { title = "\"How hitters age: on-base percentage\"", x_label = "\"Age\"", y_label = "\"On-base percentage\"" }
 
@@ -78,15 +110,55 @@ formulas = { title = "\"How hitters age: on-base percentage\"", x_label = "\"Age
 id = "aging-power"
 group = "Careers"
 title = "How hitters age: home run rate"
-intro = "Combined home runs per at-bat at each age since 1954."
+intro = "Combined home runs per at-bat by age across 400-at-bat seasons since 1954. Only strong bats keep 400 at-bats into their late 30s, pulling the right side up."
 template = "charts/aging.py"
 formulas = { title = "\"How hitters age: home run rate\"", per_age = "sum(HR) / sum(AB)", x_label = "\"Age\"", y_label = "\"Home runs per at-bat\"" }
+
+[[chart]]
+id = "aging-speed"
+group = "Careers"
+title = "How hitters age: stolen bases"
+intro = "Combined stolen bases per 1,000 at-bats by age since 1954. Unlike power or on-base skill, speed peaks at 22 and drops almost every year after."
+template = "charts/aging.py"
+formulas = { title = "\"How hitters age: stolen bases\"", per_age = "1000 sum(SB) / sum(AB)", x_label = "\"Age\"", y_label = "\"Stolen bases per 1,000 at-bats\"" }
+
+[[chart]]
+id = "league-hr-strikeouts"
+group = "Eras"
+title = "Home runs and strikeouts over time"
+intro = "League-wide home runs (blue, left axis) and strikeouts (orange, right axis) per 1,000 at-bats across the AL and NL."
+template = "charts/trend.py"
+formulas = { title = "\"Home runs and strikeouts over time\"", keep = "(league = \"AL\" or league = \"NL\") and SO > 0", x_label = "\"Season\"", y_label = "\"Home runs per 1,000 at-bats\"" }
+
+[[chart]]
+id = "league-scoring-average"
+group = "Eras"
+title = "Run scoring vs. batting average"
+intro = "Runs per 1,000 at-bats (blue, left axis) against batting average (orange, right axis). They moved together for a century before splitting apart over the last decade."
+template = "charts/trend.py"
+formulas = { title = "\"Run scoring vs. batting average over time\"", per_year = "1000 sum(R) / sum(AB)", second = "sum(H) / sum(AB)", x_label = "\"Season\"", y_label = "\"Runs per 1,000 at-bats\"" }
+
+[[chart]]
+id = "league-triples-homers"
+group = "Eras"
+title = "Triples vs. home runs over time"
+intro = "Triples (blue, left axis) and home runs (orange, right axis) per 1,000 at-bats across the AL and NL, crossing paths in the late 1930s as ballparks shrank."
+template = "charts/trend.py"
+formulas = { title = "\"Triples vs. home runs over time\"", per_year = "1000 sum(3B) / sum(AB)", second = "1000 sum(HR) / sum(AB)", x_label = "\"Season\"", y_label = "\"Triples per 1,000 at-bats\"" }
+
+[[chart]]
+id = "league-steals-walks"
+group = "Eras"
+title = "Stolen bases and walks over time"
+intro = "Stolen bases (blue, left axis) and walks (orange, right axis) per 1,000 at-bats across the AL and NL since 1886, when steals were first tracked."
+template = "charts/trend.py"
+formulas = { title = "\"Stolen bases and walks over time\"", keep = "year >= 1886 and (league = \"AL\" or league = \"NL\")", per_year = "1000 sum(SB) / sum(AB)", second = "1000 sum(BB) / sum(AB)", x_label = "\"Season\"", y_label = "\"Stolen bases per 1,000 at-bats\"" }
 
 [[chart]]
 id = "power-by-decade"
 group = "Eras"
 title = "Home run rate by decade"
-intro = "Single-season home runs per at-bat, grouped by decade since the 1920s."
+intro = "Single-season home runs per at-bat among 400-at-bat hitters, grouped by decade since the 1920s."
 template = "charts/boxplot.py"
 formulas = { title = "\"Home run rate by decade\"", x_label = "\"Decade\"", y_label = "\"Home runs per at-bat\"" }
 
@@ -94,38 +166,38 @@ formulas = { title = "\"Home run rate by decade\"", x_label = "\"Decade\"", y_la
 id = "strikeouts-by-decade"
 group = "Eras"
 title = "Strikeout rate by decade"
-intro = "Single-season strikeouts per at-bat, grouped by decade since the 1920s."
+intro = "Single-season strikeouts per at-bat among 400-at-bat hitters, grouped by decade since the 1920s."
 template = "charts/boxplot.py"
 formulas = { title = "\"Strikeout rate by decade\"", value = "SO / AB", x_label = "\"Decade\"", y_label = "\"Strikeouts per at-bat\"" }
-
-[[chart]]
-id = "league-hr-strikeouts"
-group = "Eras"
-title = "Home runs and strikeouts over time"
-intro = "League-wide home runs and strikeouts per 1,000 at-bats across the AL and NL."
-template = "charts/trend.py"
-formulas = { title = "\"Home runs and strikeouts over time\"", x_label = "\"Season\"", y_label = "\"Per 1,000 at-bats\"" }
-
-[[chart]]
-id = "league-steals-walks"
-group = "Eras"
-title = "Stolen bases and walks over time"
-intro = "League-wide stolen bases and walks per 1,000 at-bats across the AL and NL since 1886 (when steals were first tracked)."
-template = "charts/trend.py"
-formulas = { title = "\"Stolen bases and walks over time\"", keep = "year >= 1886 and (league = \"AL\" or league = \"NL\")", per_year = "1000 sum(SB) / sum(AB)", second = "1000 sum(BB) / sum(AB)", x_label = "\"Season\"", y_label = "\"Per 1,000 at-bats\"" }
 
 [[chart]]
 id = "pitchers-strikeouts-era"
 group = "Pitchers"
 title = "Strikeouts vs. ERA"
-intro = "Every 100-inning pitching season since 1990, comparing strikeouts per nine innings against ERA. Darker areas have more seasons."
+intro = "Every 100-inning pitching season since 1990, comparing strikeouts per nine innings against ERA. Darker hexes hold more seasons."
 template = "charts/pitchers.py"
 formulas = { title = "\"Strikeouts vs. ERA\"", x_label = "\"Strikeouts per 9 innings\"", y_label = "\"ERA\"" }
+
+[[chart]]
+id = "pitchers-whip-era"
+group = "Pitchers"
+title = "WHIP vs. ERA"
+intro = "Walks plus hits per inning against ERA across every 100-inning pitching season since 1990."
+template = "charts/pitchers.py"
+formulas = { title = "\"WHIP vs. ERA\"", x = "3 (BB + H) / IPouts", y = "27 ER / IPouts", x_label = "\"WHIP (walks + hits per inning)\"", y_label = "\"ERA\"" }
 
 [[chart]]
 id = "pitchers-control"
 group = "Pitchers"
 title = "Walks vs. strikeouts"
-intro = "Walks per nine innings against strikeouts per nine across every 100-inning season since 1990."
+intro = "Walks per nine innings against strikeouts per nine across every 100-inning pitching season since 1990."
 template = "charts/pitchers.py"
 formulas = { title = "\"Walks vs. strikeouts\"", x = "27 BB / IPouts", y = "27 SO / IPouts", x_label = "\"Walks per 9 innings\"", y_label = "\"Strikeouts per 9 innings\"" }
+
+[[chart]]
+id = "pitchers-workload"
+group = "Pitchers"
+title = "Starter innings over time"
+intro = "Innings pitched in every season with at least 15 starts since 1901, showing how the 300-inning workhorse faded into today's 160-inning starter."
+template = "charts/pitchers.py"
+formulas = { title = "\"Starter innings over time (15+ starts)\"", keep = "year >= 1901 and GS >= 15", x = "year", y = "IPouts / 3", x_label = "\"Season\"", y_label = "\"Innings pitched\"" }

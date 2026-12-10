@@ -41,3 +41,13 @@ def test_text_slots_are_quoted():
 def test_public_list_carries_what_the_page_needs():
     out = charts.public()
     assert out and all({"id", "group", "title", "intro", "template", "formulas"} <= set(c) for c in out)
+
+
+def test_chart_titles_are_unique_and_trend_filters_missing_strikeouts():
+    cfg = charts.load()["chart"]
+    titles = [c["title"] for c in cfg]
+    assert len(titles) == len(set(titles))
+    hr_so = next(c for c in cfg if c["id"] == "league-hr-strikeouts")
+    # 1911-1912 AL teams have SO = 0 in teams.csv because individual batter strikeouts weren't recorded
+    assert "SO > 0" in hr_so["formulas"].get("keep", "")
+

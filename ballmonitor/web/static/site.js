@@ -768,15 +768,115 @@ const DRAWN_KEY = "ballmonitor:charts:drawn";
 let chartDrawn = false;
 const drewBefore = () => { try { return localStorage.getItem(DRAWN_KEY) === "1"; } catch { return false; } };
 
+const CHART_SLOTS = new Set([
+  "keep", "x", "y", "shade", "x_range", "value", "marker", "bins", "score", "how_many",
+  "age", "per_age", "fewest", "group", "per_year", "second", "weight", "cells",
+  "title", "x_label", "y_label",
+]);
+function chartUrlFormulas() {
+  const out = {};
+  for (const [k, v] of new URLSearchParams(location.search)) if (CHART_SLOTS.has(k)) out[k] = v;
+  return out;
+}
+function chartShareUrl(t, mounted) {
+  const url = new URL(`/charts/${t.id}/`, location.origin);
+  const base = t.formulas || {};
+  if (mounted && mounted.formulas) {
+    const names = mounted.prepared?.slots ? mounted.prepared.slots.map((s) => s.name) : Object.keys(mounted.formulas);
+    for (const k of names) {
+      const v = mounted.formulas[k];
+      if (v !== undefined && v !== base[k]) url.searchParams.set(k, v);
+    }
+  } else {
+    for (const [k, v] of Object.entries(chartUrlFormulas())) if (v !== base[k]) url.searchParams.set(k, v);
+  }
+  return url.href;
+}
+
+const CHART_DATA = {
+  batting: {
+    hint: "Click any stat to insert it into the active formula box. Combine stats with + - * / ^, min(a, b), max(a, b), and filters like year >= 1990 and AB >= 500.",
+    cols: [
+      ["AB", "At-bats (every row has 400+)"], ["H", "Hits"], ["2B", "Doubles"], ["3B", "Triples"],
+      ["HR", "Home runs"], ["R", "Runs scored"], ["RBI", "Runs batted in"], ["BB", "Walks"],
+      ["SO", "Strikeouts"], ["SB", "Stolen bases"], ["CS", "Caught stealing (complete since 1951)"],
+      ["HBP", "Hit by pitch"], ["SF", "Sacrifice flies (tracked since 1954)"], ["G", "Games played"],
+      ["year", "Season (1871–2024)"], ["year - born", "Player's age that season"],
+      ["league", 'League ("AL", "NL", …)'], ["team", 'Team code ("NYA", "LAN", …)'],
+    ],
+  },
+  pitching: {
+    hint: "Click any stat or formula to insert it. Pitching innings are stored in outs (IPouts), so innings pitched is IPouts / 3 and per-9-inning rates multiply by 27 / IPouts.",
+    cols: [
+      ["IPouts", "Outs pitched (every row has 300+, or 100+ innings)"],
+      ["IPouts / 3", "Innings pitched"], ["27 ER / IPouts", "ERA (earned runs per 9 innings)"],
+      ["27 SO / IPouts", "Strikeouts per 9 innings"], ["3 (BB + H) / IPouts", "WHIP (walks + hits per inning)"],
+      ["ER", "Earned runs allowed"], ["SO", "Strikeouts"], ["BB", "Walks allowed"],
+      ["H", "Hits allowed"], ["HR", "Home runs allowed"], ["W", "Wins"], ["L", "Losses"],
+      ["G", "Games pitched"], ["GS", "Games started"], ["SV", "Saves"],
+      ["year", "Season (1871–2024)"], ["year - born", "Pitcher's age that season"],
+      ["league", 'League ("AL", "NL", …)'], ["team", 'Team code ("NYA", "LAN", …)'],
+    ],
+  },
+  teams: {
+    hint: "Click any stat to insert it. Yearly line formulas combine all kept teams in each season with sum(...), mean(...), or max(...), like 1000 sum(HR) / sum(AB).",
+    cols: [
+      ["AB", "Team at-bats"], ["R", "Team runs scored"], ["H", "Team hits"],
+      ["2B", "Team doubles"], ["3B", "Team triples"], ["HR", "Team home runs"],
+      ["BB", "Team walks"], ["SO", "Team strikeouts"], ["SB", "Team stolen bases (since 1886)"],
+      ["CS", "Team caught stealing"], ["HBP", "Team hit by pitch"], ["SF", "Team sacrifice flies (since 1954)"],
+      ["year", "Season (1871–2024)"], ["league", 'League ("AL", "NL", …)'], ["team", 'Team code ("NYA", "BOS", …)'],
+    ],
+  },
+};
+
+function chartColumnKey(t, host) {
+  const kind = t.template.includes("pitchers") ? "pitching" : t.template.includes("trend") ? "teams" : "batting";
+  const info = CHART_DATA[kind];
+  let activeInput = null;
+  host.addEventListener("focusin", (e) => {
+    if (e.target.tagName === "INPUT" && !e.target.placeholder) activeInput = e.target;
+  });
+  const insert = (code) => {
+    const input = (activeInput && host.contains(activeInput) ? activeInput : null)
+      || host.querySelector("input:not([placeholder])");
+    if (!input) return;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    const before = input.value.slice(0, start), after = input.value.slice(end);
+    const padL = before && /[A-Za-z0-9_)"']$/.test(before) ? " " : "";
+    const padR = after && /^[A-Za-z0-9_("']/.test(after) ? " " : "";
+    const chunk = `${padL}${code}${padR}`;
+    input.value = before + chunk + after;
+    const caret = before.length + chunk.length;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  return el("details", { class: "column-key chart-columns" },
+    el("summary", {}, "Stats you can use in formulas"),
+    el("p", { class: "key-hint" }, info.hint),
+    el("dl", {}, ...info.cols.flatMap(([k, v]) => [
+      el("dt", {}, el("button", { type: "button", class: "stat-chip", onclick: () => insert(k) }, k)),
+      el("dd", {}, v),
+    ])));
+}
+
 // The buttons under a chart: Reset formulas (mount the form again with the chart's starting
-// formulas) and Download PNG (the picture pyslots drew, an <img> in its .pse-out). Both work from
-// outside the form, through Pyslots.mount and the page, so charts/ (a copy of pyslots) stays as it is.
-function chartTools(host, t, mount) {
+// formulas), Copy link (including any edited formulas) and Download PNG (the picture pyslots drew,
+// an <img> in its .pse-out). All work from outside the form, so charts/ stays an untouched copy.
+function chartTools(host, t, resetFormulas, getMounted) {
   const note = el("p", { class: "chart-first", role: "status" }, chartDrawn ? null : "Loading Python for your first chart (takes a few seconds)…");
   note.hidden = chartDrawn;
-  const reset = el("button", { type: "button", class: "ss-btn small", onclick: () => mount() }, "Reset formulas");
+  const reset = el("button", { type: "button", class: "ss-btn small", onclick: () => resetFormulas() }, "Reset formulas");
+  const share = copyLink(() => chartShareUrl(t, getMounted()));
   const download = el("a", { class: "ss-btn small", download: `${t.id}.png`, "aria-disabled": "true", href: null }, "Download PNG");
   const watch = () => {
+    const pre = host.querySelector(".pse-out pre");
+    if (pre && pre.textContent.startsWith("chart.png: ")) {
+      pre.textContent = pre.textContent.slice("chart.png: ".length)
+        .replace(/\b(\d{4,})(?= (?:of|seasons)\b)/g, (n) => Number(n).toLocaleString("en-US"));
+    }
     const img = host.querySelector(".pse-out img");
     const ready = img && img.src && !host.querySelector(".pse-out.stale");
     if (img && !chartDrawn) {
@@ -788,37 +888,53 @@ function chartTools(host, t, mount) {
     else { download.removeAttribute("href"); download.setAttribute("aria-disabled", "true"); }
   };
   new MutationObserver(watch).observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "class"] });
-  return { note, bar: el("div", { class: "chart-tools" }, reset, download) };
+  return { note, bar: el("div", { class: "chart-tools" }, reset, share, download) };
 }
 
+let chartNav = 0;
 // The charts come from web/charts.toml (data/site.json): a name, an intro and starting formulas for
 // one of the templates. An old address naming a template (/charts/scatter/) opens its first chart.
 async function renderCharts(slug) {
+  const nav = ++chartNav;
+  const wasCharts = app.dataset.page === "charts";
   const site = await getJSON("/data/site.json");
+  if (nav !== chartNav) return;
   const charts = site.charts || [];
   current = { model: null, pickers: {} };
   const t = charts.find((x) => x.id === slug) || charts.find((x) => chartSlug(x.template) === slug) || charts[0];
   if (!t) return notFound("There are no charts yet.");
-  if (!(await ensurePage("charts"))) return;
+  if (!(await ensurePage("charts")) || nav !== chartNav) return;
   // the page's title, summary and "How this works" are in web/site/charts/index.html
   const pageTitle = app.querySelector("h1")?.textContent.trim() || "Baseball charts";
-  setHead(slug ? `${t.title}: ${pageTitle}` : pageTitle, t.intro, slug ? `/charts/${t.id}/` : "/charts/");
+  const pageSummary = app.querySelector(".summary")?.textContent.trim() || t.intro;
+  setHead(slug ? `${t.title}: ${pageTitle}` : pageTitle, slug ? t.intro : pageSummary, slug ? `/charts/${t.id}/` : "/charts/");
   const groups = {};
   for (const x of charts) (groups[x.group] = groups[x.group] || []).push(x);
   const host = el("div", { class: "live-chart" }, el("p", { class: "loading" }, "Loading the chart…"));
-  let Pyslots = null;
+  let Pyslots = null, mounted = null;
   const saveData = !!(navigator.connection && navigator.connection.saveData);
-  const mount = () => Pyslots.mount(host, { site: new URL(CHARTS, location.href).href, template: t.template, title: t.title,
-    formulas: t.formulas || {} });
-  const tools = chartTools(host, t, () => Pyslots && mount().catch((e) => console.error(e)));
+  const mount = async (useQuery = true) => {
+    const oldImg = host.querySelector(".pse-out img");
+    if (oldImg && oldImg.src.startsWith("blob:")) URL.revokeObjectURL(oldImg.src);
+    const formulas = useQuery ? { ...(t.formulas || {}), ...chartUrlFormulas() } : { ...(t.formulas || {}) };
+    mounted = await Pyslots.mount(host, { site: new URL(CHARTS, location.href).href, template: t.template, title: t.title, formulas });
+  };
+  const resetFormulas = () => {
+    if (location.search) { history.replaceState(history.state, "", location.pathname); routedPath = location.pathname; }
+    if (Pyslots) mount(false).catch((e) => console.error(e));
+  };
+  const tools = chartTools(host, t, resetFormulas, () => mounted);
+  const columns = chartColumnKey(t, host);
   const draw = async () => {
     tools.note.hidden = chartDrawn;
     tools.bar.hidden = false;
     host.replaceChildren(el("p", { class: "loading" }, "Loading the chart…"));
     try {
       Pyslots = await loadPyslots();
-      await mount();
+      if (nav !== chartNav) return;
+      await mount(true);
     } catch (e) {
+      if (nav !== chartNav) return;
       tools.note.hidden = true;
       host.replaceChildren(el("p", {}, "Couldn't load the chart right now. Please try again in a bit."));
       console.error(e);
@@ -840,9 +956,9 @@ async function renderCharts(slug) {
   fillSlot("chart",
     el("div", { class: "ss-band", ...chartSrc(t, "title") }, t.title),
     el("p", { class: "chart-intro", ...chartSrc(t, "intro") }, t.intro),
-    tools.note, host, tools.bar);
+    tools.note, host, tools.bar, columns);
   renderNav("charts");
-  window.scrollTo(0, 0);
+  if (!wasCharts || !slug) window.scrollTo(0, 0);
   if (atOnce) await draw();
 }
 
@@ -909,12 +1025,13 @@ document.addEventListener("click", (e) => {
   const url = new URL(a.href, location.href);
   if (!drawnHere(url)) return;
   e.preventDefault();
+  const keepScroll = parts(location.pathname)[0] === "charts" && parts(url.pathname)[0] === "charts" && parts(url.pathname).length > 1;
   if (url.pathname + url.search !== location.pathname + location.search) {
     // remember where this page was scrolled and what its pickers showed, for Back (samePage)
     history.replaceState({ ...(history.state || {}), scroll: window.scrollY, picks: shownPicks() }, "");
     history.pushState(null, "", url.pathname + url.search);
   }
-  focusAfter(route());
+  focusAfter(route(), keepScroll);
 });
 
 // An open Columns menu closes on a click outside it, or on Escape (focus goes back to its button).

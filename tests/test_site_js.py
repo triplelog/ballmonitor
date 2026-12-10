@@ -91,3 +91,26 @@ def test_charts_wait_for_the_visitor_before_loading_python():
     assert '"Draw the chart"' in body and "drewBefore()" in body and "if (atOnce) await draw();" in body
     assert body.index("loadPyslots()") > body.index("const draw = async")   # the embed loads only inside draw()
     assert body.count("loadPyslots()") == 1
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_chart_share_url_and_layout():
+    css = (STATIC / "site.css").read_text()
+    assert ".live-chart .pse-out { order: -2; }" in css
+    assert "Stats you can use in formulas" in SITE_JS
+    assert '"chart.png: "' in SITE_JS
+    start = SITE_JS.index("const CHART_SLOTS =")
+    end = SITE_JS.index("const CHART_DATA =")
+    js = SITE_JS[start:end] + """
+globalThis.location = { origin: "https://ballmonitor.com", search: "?x=BB&utm_source=test" };
+const t = { id: "power-average", formulas: { title: '"Home runs vs. batting average"' } };
+const url1 = chartShareUrl(t, {
+  formulas: { title: '"Home runs vs. batting average"', x: "BB / AB" },
+  prepared: { slots: [{ name: "x" }, { name: "y" }, { name: "title" }] },
+});
+console.log(JSON.stringify({ parsed: chartUrlFormulas(), url1 }));
+"""
+    got = json.loads(subprocess.run([NODE, "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert got["parsed"] == {"x": "BB"}
+    assert got["url1"] == "https://ballmonitor.com/charts/power-average/?x=BB+%2F+AB"
+
