@@ -75,10 +75,10 @@ def test_public_pages_are_built_and_valid(site):
         assert views.check(page) == [], a
         assert (site / "data" / "views" / f"{a}.json").stat().st_size < 400_000, f"{a}: page data too big"
     # a big page's dropdown options load one at a time
-    bowls = json.loads((site / "data" / "views" / "ncaaf_bowls.json").read_text(encoding="utf-8"))
-    team = next(v for v in bowls["views"] if v["kind"] == "picker" and v["id"] == "team")
+    big = json.loads((site / "data" / "views" / "ncaaf_recruiting.json").read_text(encoding="utf-8"))
+    team = next(v for v in big["views"] if v["kind"] == "picker" and v["id"] == "team")
     georgia = next(o for o in team["options"] if o["slug"] == "georgia")
-    assert georgia["views"] == [] and georgia["src"] == "/data/views/ncaaf_bowls/team/georgia.json"
+    assert georgia["views"] == [] and georgia["src"] == "/data/views/ncaaf_recruiting/team/georgia.json"
     assert json.loads((site / georgia["src"].lstrip("/")).read_text(encoding="utf-8"))["views"]
     # every old address (a model's REDIRECTS) leads to a page that is on the site
     # (college_diamond's baseball/softball split is archived since 2026-11-20, so this may be empty)
@@ -93,7 +93,7 @@ def test_every_address_is_a_real_page_in_the_sitemap(site):
     sitemap = re.findall(r"<loc>https://ballmonitor\.com(/[^<]*)</loc>", (site / "sitemap.xml").read_text())
     assert len(sitemap) == len(set(sitemap))
     expected = {"/", "/about/", "/privacy/", "/terms/", "/charts/", "/triple/", "/lineup/", "/27k/", "/hometurf/",
-                "/ncaaf_bowls/team/georgia/", *(f"/{m['name']}/" for m in index["models"]),
+                "/ncaaf_recruiting/team/georgia/", *(f"/{m['name']}/" for m in index["models"]),
                 *(f"/tables/{t['id']}/" for t in index["tables"]), *(f"/charts/{c['id']}/" for c in index["charts"])}
     assert expected <= set(sitemap)
     titles = set()
@@ -108,15 +108,15 @@ def test_every_address_is_a_real_page_in_the_sitemap(site):
         assert f'<meta property="og:url" content="https://ballmonitor.com{path}">' in text, path
         assert re.search(r'<meta name="description" content="[^"]{20,}">', text), path
         assert re.search(r'src="/static/site\.js\?v=[0-9a-f]{10}"', text) and "{{" not in text, path  # cache-busted
-    georgia = (site / "ncaaf_bowls" / "team" / "georgia" / "index.html").read_text()
+    georgia = (site / "ncaaf_recruiting" / "team" / "georgia" / "index.html").read_text()
     assert "<title>Georgia: " in georgia and 'class="intro"' not in georgia   # forecast pages: tables only
     # the words are in the page before any script runs; the text pages are left alone by site.js
-    bowls = (site / "ncaaf_bowls" / "index.html").read_text()
-    assert 'href="/ncaaf_bowls/team/georgia/"' in bowls and "How this works" in bowls
+    recruiting = (site / "ncaaf_recruiting" / "index.html").read_text()
+    assert 'href="/ncaaf_recruiting/team/georgia/"' in recruiting and "How this works" in recruiting
+    assert not (site / "ncaaf_bowls").exists()   # off the site since 2026-12-09 ([web] public = false)
     assert re.search(r'id="app"[^>]* data-static', (site / "privacy" / "index.html").read_text())
     # the words written in the page sources (web/site/) are in the built pages, slots filled
-    assert 'data-text="title"' in bowls and 'class="headline"' not in bowls and 'class="subtitle"' not in bowls
-    recruiting = (site / "ncaaf_recruiting" / "index.html").read_text()
+    assert 'data-text="title"' in recruiting and 'class="headline"' not in recruiting and 'class="subtitle"' not in recruiting
     newest = json.loads((site / "data" / "views" / "ncaaf_recruiting.json").read_text())["fill"]["last_year"]
     assert f'<span data-fill="last_year">{newest}</span>' in recruiting
     # a missing option's address (a past poll week) is forwarded to its page by the 404 page

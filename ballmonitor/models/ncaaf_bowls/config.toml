@@ -17,8 +17,13 @@ assumptions = [
 # When the scheduled site build (`ballmonitor update-and-build`) runs fetch.py: game days from
 # week 0 to the CFP final. Outside it, refresh by hand with `ballmonitor fetch ncaaf_bowls`.
 [fetch]
-auto = true
+auto = false  # off while the page is off the site (2026-12-09); back to true when it returns
 season = ["08-15", "01-25"]
+
+# Off the site since 2026-12-09 (owner's call): the regular season is over and the projections
+# come back after they are improved. Code, page file, data and tests are kept.
+[web]
+public = false
 
 [params.home_field_points]
 value = 2.5

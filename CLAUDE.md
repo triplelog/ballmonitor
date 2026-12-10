@@ -226,7 +226,7 @@ pytest ballmonitor/models/race_time                # one model
   (Triple Play, Lineup, 27K; Home Turf added 2026-11-22). Archived with no mention on the site (public = false; code, page files,
   tests kept): `race_time`, `college_diamond` (college baseball/softball), `ranked_choice` and the
   progress pages (`progress_tracker`, `lichess_rating`, `running_progress`, `strength_progress`,
-  `weight_loss`). The build publishes only the `static/apps/*.js` the built pages use. Also off since 2026-11-22: `baseball_birthplaces` (the birthplace maps). Bringing a
+  `weight_loss`). The build publishes only the `static/apps/*.js` the built pages use. Also off since 2026-11-22: `baseball_birthplaces` (the birthplace maps). Off since 2026-12-09: `ncaaf_bowls` (the season is over; the playoff/bowl projections return after they are improved; its `[fetch] auto` is false meanwhile). Bringing a
   page back: set public = true and restore its mentions (home description, About, Terms, share card).
 - **Live data tables** (`web/tables.toml`, `web/tables.py`): big CSVs served by tabdn table servers
   (tabc/sqldn, ~/Desktop/portfolio/mathzetta/tabdn) get a page at `/tables/<id>/` with a live
