@@ -299,6 +299,61 @@ def build_mbb_ratings(model_dir: Path, offline: bool) -> str:
     return f"mbb ratings: {len(rows)} recruits {MBB_RATING_YEARS.start}-{MBB_RATING_YEARS.stop - 1} -> {out.relative_to(model_dir)}"
 
 
+NCAAF_RATING_YEARS = range(2012, 2028)
+NCAAF_RATINGS = Path("data") / "recruits" / "football_recruit_ratings.csv"
+NCAAF_RATING_COLS = ["year", "on3_key", "url", "name", "position", "hometown",
+                     "industry_rating", "industry_rank", "stars"]
+
+
+def _ncaaf_rating_rows(year: int, players: list) -> list[list]:
+    rows = []
+    for p in players:
+        person = p.get("person") or {}
+        if not person.get("key"):
+            continue
+        ind = _rating(p.get("ratings"), "Industry") or _rating(p.get("ratings"), "Consensus")
+        rows.append([
+            year, person["key"], f"https://www.on3.com/db/{person.get('slug', '')}/",
+            str(person.get("name", "")).strip(), person.get("positionAbbreviation") or "",
+            person.get("homeTownName") or "",
+            "" if ind.get("rating") is None else round(float(ind["rating"]), 3),
+            "" if ind.get("overallRank") is None else int(ind["overallRank"]),
+            _stars(p.get("ratings")),
+        ])
+    return rows
+
+
+def build_ncaaf_ratings(model_dir: Path, offline: bool) -> str:
+    """data/recruits/football_recruit_ratings.csv: one row per football recruit On3 lists,
+    classes 2012-2027, with the industry rating (0-100: the average of 247Sports, Rivals,
+    ESPN and On3 on one scale), national rank and consensus stars. The blended class score
+    reads it (model.py, src/ratings.py). Classes before 2021 were compiled by On3 after the
+    fact from the services' final ratings."""
+    raw = model_dir / "data" / "raw" / "on3"
+    rows = []
+    for year in NCAAF_RATING_YEARS:
+        rows.extend(_ncaaf_rating_rows(year, _players(raw, "ncaaf", year, offline)))
+    out = model_dir / NCAAF_RATINGS
+    _write_csv_atomic(out, rows, NCAAF_RATING_COLS)
+    return (f"football ratings: {len(rows)} recruits {NCAAF_RATING_YEARS.start}-"
+            f"{NCAAF_RATING_YEARS.stop - 1} -> {out.relative_to(model_dir)}")
+
+
+def _update_ncaaf_ratings(model_dir: Path, year: int, players: list) -> str:
+    """Scheduled update: rewrite one class's rows of football_recruit_ratings.csv from the
+    player list just read (the other classes' rows are kept). No file yet: nothing is done."""
+    path = model_dir / NCAAF_RATINGS
+    if not path.exists():
+        return "  ratings: no football_recruit_ratings.csv to update"
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = [r for r in csv.reader(fh)][1:]
+    new = _ncaaf_rating_rows(year, players)
+    rows = [r for r in rows if r[0] != str(year)] + new
+    rows.sort(key=lambda r: int(r[0]))   # stable: classes in order, the class's rows as listed
+    _write_csv_atomic(path, rows, NCAAF_RATING_COLS)
+    return f"  ratings: {len(new)} rows of class {year} rewritten"
+
+
 # Barttorvik player-season CSV (getadvstats.php?csv=1): no header, 67 columns. Mapping
 # verified against known players (2019: Zion Williamson Duke Fr 22.6 pts, 8.9 reb, 30.0
 # min/g, pick 1; Ja Morant Murray St. 24.5 pts, 9.9 ast, pick 2; 2021: Cade Cunningham
@@ -928,6 +983,8 @@ def scheduled_update(model_dir: Path, get=None, today: str | None = None, now: d
     lines.append(f"  player list: {pages} pages, {len(players)} recruits")
     for pg, data in enumerate(pages_read, 1):
         _save_raw(raw / "players" / f"{sport}_{year}_p{pg}.json", data)
+    if sport == "ncaaf":
+        lines.append(_update_ncaaf_ratings(model_dir, year, players))
 
     # 2. consensus team ranks: which programs' commit counts moved since the last read.
     bench = model_dir / "data" / "benchmarks" / "consensus_team_rankings.csv"
@@ -1070,6 +1127,7 @@ def fetch(model_dir: Path, offline: bool = False, scheduled: bool = False) -> li
     lines.append(build_games(model_dir, offline))
     lines.append(build_rankings(model_dir, offline))
     lines.append(build_mbb_ratings(model_dir, offline))
+    lines.append(build_ncaaf_ratings(model_dir, offline))
     lines.append(build_bart_players(model_dir, offline))
     lines.append(build_bart_teams(model_dir, offline))
     lines.append(build_wbb_espn(model_dir, offline))

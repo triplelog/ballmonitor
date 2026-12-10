@@ -75,6 +75,7 @@ class EloEngine:
         prior_gamma: Optional[Dict[str, float]] = None,
         commit_weight: float = 0.0,
         aggregate: str = "sum",
+        adjust_scores=None,
     ):
         self.method = method
         self.l2_reg = l2_reg
@@ -97,6 +98,10 @@ class EloEngine:
         # Recruit score counts the committed school's strength times commit_weight too
         # (0 = only the schools he turned down, the original definition).
         self.commit_weight = commit_weight
+        # Optional f(scored recruits) called once every recruit has his offer score and
+        # before the class sums: it may rewrite r.score (the blended ranking mixes in the
+        # recruiting services' rating there). None = offers only.
+        self.adjust_scores = adjust_scores
         if aggregate not in ("sum", "max"):
             raise ValueError("aggregate must be 'sum' or 'max'")
         self.aggregate = aggregate
@@ -164,7 +169,6 @@ class EloEngine:
                 score = 1.0 if self.cornerstone_weight > 0.0 else 0.0
 
             r.score = score
-            all_recruit_scores.append(score)
 
             # Compute recruit distance if geolocation coordinates are present
             if r.latitude != 0.0 or r.longitude != 0.0:
@@ -174,6 +178,9 @@ class EloEngine:
 
             team_recruits[r.committed_team].append(r)
 
+        if self.adjust_scores is not None:
+            self.adjust_scores(valid_recruits)
+        all_recruit_scores = [r.score for r in valid_recruits]
         mu_benchmark = max(1.0, float(np.median(all_recruit_scores))) if all_recruit_scores else 3.0
 
         # Compute team class scores with rank decay

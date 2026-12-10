@@ -314,7 +314,7 @@ function compareValues(x, y) {
   if (typeof x === "number" && typeof y === "number") return x - y;
   const rx = recordKey(x), ry = recordKey(y);
   if (rx && ry) return rx[0] - ry[0] || rx[1] - ry[1];
-  return String(x).localeCompare(String(y));
+  return String(x).localeCompare(String(y), undefined, { numeric: true });   // "SEC (#2/16)" before "SEC (#10/16)"
 }
 // a column of records sorts best-first on its first click, like a number column
 const recordColumn = (rows, key) => rows.some((r) => recordKey(r[key])) && rows.every((r) => r[key] === null || r[key] === undefined || r[key] === "" || recordKey(r[key]));
@@ -382,7 +382,7 @@ function renderTable(v) {
       for (const b of e.currentTarget.parentNode.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === e.currentTarget));
       draw();
     } }, value === null ? "All" : value)) : null;
-  const quick = qf ? el("div", { class: "quick-filters", role: "group", "aria-label": `Show only one ${(v.columns.find((c) => c.key === qf.key) || {}).label || qf.key}` }, qfButtons) : null;
+  const quick = qf ? el("div", { class: "quick-filters", role: "group", "aria-label": `Show only one ${qf.label || (v.columns.find((c) => c.key === qf.key) || {}).label || qf.key}` }, qfButtons) : null;
 
   function rows() {
     let rs = v.rows;

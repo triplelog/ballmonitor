@@ -1,6 +1,6 @@
 [meta]
 title = "College recruiting rankings"
-version = "0.8.1"
+version = "0.9.1"
 status = "calibrated"  # football: data/backtest.csv + RESEARCH.md; MBB evaluated in RESEARCH_MBB.md (no projection, no backtest rows); WBB untested
 question = "How strong is a program's football recruiting class, judged from head-to-head scholarship offer battles?"
 description = "Global Plackett-Luce choice model inferring program recruiting prestige from competitive scholarship offer networks, with diminishing roster depth decay and positional unit splits. Basketball (MBB/WBB) classes remain available from the CLI for research only (RESEARCH_MBB*.md, RESEARCH_WBB.md)."
@@ -13,6 +13,7 @@ assumptions = [
   "Football only: the projected 4-season SRS is a straight line in ln(national class rank) and the program's SRS in the season before the class, fitted on 2013-2018 classes; it ignores transfers, coaching changes and (by default) the other classes on the roster.",
   "A class signed after the last season in the data (2027) uses the latest earlier season available as the program's prior strength.",
   "Classes marked in progress (2027) contain only the commitments known when the data was fetched.",
+  "Blended rank (football): each recruit's offer score is mixed half and half with the recruiting services' industry rating (On3's average of 247Sports, Rivals, ESPN and On3; pre-2021 classes compiled after the fact); recruits On3 does not list use the typical rating of their stars, and a recruit with no competing offer on record still adds nothing. The class score, projection and unit scores use offers only.",
 ]
 
 # The daily CI build (update-and-build) refreshes the in-progress football class while it is
@@ -190,6 +191,35 @@ description = "Refuse to rank a data file unless at least this share of committe
 source = "Judgement: football files have 65-91% coverage, basketball 58-88%; the ESPN WBB 2024 file has 4% (no offer lists)."
 range = [0.0, 1.0]
 
+[params.blend_rating_weight]
+value = 0.5
+description = "Blended ranking (football; the second ranking beside the offers-only one): share of the recruiting services' rating in a recruit's blended score, blended_recruit_score = offer_score^(1 - w) x rating_score^w. 0 = no blended ranking; 1 = the rating alone for every recruit with a competing offer."
+source = "Judgement (an even split), checked in RESEARCH_STARS.md (research_stars.py): rank correlation with the next four seasons' SRS 0.704 vs 0.696 offers-only over test classes 2017-2022 (better in 5 of 6, +0.008 +/- 0.002; every class 2012-2022 at or above offers-only), flat from 0.4 to 0.7; under the 0.01 adoption margin and the walk-forward-chosen weight (1.0) does worse (0.685), so this is a second ranking, not the default. On3 consensus team ranking: 0.714."
+range = [0.0, 1.0]
+
+[params.no_offer_rating_credit]
+value = 0.0
+description = "Blended ranking: a recruit with no competing offer on record gets this share of his rating_score (his offer score is 0, so there is nothing to blend). 0 = he adds nothing, as in the offers-only ranking; 1 = the full score typical for his rating."
+source = "RESEARCH_STARS.md: any credit lowers the rank correlation (blended 0.704 at 0, 0.700 at 0.5, 0.686 at 1; the same with stars instead of ratings), so 0."
+range = [0.0, 1.0]
+
+[params.blend_min_rated]
+value = 50
+description = "Blended ranking: least number of recruits with both competing offers and a rating of their own needed to fit the class's rating line; below it there is no blended ranking for the class."
+unit = "recruits"
+source = "Judgement (football classes have 1,400-2,900)"
+range = [2, 5000]
+
+[formulas.rating_score]
+expr = "exp(fit_intercept + fit_slope * rating)"
+description = "A recruit's service rating put on the offer score's scale: the offer score typical of recruits with that industry rating in his class. fit_intercept and fit_slope are that class's least-squares line of ln(offer score) on rating (recruits with competing offers and a rating of their own)."
+variables = ["rating", "fit_intercept", "fit_slope"]
+
+[formulas.blended_recruit_score]
+expr = "offer_score ** (1 - blend_rating_weight) * rating_score ** blend_rating_weight"
+description = "Blended ranking: a recruit's score from his offer score (the offers-only ranking's) and his rating_score; a weighted geometric mean, so a recruit must do well on both to score high. Used only for recruits with at least one competing offer."
+variables = ["offer_score", "rating_score"]
+
 [formulas.recruit_points]
 expr = "rating * (decay ** (rank - 1))"
 description = "Class points of a recruit with score `rating` at within-class rank `rank` (1 = best); decay is rank_decay (football) or rotation_decay (basketball). Summed to give the class score (Plackett-Luce method)."
@@ -199,6 +229,20 @@ variables = ["rating", "rank", "decay"]
 expr = "proj_intercept + proj_slope * log(rank) + proj_prior_weight * prior_srs"
 description = "Football: expected mean SRS (points/game vs average FBS) over the class's four seasons, from its national class rank (averaged over proj_roster_classes classes) and the program's prior SRS (mean of the proj_prior_seasons seasons before the class; 0 when unknown and proj_prior_weight = 0)."
 variables = ["rank", "prior_srs"]
+
+[params.site_top_tier_small]
+value = 250
+description = "Site only: the page's first count of top commits, how many of a program's commits are among the class's best N recruits by offer score (replaces the 4-5 star count; a recruit with no competing offer never counts)."
+unit = "recruits"
+source = "Owner's choice (2026-12-09). RESEARCH_DRAFT.md: the offers top 250 was drafted 23.8% of the time, like the 4- and 5-star recruits together (23.0%, about 384 a class); the services' own top 250 33.2%. An offers top 50 (33% drafted vs 62% for the services' top 50) is not a 5-star tier, so there is none."
+range = [10, 2000]
+
+[params.site_top_tier_large]
+value = 1000
+description = "Site only: the page's second, wider count of top commits (the class's best N recruits by offer score)."
+unit = "recruits"
+source = "Owner's choice of a wide tier (2026-12-09); 1,000 over 1,500 from RESEARCH_DRAFT.md (wider offer tiers): a program's count of top-1,000 commits ranks its next four seasons better (rho 0.675 vs 0.658, test classes 2017-2022), and 1,500 is nearly every recruit with offers in the thinnest class file (2022: 1,632)."
+range = [10, 5000]
 
 [params.site_default_team]
 value = "South Carolina"

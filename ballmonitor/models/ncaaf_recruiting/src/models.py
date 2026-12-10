@@ -23,6 +23,10 @@ class Recruit:
     longitude: float = 0.0
     score: float = 0.0
     distance_miles: float = 0.0
+    # Recruiting-service industry rating (0-100; src/ratings.py), set only for the blended
+    # ranking; rating_imputed = taken from the typical rating of his star level.
+    rating: Optional[float] = None
+    rating_imputed: bool = False
     points: Dict[int, float] = field(default_factory=dict)
     
     @property

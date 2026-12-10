@@ -73,6 +73,14 @@ Zion Williamson 2019 (22.6 pts, pick 1), Ja Morant 2019 (24.5 pts, 9.9 ast, pick
 Cade Cunningham 2021 (20.2 pts). On3 school names are matched to barttorvik names by
 `src/mbb_names.py` (99.2% of commits; the rest are G League / pro / non-D-I schools).
 
+Ratings (football, v0.9.0): `data/recruits/football_recruit_ratings.csv` (columns `year, on3_key,
+url, name, position, hometown, industry_rating, industry_rank, stars`: every football recruit On3
+lists for classes 2012–2027, 2,100–3,100 a class, with the industry rating; `fetch.py`
+`build_ncaaf_ratings`; the daily update rewrites the 2027 rows from the player list it already
+reads). Classes before 2021 were compiled by On3 after the fact from the services' final ratings.
+Matched to the class files by On3 address (2022+: 95–100% of FBS commits) or by name within the
+class (2012–2021: about three in four; On3 leaves out most junior-college transfers).
+
 Evaluation data (football): `data/outcomes/fbs_games.csv` (12,075 completed games
 involving FBS teams, 2012–2025, ESPN scoreboard API), `data/outcomes/fbs_team_srs.csv`
 (columns `season, team, srs`: each FBS program's SRS for seasons 2012–2025, written by
@@ -154,7 +162,31 @@ Instead of relying on subjective human recruiting analysts who may have regional
    `prestige_years` > 1 also fits prestige on the previous classes' offer battles (known at
    signing); only this class is scored.
 
-7. **Signing Day Forecasting & What-If Scenario Overrides:**
+7. **Blended ranking (football, v0.9.0):** a second ranking beside the offers-only one, which stays
+   the model's own (the class score, the projection and the unit scores all use offers only).
+   Each recruit gets the recruiting services' **industry rating** (On3's 0–100 average of
+   247Sports, Rivals, ESPN and On3; `data/recruits/football_recruit_ratings.csv`, matched in
+   `src/ratings.py`; a recruit On3 does not list gets the median rating of the class's rated
+   recruits with his star count).
+   - Formula **`rating_score`** (`exp(fit_intercept + fit_slope * rating)`) puts the rating on the
+     offer score's scale: the offer score typical of that rating in his class (the class's
+     least-squares line of ln(offer score) on rating, over recruits with competing offers and a
+     rating of their own).
+   - Formula **`blended_recruit_score`**
+     (`offer_score ** (1 - blend_rating_weight) * rating_score ** blend_rating_weight`), with
+     `blend_rating_weight` = 0.5: the geometric mean of the two.
+   - A recruit with **no competing offer** gets `no_offer_rating_credit` × rating_score, and that
+     is 0: giving such recruits the credit their stars or rating suggest made every ranking tested
+     less accurate (RESEARCH_STARS.md).
+   - The class sum is the same `recruit_points`; the output shows the program's blended rank next
+     to its offers-only rank (`extras["blended"]`; `rank_class(..., blended=True)` for the page).
+   Evidence (RESEARCH_STARS.md): rank correlation with the next four seasons 0.704 vs 0.696
+   offers-only over test classes 2017–2022 (better in 5 of 6; +0.008 ± 0.002), On3's consensus
+   team ranking 0.714; as a forecast next to prior-season SRS the three are within 0.07
+   points/game of each other. The gain is under the 0.01 adoption margin, which is why it is a
+   second ranking and not the default. `--set blend_rating_weight=0` switches it off.
+
+8. **Signing Day Forecasting & What-If Scenario Overrides:**
    (Standalone `forecast.py` only; not in `ballmonitor run`.) Prior to signing day, predicts the destination of uncommitted prospects and forecasts final class standings:
    - **Commitment Utility:** Blends latent program prestige $\gamma_s$ with distance decay:
      $$P(i \to s) = \frac{\exp\left( \gamma_s - \beta \ln(1 + d(i, s)/d_0) \right)}{\sum_{k \in O_i} \exp\left( \gamma_k - \beta \ln(1 + d(i, k)/d_0) \right)}$$
@@ -370,7 +402,9 @@ WBB therefore stays unvalidated for the offer model; use ESPN grades for class s
 - `undiscounted_units` — the unit scores before v0.8.0: plain sums of the recruits' shares
   (`unit_rank_decay` = 1), 0.008 ρ worse vs points scored / allowed (RESEARCH_VARIANTS.md).
 
-The first two change only the projected SRS, the third only the unit scores; none changes the class ranking. For the ranking, RESEARCH.md
+The first two change only the projected SRS, the third only the unit scores; none changes the class ranking.
+The blended ranking (Method 7) is not a variant: it is shown beside the offers-only ranking in every football
+run; tweak it with `--set blend_rating_weight=0.3` or `--set no_offer_rating_credit=0.5`. For the ranking, RESEARCH.md
 and RESEARCH_VARIANTS.md show no tested setting is better out of sample; try
 `--set rank_decay=0.9` or `--set 'formulas.recruit_points=rating'` (no decay).
 
@@ -412,6 +446,19 @@ python evaluate.py --start 2012 --end 2017
 
 ## Changelog
 
+- 0.9.1 — Public page: the "4-5 star commits" column is replaced by two offers-only counts, "Top-250
+  commits" and "Top-1,000 commits" (how many of a program's commits are among the class's best 250 /
+  1,000 recruits by offer score; new params `site_top_tier_small`, `site_top_tier_large`). RESEARCH_DRAFT.md
+  (`research_draft.py`, NFL drafts 2015–2026 from nflverse, `data/outcomes/nfl_draft_picks.csv`): the offers
+  top 250 is drafted as often as the 4- and 5-star recruits together (24% vs 23%), but an offers top 50 is
+  no 5-star tier (33% drafted vs 62% for the services' top 50), so there is no such column.
+- 0.9.0 — Blended ranking (football): a second class ranking in which each recruit's offer score is
+  mixed with the recruiting services' industry rating (new formulas `rating_score`,
+  `blended_recruit_score`; params `blend_rating_weight` 0.5, `no_offer_rating_credit` 0,
+  `blend_min_rated`; data `football_recruit_ratings.csv`, `src/ratings.py`). The offers-only ranking,
+  projection and unit scores are unchanged. RESEARCH_STARS.md (`research_stars.py`): +0.008 ρ over
+  offers-only out of sample; credit for recruits with no competing offer, by stars or rating, makes
+  rankings worse, so they still add nothing.
 - 0.8.1 — South Carolina is the default team (owner): `examples/default.toml`, `examples/ncaaf_2027.toml`
   and new param `site_default_team` (the page's Team by team dropdown starts there). Industry ranks on
   the page link to On3's class pages (`data/reference/on3_team_slugs.csv`).

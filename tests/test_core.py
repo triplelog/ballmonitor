@@ -210,6 +210,11 @@ def test_views_bracket_quick_filters_and_list_cells():
     t = V.table("t", "Games", [V.col("game", "Game", link="team", sep=" "), V.col("conf", "Conf")],
                 [{"game": ["A", "at", "B"], "conf": "SEC"}], quick_filters=("conf", ["SEC", "ACC"]))
     assert t["quick_filters"] == {"key": "conf", "values": ["SEC", "ACC"]} and t["columns"][0]["sep"] == " "
+    # the filter may use a row field that is not a column, when it is given a label
+    hidden_key = V.table("g2", "Games", [V.col("game", "Game", sep=" ")], [{"game": ["A", "at", "B"], "conf": "SEC"}],
+                         quick_filters=("conf", ["SEC"], "Conference"))
+    assert hidden_key["quick_filters"]["label"] == "Conference"
+    assert V.check(V.page("P", "A summary sentence.", "Running", [hidden_key])) == []
     bk = V.bracket("bk", "Bracket", [
         V.round_("Semifinals", [V.match(V.team("A", 1, 0.7), V.team("B", 4, 0.3), where="bowl", winner=0),
                                 V.match(V.team("C", 2, 0.4), V.team("D", 3, 0.6), winner=1)]),

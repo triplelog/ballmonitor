@@ -112,12 +112,15 @@ def col(key: str, label: str, fmt: str = "text", decimals: int | None = None, ba
 
 def table(id: str, title: str, columns: list[dict], rows: list[dict], subtitle: str = "", note: str = "",
           search: bool = False, page_size: int = 0, sort: str | None = None, sort_desc: bool = True,
-          quick_filters: tuple[str, list[str]] | None = None, show_title: bool = True) -> dict:
+          quick_filters: tuple | None = None, show_title: bool = True) -> dict:
     """`page_size`: show this many rows, then a "Show all" button (0 = all). `show_title=False`:
     no heading band (the title still names it for screen readers and links). `sort`: default
     sort column key (rows are shown in the given order when omitted). `quick_filters`:
     (column key, [values]): a row of buttons above the table, "All" then one per value, each
-    showing only the rows whose cell is exactly that value (works together with the search box)."""
+    showing only the rows whose cell is exactly that value (works together with the search box).
+    The key may also be a row field that is not a column (e.g. the plain conference name when
+    the column shows "SEC (#1/16)"): then give (field, [values], label), the label naming what
+    the buttons choose (for screen readers)."""
     v = {"kind": "table", "id": id, "title": title, "subtitle": subtitle, "note": note,
          "columns": columns, "rows": rows, "search": search, "page_size": page_size}
     if not show_title:
@@ -125,8 +128,10 @@ def table(id: str, title: str, columns: list[dict], rows: list[dict], subtitle: 
     if sort:
         v["sort"], v["sort_desc"] = sort, sort_desc
     if quick_filters:
-        key, values = quick_filters
+        key, values, *label = quick_filters
         v["quick_filters"] = {"key": key, "values": [str(x) for x in values]}
+        if label:
+            v["quick_filters"]["label"] = str(label[0])
     return v
 
 
@@ -301,7 +306,8 @@ def check(p: dict) -> list[str]:
                         errs.append(f"{at}: column {c.get('key')}: a list cell may only hold strings")
                 qf = v.get("quick_filters")
                 if qf is not None:
-                    if not isinstance(qf, dict) or qf.get("key") not in keys:
+                    if not isinstance(qf, dict) or (qf.get("key") not in keys and not (
+                            qf.get("label") and any(qf.get("key") in r for r in rows[:MAX_ROWS]))):
                         errs.append(f"{at}: quick_filters key {(qf or {}).get('key')!r} is not a column")
                     elif not qf.get("values") or not all(isinstance(x, str) and x for x in qf["values"]):
                         errs.append(f"{at}: quick_filters needs a list of values")

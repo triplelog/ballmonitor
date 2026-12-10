@@ -23,6 +23,7 @@ from src.elo_engine import EloEngine
 from src.mbb_seed import seed_prior
 from src.models import RankingMethod
 from src.position_model import PositionalRankingEngine
+from src.ratings import attach_ratings, fit_rating_line
 
 SPORT_LABELS = {"ncaaf": "NCAAF Football", "mbb": "Men's Basketball", "wbb": "Women's Basketball"}
 
@@ -80,8 +81,13 @@ class NcaafRecruitingModel(BaseModel):
         lo, hi = proj["interval"]
         return {"abs_error": abs(err), "bias": err, "in_interval": float(lo <= actual <= hi)}
 
-    def rank_class(self, sport: str, year: int, method: RankingMethod = RankingMethod.PLACKETT_LUCE) -> dict[str, Any]:
+    def rank_class(self, sport: str, year: int, method: RankingMethod = RankingMethod.PLACKETT_LUCE,
+                   blended: bool = False) -> dict[str, Any]:
         """Rank every program for one sport-year (used by predict() and the public page).
+
+        `blended` (football, Plackett-Luce): the second ranking, in which each recruit's offer
+        score is mixed with the recruiting services' rating (formulas rating_score and
+        blended_recruit_score) before the class sums. Program strengths are the same fit.
 
         Returns the engine result (all teams and scored recruits) plus the settings used."""
         p = self.params
@@ -130,6 +136,30 @@ class NcaafRecruitingModel(BaseModel):
         def points(rating: float, rank: int) -> float:
             return float(p.formula("recruit_points", rating=rating, rank=rank, decay=decay))
 
+        blend_info: dict[str, Any] = {}
+
+        def blend(scored: list) -> None:
+            """Offer score -> blended score, in place (see MODEL.md, "Blended ranking")."""
+            rated = attach_ratings(data_dir, year, scored)
+            intercept, slope, used = fit_rating_line(scored)
+            if used < int(p.blend_min_rated):
+                raise ValueError(
+                    f"{SPORT_LABELS[sport]} {year}: only {used} recruits have both competing offers and a "
+                    f"service rating (blend_min_rated = {int(p.blend_min_rated)}); no blended ranking")
+            credit = float(p.no_offer_rating_credit)
+            for r in scored:
+                rating_score = float(p.formula("rating_score", rating=r.rating, fit_intercept=intercept,
+                                               fit_slope=slope))
+                if r.score > 0:
+                    r.score = float(p.formula("blended_recruit_score", offer_score=r.score,
+                                              rating_score=rating_score))
+                else:   # no competing offer on record: nothing to blend with
+                    r.score = credit * rating_score
+            blend_info.update(rated=rated, recruits=len(scored), fit_intercept=intercept, fit_slope=slope,
+                              fit_recruits=used)
+
+        if blended and (sport != "ncaaf" or method is not RankingMethod.PLACKETT_LUCE):
+            raise ValueError("the blended ranking is football-only and needs method plackett_luce")
         seed_beta = float(p.bball_seed_beta) if sport == "mbb" else 0.0
         prior = seed_prior(data_dir, year, {t for r in recruits for t in r.all_teams}, seed_beta)
         engine = EloEngine(
@@ -144,6 +174,7 @@ class NcaafRecruitingModel(BaseModel):
             cornerstone_weight=c_weight,
             base_elo=float(p.base_elo),
             points_fn=points,
+            adjust_scores=blend if blended else None,
         )
         result = engine.run(year, recruits, fit_recruits=fit_recruits)
         if sport == "ncaaf":
@@ -152,7 +183,8 @@ class NcaafRecruitingModel(BaseModel):
                 p.formula("recruit_points", rating=contrib, rank=rank, decay=unit_decay))
         return {"recruits": recruits, "coverage": coverage, "history": history,
                 "prestige_years": prestige_years, "status": status, "result": result,
-                "decay": decay, "q_power": q_power, "l2_reg": l2_reg, "c_weight": c_weight}
+                "decay": decay, "q_power": q_power, "l2_reg": l2_reg, "c_weight": c_weight,
+                "blend": blend_info}
 
     def roster_rank(self, year: int, team: str, rank: int, classes: int) -> tuple[float, list[int]]:
         """Geometric mean of the program's national class rank over this class and the
@@ -314,6 +346,41 @@ class NcaafRecruitingModel(BaseModel):
                     note="pts/game vs avg FBS, seasons Y..Y+3",
                 ))
 
+        # Football: the second, blended ranking (offers mixed with the services' ratings).
+        blended = None
+        blend_note = ""
+        if sport == "ncaaf" and method is RankingMethod.PLACKETT_LUCE and float(p.blend_rating_weight) > 0:
+            try:
+                b_run = self.rank_class(sport, year, method, blended=True)
+            except ValueError as exc:
+                blend_note = f"No blended rank: {exc}"
+            else:
+                b_team = b_run["result"].by_name.get(t_name.lower())
+                info = b_run["blend"]
+                if b_team:
+                    blended = {"rank": b_team.rank, "score": round(float(b_team.total_score), 1),
+                               "rating_weight": float(p.blend_rating_weight),
+                               "rated_share": round(info["rated"] / info["recruits"], 3),
+                               "fit_intercept": round(info["fit_intercept"], 4),
+                               "fit_slope": round(info["fit_slope"], 5),
+                               "rankings": [{"rank": t.rank, "team": t.name, "score": round(float(t.total_score), 1)}
+                                            for t in b_run["result"].teams[:25]]}
+                    blend_note = (
+                        f"Blended rank: recruit score = {p.expr('blended_recruit_score')} with rating_score = "
+                        f"{p.expr('rating_score')} (this class's line: intercept {info['fit_intercept']:.2f}, slope "
+                        f"{info['fit_slope']:.4f}, fitted on {info['fit_recruits']} recruits); "
+                        f"{info['rated'] / info['recruits']:.0%} of commits have a rating of their own, the rest "
+                        f"the typical rating for their stars; a recruit with no competing offer gets "
+                        f"no_offer_rating_credit = {float(p.no_offer_rating_credit):g} x rating_score. "
+                        f"{t_name}: #{b_team.rank} (offers only: #{target.rank})")
+                    outcomes.insert(1, Outcome(
+                        label="Blended Class Rank",
+                        estimate=float(b_team.rank),
+                        fmt="int",
+                        group="Class Summary",
+                        note=f"offers + service ratings ({float(p.blend_rating_weight):.0%} rating); offers only #{target.rank}",
+                    ))
+
         # Positional unit breakdown for NCAAF (needs per-recruit Plackett-Luce scores)
         unit_breakdown = None
         if sport == "ncaaf" and method is RankingMethod.PLACKETT_LUCE:
@@ -376,6 +443,8 @@ class NcaafRecruitingModel(BaseModel):
                 f"{t_name}: #{target.rank} of {len(result.teams)}, {target.total_score:.1f} points "
                 f"from {target.commits_count} commits",
             ]
+            if blend_note:
+                steps.append(blend_note)
             if proj_note:
                 steps.append(proj_note)
             if unit_breakdown:
@@ -404,6 +473,7 @@ class NcaafRecruitingModel(BaseModel):
             "avg_score": round(float(target.avg_recruit_score), 2),
             "unit_breakdown": unit_breakdown,
             "projection": projection,
+            "blended": blended,
             "class_status": status.get("status", "complete"),
             "team_commits": [
                 {

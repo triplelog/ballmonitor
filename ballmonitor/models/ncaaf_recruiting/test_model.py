@@ -254,3 +254,64 @@ def test_site_page_is_valid_and_ranks_programs():
     for k in ("off", "def", "run_o", "pass_o", "run_d", "pass_d"):
         ranks = sorted(u[k] for u in units if u[k] is not None)
         assert ranks[0] == 1 and len(ranks) > 100, k
+
+
+def test_blended_rank_mixes_ratings_into_offer_scores():
+    """Hand check of the blended score for one recruit, and the offers-only ranking is untouched."""
+    import math
+
+    from src.ratings import attach_ratings, fit_rating_line
+
+    model = _model()
+    base = model.rank_class("ncaaf", 2024)
+    run = model.rank_class("ncaaf", 2024, blended=True)
+    info = run["blend"]
+    assert info["rated"] / info["recruits"] > 0.9 and info["fit_slope"] > 0
+    offer = {r.url: r.score for r in base["result"].recruits}
+    # the line is the least-squares fit on the offers-only scores
+    scored = [r for r in base["result"].recruits if r.committed_team]
+    attach_ratings(model.dir / "data", 2024, scored)
+    a, b, n = fit_rating_line(scored)
+    assert (a, b, n) == pytest.approx((info["fit_intercept"], info["fit_slope"], info["fit_recruits"]))
+    r = next(r for r in run["result"].recruits if offer.get(r.url, 0) > 5)
+    assert r.score == pytest.approx(math.sqrt(offer[r.url] * math.exp(a + b * r.rating)))
+    # a recruit with no competing offer still adds nothing
+    lone = [r for r in run["result"].recruits if r.committed_team and not r.offers]
+    assert lone and all(r.score == 0 for r in lone)
+    assert [t.name for t in base["result"].teams[:10]] == [
+        t.name for t in model.rank_class("ncaaf", 2024)["result"].teams[:10]]
+
+    pred = model.predict({"sport": "ncaaf", "year": 2024, "team": "Georgia"})
+    assert pred.outcomes[0].label == "Georgia Class Score"          # offers only stays primary
+    blended = pred.extras["blended"]
+    assert blended["rank"] == run["result"].by_name["georgia"].rank
+    assert any(o.label == "Blended Class Rank" for o in pred.outcomes)
+
+
+def test_blend_overrides_move_the_blended_ranking():
+    def ranks(**overrides):
+        model = _model(**overrides)
+        return {t.name: t.total_score for t in model.rank_class("ncaaf", 2022, blended=True)["result"].teams}
+
+    half, offers_only = ranks(), ranks(blend_rating_weight=0.0)
+    base = {t.name: t.total_score for t in _model().rank_class("ncaaf", 2022)["result"].teams}
+    assert offers_only == pytest.approx(base)                      # weight 0 = the offers-only scores
+    assert half != pytest.approx(base)
+    credited = ranks(no_offer_rating_credit=1.0)
+    assert all(credited[t] >= half[t] - 1e-9 for t in half) and sum(credited.values()) > sum(half.values())
+    off = _model(blend_rating_weight=0.0).predict(
+        {"sport": "ncaaf", "year": 2022, "team": "Georgia"})
+    assert off.extras["blended"] is None
+    with pytest.raises(ValueError, match="football-only"):
+        _model().rank_class("mbb", 2025, blended=True)
+
+
+def test_rating_matching_by_address_and_name():
+    from src.ratings import name_key, rating_for
+
+    data = _model().dir / "data"
+    assert name_key("D.J. Smith Jr.") == name_key("DJ SMITH") == "DJ SMITH"
+    by_url = rating_for(data, 2023, "https://www.on3.com/db/arch-manning-7353/", "ARCH MANNING", "New Orleans, LA")
+    by_name = rating_for(data, 2023, "https://n.rivals.com/x", "Arch Manning", "New Orleans, LA")
+    assert by_url == by_name and by_url > 98
+    assert rating_for(data, 2023, "", "NO SUCH RECRUIT", "Nowhere, ZZ") is None

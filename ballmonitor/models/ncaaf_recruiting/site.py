@@ -1,5 +1,6 @@
 """Public page: every football program's recruiting class, one class year at a time: overall rank,
-rank within its conference, the industry (star-rating) consensus rank, and offense / defense /
+rank within its conference, the industry (star-rating) consensus rank, how many commits are among
+the class's top 250 and top 1,000 by offers, and offense / defense /
 run / pass unit ranks; and a page per FBS program (/ncaaf_recruiting/team/<team>/) with its class
 rank in every year.
 
@@ -78,16 +79,24 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     slugs = on3_slugs(model.dir / "data")
 
     teams = [t for t in res.teams if t.commits_count > 0]  # offered recruits but signed none: skip
-    stars: dict[str, int] = {}
-    for r in res.recruits:
-        if r.committed_team and r.stars >= 4:
-            stars[r.committed_team] = stars.get(r.committed_team, 0) + 1
+    # how many of each program's commits are among the class's best N by offer score
+    # (site_top_tier_small / site_top_tier_large; a recruit with no competing offer never counts)
+    tiers = (int(model.params.site_top_tier_small), int(model.params.site_top_tier_large))
+    scored = sorted((r for r in res.recruits if r.committed_team and r.score > 0), key=lambda r: -r.score)
+    top: list[dict[str, int]] = []
+    for n in tiers:
+        counts: dict[str, int] = {}
+        for r in scored[:n]:
+            counts[r.committed_team] = counts.get(r.committed_team, 0) + 1
+        top.append(counts)
 
     # rank within conference by class score (FBS programs only)
     conf_rank: dict[str, int] = {}
+    conf_size: dict[str, int] = {}
     for conf in set(conf_of.values()) - {"Independent"}:
         members = sorted((t for t in teams if conf_of.get(t.name) == conf), key=lambda t: t.rank)
         conf_rank.update({t.name: i for i, t in enumerate(members, 1)})
+        conf_size.update({t.name: len(members) for t in members})
 
     overall, sides = [], []
     for t in teams:
@@ -95,12 +104,16 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
         overall.append({
             "rank": t.rank,
             "team": t.name,
-            "conf": conf_of.get(t.name, ""),
+            "conf": conf_of.get(t.name, ""),          # plain name: the filter buttons and the team pages
+            # shown: "SEC (#1/16)" = first of the conference's 16 programs in this class
+            "conf_label": (f"{conf_of[t.name]} (#{conf_rank[t.name]}/{conf_size[t.name]})" if t.name in conf_rank
+                           else conf_of.get(t.name, "")),
             "conf_rank": conf_rank.get(t.name),
             "industry": industry.get(t.name),
             "industry_url": on3_class_url(slugs.get(t.name), year) if industry.get(t.name) else None,
             "commits": t.commits_count,
-            "blue": stars.get(t.name, 0),
+            "top_small": top[0].get(t.name, 0),
+            "top_large": top[1].get(t.name, 0),
             "score": round(float(t.total_score), 1),
         })
         sides.append({
@@ -121,17 +134,23 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
 
     overall_table = V.table(
         f"programs_{year}", f"{year} class rankings",
-        [rank("rank", "Rank"), V.col("team", "Team", link="team"), V.col("conf", "Conference"),
-         rank("conf_rank", "Rank in conf."), V.col("industry", "Industry rank", "int", low_first=True, url="industry_url"),
-         V.col("commits", "Commits", "int"), V.col("blue", "4-5 star commits", "int"),
+        [rank("rank", "Rank"), V.col("team", "Team", link="team"), V.col("conf_label", "Conference"),
+         V.col("industry", "Industry rank", "int", low_first=True, url="industry_url"),
+         V.col("commits", "Commits", "int"), V.col("top_small", f"Top-{tiers[0]:,} commits", "int"),
+         V.col("top_large", f"Top-{tiers[1]:,} commits", "int"),
          V.col("score", "Class score", "number", decimals=1, bar=True)],
         overall,
         subtitle=("Commitments so far (this class is still signing). " if in_progress else "")
         + "Our rank is based on scholarship offers; Industry rank is the recruiting services' star-rating consensus. "
           "Filter by conference or click any team to see its year-by-year history.",
-        note="Conferences reflect 2026 FBS alignment (blank for FCS and other schools), even for earlier classes. "
-             "Class score totals a school's commits, best first, with each extra commit counting a little less.",
-        search=True, page_size=25, quick_filters=("conf", _conf_buttons(overall)),
+        note="The numbers after a conference are the class's rank among that conference's programs, so SEC (#1/16) "
+             "is the best of the SEC's 16 classes. "
+             "Conferences reflect 2026 FBS alignment (blank for FCS and other schools), even for earlier classes. "
+             "Class score totals a school's commits, best first, with each extra commit counting a little less. "
+             f"Top-{tiers[0]:,} and top-{tiers[1]:,} commits: how many of the school's commits are among the "
+             f"{tiers[0]:,} and {tiers[1]:,} best in the class by their scholarship offers"
+             + (" (of the recruits committed so far)." if in_progress else "."),
+        search=True, page_size=25, quick_filters=("conf", _conf_buttons(overall), "Conference"),
         show_title=False)   # the class dropdown right above says which year (owner, 2026-11-23)
     sides_table = V.table(
         f"units_{year}", f"{year} class by side of the ball",
@@ -153,10 +172,11 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     intro = (f"No. 1: {leaders[0]}, then {leaders[1]} and {leaders[2]}. Top-25 classes: "
              + ", ".join(f"{c} {n}" for c, n in by_conf[:4]) + ".")
     return [overall_table, sides_table], {"label": label, "status": status, "leaders": leaders,
-                                           "in_progress": in_progress, "intro": intro, "rows": overall}
+                                           "in_progress": in_progress, "intro": intro, "rows": overall,
+                                           "tiers": tiers}
 
 
-def _team_option(name: str, conf: str, history: list[tuple[int, dict, bool]]) -> dict:
+def _team_option(name: str, conf: str, history: list[tuple[int, dict, bool]], tiers: tuple[int, int]) -> dict:
     """One program's classes, newest first: our rank, its rank in the conference, the industry
     rank and how far apart the two are, as a table and a line chart (No. 1 at the top)."""
     rows = []
@@ -165,18 +185,21 @@ def _team_option(name: str, conf: str, history: list[tuple[int, dict, bool]]) ->
         rows.append({"year": f"{year}" + (" (still signing)" if in_progress else ""), "rank": r["rank"],
                      "conf_rank": r["conf_rank"], "industry": r["industry"], "industry_url": r.get("industry_url"),
                      "gap": gap, "commits": r["commits"],
-                     "blue": r["blue"]})
+                     "top_small": r["top_small"], "top_large": r["top_large"]})
     table = V.table(
         f"classes_{V.slug(name)}", "Class rank by year",
         [V.col("year", "Class"), V.col("rank", "Rank", "int", low_first=True),
          V.col("conf_rank", "Rank in conf.", "int", low_first=True),
          V.col("industry", "Industry rank", "int", low_first=True, url="industry_url"),
          V.col("gap", "Ours vs. industry", "signed", decimals=0), V.col("commits", "Commits", "int"),
-         V.col("blue", "4-5 star commits", "int")],
+         V.col("top_small", f"Top-{tiers[0]:,} commits", "int"),
+         V.col("top_large", f"Top-{tiers[1]:,} commits", "int")],
         rows,
         subtitle="Ours vs. industry: how many places higher we rank the class than the star-rating consensus does; "
                  "negative means lower.",
-        note="Conference ranks use 2026 conference alignment across every year.")
+        note="Conference ranks use 2026 conference alignment across every year. "
+             f"Top-{tiers[0]:,} and top-{tiers[1]:,} commits: how many of the class's commits were among the "
+             f"{tiers[0]:,} and {tiers[1]:,} best that year by their scholarship offers.")
     old = sorted(history)   # oldest first, for the chart
     ours = [(y, r["rank"]) for y, r, _ in old]
     industry = [(y, r["industry"]) for y, r, _ in old if r["industry"]]
@@ -231,7 +254,8 @@ def page(model) -> dict:
 
     team_picker = V.picker(
         "team", "Team by team", "Team",
-        [_team_option(name, conf_of.get(name, ""), h) for name, h in sorted(history.items())],
+        [_team_option(name, conf_of.get(name, ""), h, infos[newest]["tiers"])
+         for name, h in sorted(history.items())],
         subtitle="See how one FBS program's classes have ranked over time compared to the industry consensus.",
         # starts on site_default_team (South Carolina), else the newest class's leader
         default=sorted(history).index(model.params.site_default_team) if model.params.site_default_team in history
