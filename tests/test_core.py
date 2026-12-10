@@ -210,6 +210,13 @@ def test_views_bracket_quick_filters_and_list_cells():
     t = V.table("t", "Games", [V.col("game", "Game", link="team", sep=" "), V.col("conf", "Conf")],
                 [{"game": ["A", "at", "B"], "conf": "SEC"}], quick_filters=("conf", ["SEC", "ACC"]))
     assert t["quick_filters"] == {"key": "conf", "values": ["SEC", "ACC"]} and t["columns"][0]["sep"] == " "
+    # an option's views as tabs: one distinct name per view
+    two = [V.table("a", "A", [V.col("x", "X")], [{"x": "1"}]), V.table("b", "B", [V.col("x", "X")], [{"x": "2"}])]
+    tabbed = V.picker("p", "P", "Pick", [V.option("One", two, tabs=["First", "Second"])])
+    assert tabbed["options"][0]["tabs"] == ["First", "Second"]
+    assert V.check(V.page("P", "A summary sentence.", "Running", [tabbed])) == []
+    uneven = V.picker("p", "P", "Pick", [V.option("One", two, tabs=["Only"])])
+    assert any("tabs must be" in e for e in V.check(V.page("P", "A summary sentence.", "Running", [uneven])))
     # the filter may use a row field that is not a column, when it is given a label
     hidden_key = V.table("g2", "Games", [V.col("game", "Game", sep=" ")], [{"game": ["A", "at", "B"], "conf": "SEC"}],
                          quick_filters=("conf", ["SEC"], "Conference"))

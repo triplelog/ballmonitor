@@ -172,12 +172,16 @@ def line(id: str, title: str, lines: list[dict], x_label: str = "", y_label: str
     return v
 
 
-def option(label: str, views: list[dict], intro: str = "") -> dict:
+def option(label: str, views: list[dict], intro: str = "", tabs: list[str] | None = None) -> dict:
     """One choice in a picker; it gets its own address /<model>/<picker id>/<slug(label)>/.
-    `intro`: a short line shown above its views (e.g. a team's record and conference)."""
+    `intro`: a short line shown above its views (e.g. a team's record and conference).
+    `tabs`: one short name per view; the views are then shown one at a time, chosen with a row
+    of tabs above them (the tab picked stays picked when the reader changes the option)."""
     o = {"label": label, "slug": slug(label), "views": views}
     if intro:
         o["intro"] = intro
+    if tabs:
+        o["tabs"] = [str(t) for t in tabs]
     return o
 
 
@@ -360,6 +364,11 @@ def check(p: dict) -> list[str]:
                 for o in opts:
                     if not o.get("label") or not o.get("views"):
                         errs.append(f"{at}: every option needs a label and views")
+                        break
+                    tabs = o.get("tabs")
+                    if tabs is not None and (len(tabs) != len(o["views"]) or len(set(tabs)) != len(tabs)
+                                             or not all(isinstance(t, str) and t for t in tabs)):
+                        errs.append(f"{at}: option {o['label']!r}: tabs must be one distinct name per view")
                         break
                     walk(o["views"], at)
 

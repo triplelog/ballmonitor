@@ -336,6 +336,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 
 /* ---------- front-end additions (2026-11-21): quick filters, bracket, Try buttons, charts, sidebar ---------- */
+/* tabs: an option's views shown one at a time (views.option tabs) */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.2rem 0 0.9rem; }
+.tabs .ss-btn { padding: 0.4rem 0.95rem; font-size: 0.95rem; }
+.tabs .ss-btn[aria-selected="true"] { background: var(--ss-ink); border-color: var(--ss-ink); color: #fff; font-weight: 600; }
+
 /* buttons that stay pressed (aria-pressed): a table's quick filters, a data table's "Try:" presets */
 .quick-filters { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.6rem; }
 .quick-filters .ss-btn { padding: 0.25rem 0.7rem; font-size: 0.88rem; }

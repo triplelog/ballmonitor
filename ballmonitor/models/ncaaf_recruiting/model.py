@@ -224,6 +224,44 @@ class NcaafRecruitingModel(BaseModel):
         return {"value": sum(values) / len(values),
                 "seasons": [s for s in window if team in srs[s]], "window": window}
 
+    def class_effects(self, year: int, ranks: dict[str, int]) -> dict[str, dict[str, float]]:
+        """Football: how much better or worse each program's class is than programs of its
+        strength usually sign, in points per game of projected strength.
+
+        Strength = the program's SRS over the seasons before the class, weighted by
+        class_effect_season_weights (most recent first; seasons it has no rating for are left
+        out). Across the programs rated in the latest of those seasons and holding a class rank
+        in `ranks` (program -> national class rank), a least-squares line of ln(rank) on
+        strength gives the rank expected at each strength (formula expected_class_rank);
+        formula class_effect turns actual vs expected into points. Returns program ->
+        {effect, expected_rank, strength}; empty when the data has no earlier season."""
+        p = self.params
+        srs = load_srs(MODEL_DIR / "data")
+        weights = [float(w) for w in p.class_effect_season_weights]
+        seasons = sorted((s for s in srs if s < year), reverse=True)[:len(weights)]
+        if not seasons:
+            return {}
+        strength = {}
+        for team in srs[seasons[0]]:
+            if team in ranks:
+                pairs = [(w, srs[s][team]) for w, s in zip(weights, seasons) if team in srs[s]]
+                strength[team] = sum(w * v for w, v in pairs) / sum(w for w, _ in pairs)
+        n = len(strength)
+        if n < 3:
+            return {}
+        mx = sum(strength.values()) / n
+        my = sum(math.log(ranks[t]) for t in strength) / n
+        sxx = sum((x - mx) ** 2 for x in strength.values())
+        slope = sum((strength[t] - mx) * (math.log(ranks[t]) - my) for t in strength) / sxx if sxx > 0 else 0.0
+        intercept = my - slope * mx
+        out = {}
+        for team, x in strength.items():
+            expected = float(p.formula("expected_class_rank", strength=x, fit_intercept=intercept, fit_slope=slope))
+            out[team] = {"effect": float(p.formula("class_effect", rank=ranks[team], expected_rank=expected)),
+                         "expected_rank": expected, "strength": x, "seasons": seasons,
+                         "fit_intercept": intercept, "fit_slope": slope}
+        return out
+
     def projected_strength(self, year: int, team: str, rank: int) -> dict[str, Any] | None:
         """Football: the program's expected mean SRS over the class's four seasons (formula
         projected_srs) from its national class rank and prior strength, with the half-width
@@ -359,6 +397,29 @@ class NcaafRecruitingModel(BaseModel):
                     note="pts/game vs avg FBS, seasons Y..Y+3",
                 ))
 
+        # Football: the class against what programs of this strength usually sign.
+        class_effect = None
+        effect_note = ""
+        if sport == "ncaaf" and method is RankingMethod.PLACKETT_LUCE:
+            eff = self.class_effects(year, {t.name: t.rank for t in result.teams if t.commits_count > 0}).get(t_name)
+            if eff:
+                class_effect = {"effect": round(eff["effect"], 1), "expected_rank": round(eff["expected_rank"], 1),
+                                "strength": round(eff["strength"], 2), "seasons": eff["seasons"]}
+                effect_note = (
+                    f"Class effect = {p.expr('class_effect')}, expected_rank = {p.expr('expected_class_rank')} "
+                    f"(this class's line over rated FBS programs: intercept {eff['fit_intercept']:.2f}, slope "
+                    f"{eff['fit_slope']:.4f}) at strength {eff['strength']:+.1f} (SRS of seasons "
+                    f"{', '.join(str(s_) for s_ in eff['seasons'])}, weights "
+                    f"{', '.join(f'{float(w):g}' for w in p.class_effect_season_weights)}): expected rank "
+                    f"{eff['expected_rank']:.0f}, actual {target.rank}, effect {eff['effect']:+.1f} points/game")
+                outcomes.append(Outcome(
+                    label="Class Effect",
+                    estimate=round(eff["effect"], 1),
+                    fmt="number",
+                    group="Class Summary",
+                    note=f"pts/game vs the class a program this strong usually signs (rank {eff['expected_rank']:.0f})",
+                ))
+
         # Football: the second, blended ranking (offers mixed with the services' ratings).
         blended = None
         blend_note = ""
@@ -460,6 +521,8 @@ class NcaafRecruitingModel(BaseModel):
                 steps.append(blend_note)
             if proj_note:
                 steps.append(proj_note)
+            if effect_note:
+                steps.append(effect_note)
             if unit_breakdown:
                 steps.append(
                     f"Unit scores: each recruit's score split by position into offense / defense and run / "
@@ -487,6 +550,7 @@ class NcaafRecruitingModel(BaseModel):
             "unit_breakdown": unit_breakdown,
             "projection": projection,
             "blended": blended,
+            "class_effect": class_effect,
             "class_status": status.get("status", "complete"),
             "team_commits": [
                 {

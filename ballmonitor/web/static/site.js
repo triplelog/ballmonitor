@@ -577,6 +577,21 @@ function renderPicker(v, cls) {
   // `remember`: put this option in the address bar (/<model>/<picker>/<slug>/) so it can be shared.
   // A big page's options carry `src` instead of views (builder.split_options): fetched when shown.
   let findInput = null;
+  let tabName = null;   // the tab last picked (options with `tabs`): kept when the option changes
+  // An option with `tabs` shows one of its views at a time, picked with a row of tabs.
+  function tabbed(o) {
+    const panel = el("div", { class: "tab-panel", role: "tabpanel" });
+    const start = Math.max(0, o.tabs.indexOf(tabName));
+    const buttons = o.tabs.map((name, k) => el("button", { type: "button", class: "ss-btn small", role: "tab",
+      "aria-selected": String(k === start), ...viewSrc(`${o.views[k].id}.tab`),
+      onclick: () => { tabName = name; pick(k); } }, name));
+    function pick(k) {
+      buttons.forEach((b, j) => b.setAttribute("aria-selected", String(j === k)));
+      panel.replaceChildren(renderView(o.views[k], cls, true));
+    }
+    pick(start);
+    return [el("div", { class: "tabs", role: "tablist", "aria-label": v.title }, buttons), panel];
+  }
   async function show(i, remember) {
     select.value = String(i);
     // the name is in the dropdown now: don't leave old typing in the find box (unless it's being typed
@@ -594,7 +609,7 @@ function renderPicker(v, cls) {
       }
       if (select.value !== String(i)) return;   // another option was picked meanwhile
     }
-    body.replaceChildren(...o.views.map((w) => renderView(w, cls, true)));
+    body.replaceChildren(...(o.tabs && o.tabs.length === o.views.length ? tabbed(o) : o.views.map((w) => renderView(w, cls, true))));
     if (remember && current.model) {
       const path = `/${current.model}/${v.id}/${o.slug || slugify(o.label)}/`;
       history.replaceState(history.state, "", path);

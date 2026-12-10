@@ -1,6 +1,6 @@
 [meta]
 title = "College recruiting rankings"
-version = "0.11.0"
+version = "0.12.0"
 status = "calibrated"  # football: data/backtest.csv + RESEARCH.md; MBB evaluated in RESEARCH_MBB.md (no projection, no backtest rows); WBB untested
 question = "How strong is a program's football recruiting class, judged from head-to-head scholarship offer battles?"
 description = "Global Plackett-Luce choice model inferring program recruiting prestige from competitive scholarship offer networks, with diminishing roster depth decay and positional unit splits. Basketball (MBB/WBB) classes remain available from the CLI for research only (RESEARCH_MBB*.md, RESEARCH_WBB.md)."
@@ -14,6 +14,7 @@ assumptions = [
   "Football only: the projected 4-season SRS is a straight line in ln(national class rank) and the program's SRS in the season before the class, fitted on 2013-2018 classes; it ignores transfers, coaching changes and (by default) the other classes on the roster.",
   "The 2027 class's prior strength is the 2026 season through the conference championships (bowls and playoff games not yet in the data). A class signed after the last season in the data would use the latest earlier season.",
   "Classes marked in progress (2027) contain only the commitments known when the data was fetched.",
+  "Class effect (football): a program's level is its SRS over the four seasons before the class, the most recent counting most; the class it 'usually signs' is read off a straight line fitted across that class's FBS programs, so programs that always recruit above their results (or below) keep a positive (negative) effect year after year.",
   "Blended rank (football): each recruit's offer score is mixed half and half with the recruiting services' industry rating (On3's average of 247Sports, Rivals, ESPN and On3; pre-2021 classes compiled after the fact); recruits On3 does not list use the typical rating of their stars, and a recruit with no competing offer on record still adds nothing. The class score, projection and unit scores use offers only.",
 ]
 
@@ -192,6 +193,11 @@ description = "Refuse to rank a data file unless at least this share of committe
 source = "Judgement: football files have 65-91% coverage, basketball 58-88%; the ESPN WBB 2024 file has 4% (no offer lists)."
 range = [0.0, 1.0]
 
+[params.class_effect_season_weights]
+value = [8, 4, 2, 1]
+description = "Football class effect: weights of the seasons before the class, most recent first, in the program's strength (weighted mean SRS) used to find what class a program of its level usually signs. One weight per season counted; [1] = last season only."
+source = "Owner's choice of four seasons weighted toward the recent one (2026-12-10), each season half the one after. RESEARCH_CLASS_EFFECT.md (research_class_effect.py): four seasons explain class rank better than last season alone (R2 0.50 vs 0.39, classes 2016-2022) and the effect still tracks later results beyond that strength (rho 0.37, positive in all 7 class years; top quarter +3.1, bottom quarter -2.5 points/game); the weighting of the four seasons makes no visible difference; against the program's own last four classes the effect carries no signal (rho 0.00)."
+
 [params.blend_rating_weight]
 value = 0.5
 description = "Blended ranking (football; the second ranking beside the offers-only one): share of the recruiting services' rating in a recruit's blended score, blended_recruit_score = offer_score^(1 - w) x rating_score^w. 0 = no blended ranking; 1 = the rating alone for every recruit with a competing offer."
@@ -210,6 +216,16 @@ description = "Blended ranking: least number of recruits with both competing off
 unit = "recruits"
 source = "Judgement (football classes have 1,400-2,900)"
 range = [2, 5000]
+
+[formulas.expected_class_rank]
+expr = "exp(fit_intercept + fit_slope * strength)"
+description = "Football class effect: the national class rank programs of this strength usually sign. fit_intercept and fit_slope are the class's least-squares line of ln(class rank) on strength over the FBS programs rated last season; strength is the program's SRS over the seasons before the class, weighted by class_effect_season_weights."
+variables = ["strength", "fit_intercept", "fit_slope"]
+
+[formulas.class_effect]
+expr = "proj_slope * (log(rank) - log(expected_rank))"
+description = "Football class effect, points per game: what the class adds to (+) or takes from (-) the projected 4-season SRS compared with the class a program of its strength usually signs; the rank gap is valued with the projection's own proj_slope."
+variables = ["rank", "expected_rank"]
 
 [formulas.rating_score]
 expr = "exp(fit_intercept + fit_slope * rating)"

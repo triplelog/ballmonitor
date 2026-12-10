@@ -199,7 +199,24 @@ Instead of relying on subjective human recruiting analysts who may have regional
    points/game of each other. The gain is under the 0.01 adoption margin, which is why it is a
    second ranking and not the default. `--set blend_rating_weight=0` switches it off.
 
-8. **Signing Day Forecasting & What-If Scenario Overrides:**
+8. **Class effect (football, v0.12.0):** how much better or worse the class is than programs of the
+   same level usually sign, in points per game of projected strength (`model.class_effects`).
+   - The program's **strength** is its SRS over the seasons before the class, weighted by
+     `class_effect_season_weights` (8, 4, 2, 1: four seasons, each half the one after; a season with
+     no rating is left out).
+   - Across the FBS programs rated last season, a least-squares line of ln(class rank) on strength
+     gives formula **`expected_class_rank`** (`exp(fit_intercept + fit_slope * strength)`).
+   - Formula **`class_effect`** (`proj_slope * (log(rank) - log(expected_rank))`) values the gap with
+     the projection's own slope: +3 means the class is worth 3 points per game more than a typical
+     class for a program that strong.
+   The projection pulls every program toward average, so a strong program's projected strength is
+   below its last season whatever it signs; the class effect is the part that is about the class.
+   Evidence (RESEARCH_CLASS_EFFECT.md, classes 2016–2022): four seasons explain class rank better
+   than one (R² 0.50 vs 0.39) and the effect tracks later results beyond that strength (ρ 0.37,
+   positive every year). Measured against the program's own last four classes it carries no
+   signal (ρ 0.00), so that version is not used.
+
+9. **Signing Day Forecasting & What-If Scenario Overrides:**
    (Standalone `forecast.py` only; not in `ballmonitor run`.) Prior to signing day, predicts the destination of uncommitted prospects and forecasts final class standings:
    - **Commitment Utility:** Blends latent program prestige $\gamma_s$ with distance decay:
      $$P(i \to s) = \frac{\exp\left( \gamma_s - \beta \ln(1 + d(i, s)/d_0) \right)}{\sum_{k \in O_i} \exp\left( \gamma_k - \beta \ln(1 + d(i, k)/d_0) \right)}$$
@@ -459,6 +476,11 @@ python evaluate.py --start 2012 --end 2017
 
 ## Changelog
 
+- 0.12.0 — Class effect (football): the class against what programs of the same four-season strength
+  usually sign, in points per game (new formulas `expected_class_rank`, `class_effect`; param
+  `class_effect_season_weights` 8-4-2-1; `model.class_effects`; RESEARCH_CLASS_EFFECT.md). Page: the three
+  class tables are tabs (Class rankings / Projected strength / Offense and defense; `views.option(tabs=)`),
+  and the projected-strength table gains "Change from last season" and "Class effect".
 - 0.11.0 — Page: a "Projected strength" table for every class from 2013 on: each FBS program's projected
   mean SRS over the class's four seasons (formula `projected_srs`: class rank + the program's SRS the season
   before; one prior season, which RESEARCH.md found as accurate as two), ranked nationally and within its

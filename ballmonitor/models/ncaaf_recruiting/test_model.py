@@ -388,3 +388,32 @@ def test_team_pages_show_the_projected_rank():
     year = next(v for v in page["views"] if v["id"] == "by_year")["options"][0]      # newest class
     projected = next(v for v in year["views"] if v["id"].startswith("projected_"))
     assert by_class["2027"] == next(r["rank"] for r in projected["rows"] if r["team"] == "Georgia")
+
+
+def test_class_effect_matches_formula_and_weights_move_it():
+    from .model import load_srs
+
+    m = _model()
+    ranks = {t.name: t.rank for t in m.rank_class("ncaaf", 2027)["result"].teams if t.commits_count > 0}
+    eff = m.class_effects(2027, ranks)
+    srs = load_srs(m.dir / "data")
+    g = eff["Georgia"]
+    hand = sum(w * srs[s]["Georgia"] for w, s in zip((8, 4, 2, 1), (2026, 2025, 2024, 2023))) / 15
+    assert g["strength"] == pytest.approx(hand) and g["seasons"] == [2026, 2025, 2024, 2023]
+    assert g["expected_rank"] == pytest.approx(math.exp(g["fit_intercept"] + g["fit_slope"] * hand))
+    assert g["effect"] == pytest.approx(float(m.params.proj_slope) * (math.log(ranks["Georgia"]) - math.log(g["expected_rank"])))
+    assert g["fit_slope"] < 0                                    # stronger programs sign better classes
+    # a class better than expected is a positive effect, and the effects balance out across programs
+    assert all((v["effect"] > 0) == (ranks[t] < v["expected_rank"]) for t, v in eff.items())
+    assert abs(sum(v["effect"] for v in eff.values()) / len(eff)) < 1e-6
+    one = _model(class_effect_season_weights=[1]).class_effects(2027, ranks)["Georgia"]
+    assert one["strength"] == pytest.approx(srs[2026]["Georgia"]) and one["effect"] != pytest.approx(g["effect"])
+    assert m.class_effects(2012, ranks) == {}                    # no earlier season
+    pred = m.predict({"sport": "ncaaf", "year": 2027, "team": "Georgia"})
+    assert pred.extras["class_effect"]["effect"] == pytest.approx(g["effect"], abs=0.051)
+    assert pred.outcomes[0].label == "Georgia Class Score"
+    # the page shows it in the projected-strength table
+    from . import site
+    table = next(v for v in site._year_views(m, 2027, site.conferences())[0] if v["id"] == "projected_2027")
+    row = next(r for r in table["rows"] if r["team"] == "Georgia")
+    assert row["effect"] == pytest.approx(g["effect"], abs=0.051) and row["change"] == pytest.approx(row["proj"] - row["prior"], abs=0.051)

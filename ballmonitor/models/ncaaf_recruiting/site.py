@@ -149,9 +149,13 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
             prior = proj["prior"]
             if not (prior and prior["seasons"]) and prior and prior["window"][-1] < latest_season:
                 continue   # an earlier class of a program that was not in FBS yet: no projection
+            rated = bool(prior and prior["seasons"])
             projected.append({"team": t.name, "conf": conf_of[t.name], "proj": round(proj["estimate"], 1),
                               "class_rank": shown_rank[t.name],
-                              "prior": round(proj["prior_srs"], 1) if prior and prior["seasons"] else None})
+                              "prior": round(proj["prior_srs"], 1) if rated else None,
+                              # projected next four seasons minus last season, from the rounded numbers shown
+                              "change": round(round(proj["estimate"], 1) - round(proj["prior_srs"], 1), 1)
+                              if rated else None})
     projected.sort(key=lambda r: -r["proj"])
     in_conf: dict[str, list[dict]] = {}
     for i, r in enumerate(projected, 1):
@@ -160,6 +164,9 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     for conf, members in in_conf.items():
         for i, r in enumerate(members, 1):
             r["conf_label"] = conf if conf == "Independent" else f"{conf} (#{i}/{len(members)})"
+    effects = model.class_effects(year, {t.name: t.rank for t in res.teams if t.commits_count > 0})
+    for r in projected:
+        r["effect"] = round(effects[r["team"]]["effect"], 1) if r["team"] in effects else None
     proj_rank = {r["team"]: r["rank"] for r in projected}
     for r in overall:                                      # for the team pages' "Projected rank"
         r["proj_rank"] = proj_rank.get(r["team"])
@@ -202,24 +209,32 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
         subtitle="How each class stacks up on offense, defense, and the run and pass games.",
         note="Each recruit contributes to the units tied to his position—quarterbacks and receivers mostly to the "
              "passing game, running backs and linemen to both, and so on—using the same diminishing-weight sum as the overall class score.",
-        search=True, page_size=25)
+        search=True, page_size=25, show_title=False)   # its tab names it
     projected_table = V.table(
         f"projected_{year}", f"Projected strength, {year}-{year + 3} seasons",
         [rank("rank", "Rank"), V.col("team", "Team", link="team"), V.col("conf_label", "Conference"),
          V.col("proj", "Projected strength", "signed", decimals=1),
-         rank("class_rank", f"{year} class rank"),
-         V.col("prior", f"{prior_season} strength", "signed", decimals=1)],
+         V.col("prior", f"{prior_season} strength", "signed", decimals=1),
+         V.col("change", f"Change from {prior_season}", "signed", decimals=1),
+         V.col("effect", "Class effect", "signed", decimals=1),
+         rank("class_rank", f"{year} class rank")],
         projected,
         subtitle=f"How good each FBS team is expected to be over the {year}-{year + 3} seasons, from this recruiting "
                  f"class and how good the team was in {prior_season}.",
         note="Strength is points per game better (+) or worse (-) than an average FBS team, after adjusting for "
              f"opponents. The projection combines the class rank with the team's {prior_season} strength; the typical "
              f"miss is about {float(model.params.site_projection_miss):g} points per game, so teams a point or two apart "
-             "are a toss-up. The numbers after a conference are the team's projected rank within it. A team with no "
+             f"are a toss-up. Change from {prior_season} is the projection minus the {prior_season} strength: the "
+             "best teams usually show a drop and the worst a rise, because teams drift back toward average. "
+             "Class effect is the number to judge a class by: how many points per game it adds (+) or costs (-) "
+             "compared with the class that teams at the same level usually sign, where a team's level is its "
+             "strength over the last four seasons with recent seasons counting most. "
+             "The numbers after a conference are the team's projected rank within it. A team with no "
              f"{prior_season} strength shown is new to FBS and starts from a typical newcomer's level."
              + (f" The {prior_season} season counts games through the conference championships."
                 if prior_season == model.params.site_live_season else ""),
         search=True, page_size=25, quick_filters=("conf", _conf_buttons(projected), "Conference"),
+        show_title=False,   # its tab names it
     ) if projected and prior_season else None
 
     top = sorted(teams, key=lambda t: t.rank)
@@ -231,7 +246,9 @@ def _year_views(model, year: int, conf_of: dict[str, str]) -> tuple[list[dict], 
     by_conf = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     intro = (f"No. 1: {leaders[0]}, then {leaders[1]} and {leaders[2]}. Top-25 classes: "
              + ", ".join(f"{c} {n}" for c, n in by_conf[:4]) + ".")
-    return [v for v in (overall_table, projected_table, sides_table) if v], {"label": label, "status": status, "leaders": leaders,
+    tabbed = [(name, v) for name, v in (("Class rankings", overall_table), ("Projected strength", projected_table),
+                                        ("Offense and defense", sides_table)) if v]
+    return [v for _, v in tabbed], {"tabs": [name for name, _ in tabbed],"label": label, "status": status, "leaders": leaders,
                                            "in_progress": in_progress, "intro": intro, "rows": overall,
                                            "tiers": tiers}
 
@@ -293,7 +310,7 @@ def page(model) -> dict:
         for r in info["rows"]:
             if r["conf"]:
                 history.setdefault(r["team"], []).append((year, r, info["in_progress"]))
-        options.append(V.option(info["label"], group, intro=info["intro"]))
+        options.append(V.option(info["label"], group, intro=info["intro"], tabs=info["tabs"]))
         if info["status"].get("status") == "in_progress" and info["status"].get("fetched"):
             fetched = fetched or info["status"]["fetched"]
 
