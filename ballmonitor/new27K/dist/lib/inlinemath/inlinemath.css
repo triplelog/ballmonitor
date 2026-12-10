@@ -32,6 +32,14 @@
 /* ---- letters and signs -------------------------------------------------- */
 .mv-var { font-style: italic; padding-right: 0.03em; }
 .mv-num, .mv-word, .mv-name, .mv-ord, .mv-text, .mv-d, .mv-conj { font-style: normal; }
+/* letters in another alphabet (\mathcal{L}, \mathbb{E}: Unicode's own letters, from a math font) and other styles */
+.mv-alt { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", "Apple Symbols", serif; }
+.mv-style-boldsymbol, .mv-style-bm, .mv-style-mathbf { font-weight: bold; }
+.mv-style-mathbf .mv-var { font-style: normal; }
+.mv-style-mathsf { font-family: sans-serif; }
+.mv-style-mathtt { font-family: monospace; }
+/* a LaTeX command MathZetta doesn't know, shown as it was typed */
+.mv-unknown { font-family: ui-monospace, monospace; font-size: 0.85em; opacity: 0.75; }
 .mv-prime { margin-left: 0.04em; }
 .mv-bin { margin: 0 0.22em; }
 .mv-rel { margin: 0 0.28em; }
@@ -86,6 +94,9 @@ span.mv-delim { width: 0.16em; border: 0 solid currentColor; box-sizing: border-
 .mv-delim.mv-rbrack { border-width: 0.06em 0.06em 0.06em 0; right: 0.06em; }
 .mv-delim.mv-vert { border-left-width: 0.06em; width: 0; left: 0.07em; }
 .mv-delim.mv-vert.mv-delim-r { left: auto; right: 0.07em; }
+/* ‖x‖, a norm: two lines */
+.mv-delim.mv-dvert { border-right-width: 0.06em; width: 0.22em; left: 0.05em; }
+.mv-delim.mv-dvert.mv-delim-r { left: auto; right: 0.05em; }
 .mv-delim.mv-lfloor { border-width: 0 0 0.06em 0.06em; }
 .mv-delim.mv-rfloor { border-width: 0 0.06em 0.06em 0; }
 .mv-delim.mv-lceil { border-width: 0.06em 0 0 0.06em; }
@@ -99,6 +110,8 @@ span.mv-delim { width: 0.16em; border: 0 solid currentColor; box-sizing: border-
 .mv-fence-line > span.mv-delim-r { margin: 0 0.06em 0 0.08em; }
 .mv-fence-line > .mv-delim.mv-vert.mv-delim-l { margin: 0 0.11em 0 0.07em; }
 .mv-fence-line > .mv-delim.mv-vert.mv-delim-r { margin: 0 0.07em 0 0.11em; }
+.mv-fence-line > .mv-delim.mv-dvert.mv-delim-l { margin: 0 0.09em 0 0.05em; }
+.mv-fence-line > .mv-delim.mv-dvert.mv-delim-r { margin: 0 0.05em 0 0.09em; }
 
 /* ---- shapes ----------------------------------------------------------------- */
 .mv svg { overflow: visible; }

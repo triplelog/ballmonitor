@@ -10,7 +10,7 @@
     "itch": "node tools/build-static.js && rm -f 27k-itch.zip && cd dist && zip -qr ../27k-itch.zip . -x '.*' && echo 'Wrote 27k-itch.zip (upload to itch.io as an HTML game)'"
   },
   "dependencies": {
-    "@mathzetta/inlinemath": "0.4.1",
-    "mathzetta": "1.5.1"
+    "@mathzetta/inlinemath": "0.5.0",
+    "mathzetta": "1.6.0"
   }
 }
