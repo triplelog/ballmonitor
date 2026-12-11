@@ -1,12 +1,12 @@
 [meta]
 title = "College recruiting rankings"
-version = "0.12.0"
+version = "0.13.0"
 status = "calibrated"  # football: data/backtest.csv + RESEARCH.md; MBB evaluated in RESEARCH_MBB.md (no projection, no backtest rows); WBB untested
 question = "How strong is a program's football recruiting class, judged from head-to-head scholarship offer battles?"
 description = "Global Plackett-Luce choice model inferring program recruiting prestige from competitive scholarship offer networks, with diminishing roster depth decay and positional unit splits. Basketball (MBB/WBB) classes remain available from the CLI for research only (RESEARCH_MBB*.md, RESEARCH_WBB.md)."
 assumptions = [
   "A recruit choosing program A over offering programs {B, C, ...} is a multinomial Plackett-Luce contest among offering schools.",
-  "A recruit's caliber is determined by the collective latent prestige of the programs that offered them and lost; recruits with no competing offers score 0 (football) or 1 (basketball).",
+  "A recruit's caliber is the summed latent prestige of the programs that offered him and lost (football: his 10 strongest such offers only, so a very long offer list adds nothing); recruits with no competing offers score 0 (football) or 1 (basketball).",
   "Class strength aggregates committed recruit scores with diminishing returns (rank_decay for football 85-man rosters; rotation_decay for basketball rotations).",
   "Offer lists come from on3.com profile scrapes and are incomplete for lower-ranked recruits; basketball files cover only roughly the top 80-410 recruits.",
   "Football classes 2022-2027: On3-ranked recruits plus the unranked commits on each program's own On3 commit list; those lists are complete for most FBS programs and partial for FCS ones.",
@@ -50,7 +50,7 @@ hidden_params = ["rotation_decay", "bball_quality_power", "bball_l2_reg", "corne
 [params.rank_decay]
 value = 0.95
 description = "Within-class rank discount factor for football (recruit #k receives weight rank_decay^(k-1))."
-source = "RESEARCH.md (research.py): best mean Spearman vs 4-season SRS on 2012-2018 classes; holdout 2019-2022 rho 0.724 (flat for 0.85-0.95)."
+source = "RESEARCH.md (research.py): mean Spearman vs 4-season SRS 0.730 on 2012-2018 classes and 0.730 on the 2019-2022 holdout (flat for 0.9-1.0)."
 range = [0.5, 1.0]
 
 [params.unit_rank_decay]
@@ -66,10 +66,17 @@ source = "Judgement (7-8 player rotations); RESEARCH_MBB.md (research_mbb.py, MB
 range = [0.5, 1.0]
 
 [params.quality_power]
-value = 0.50
-description = "Football: concave compression exponent applied to the sum of losing-offer prestige weights."
-source = "RESEARCH.md (research.py): best on 2012-2018 classes; 0.25 is clearly worse, 0.5-1.0 within noise on 2019-2022 holdout."
+value = 1.0
+description = "Football: exponent applied to the sum of losing-offer prestige weights (1 = the plain sum; below 1 compresses it, 0.5 = the square root used through v0.12.0)."
+source = "v0.13.0: 1.0 for simplicity once top_offers caps the list. RESEARCH.md (research.py): with top_offers = 10, 0.5-1.0 are within noise on every split (0.25 is clearly worse); the order of recruits does not depend on it."
 range = [0.1, 1.0]
+
+[params.top_offers]
+value = 10
+description = "Football: only a recruit's N strongest other offers (by program prestige) count toward his score; 0 = all of them."
+unit = "offers"
+source = "RESEARCH_DRAFT.md (research_draft.py): of each class's top 50 recruits by offer score (2012-2021), 38% were drafted with the 10 strongest offers against 33% with all offers (better in 8 of 10 classes; caps of 6-16 are alike) - a very long offer list measures exposure more than talent. Chosen with every class in view (not walk-forward). Class rankings barely change (RESEARCH.md)."
+range = [0, 50]
 
 [params.bball_quality_power]
 value = 0.60
@@ -127,24 +134,24 @@ source = "RESEARCH.md (research.py): 1, 2 and 3 are within 0.003 rho on 2012-201
 range = [1, 3]
 
 [params.proj_intercept]
-value = 15.35
+value = 15.24
 description = "Football projected 4-season SRS for the national No. 1 class at a program whose prior SRS is 0 (points per game vs an average FBS team)."
 unit = "points/game"
-source = "RESEARCH.md (research.py), v0.7.0: OLS of mean SRS (seasons Y..Y+3) on ln(rank) and prior SRS, 2013-2018 classes; holdout 2019-2022 MAE 4.44 (class rank only: 4.84); strict walk-forward 2018-2022 MAE 4.48 vs 4.96."
+source = "RESEARCH.md (research.py), v0.7.0: OLS of mean SRS (seasons Y..Y+3) on ln(rank) and prior SRS, 2013-2018 classes; refitted for v0.13.0; holdout 2019-2022 MAE 4.39 (class rank only: 4.75); strict walk-forward 2018-2022 MAE 4.44 vs 4.89."
 range = [0.0, 50.0]
 
 [params.proj_slope]
-value = -3.91
+value = -3.88
 description = "Football change in projected 4-season SRS per unit of ln(national class rank)."
 unit = "points/game"
-source = "RESEARCH.md (research.py), v0.7.0: same fit as proj_intercept (was -6.56 when the rank was the only input)."
+source = "RESEARCH.md (research.py), v0.7.0: same fit as proj_intercept (-6.55 when the rank is the only input)."
 range = [-20.0, 0.0]
 
 [params.proj_prior_weight]
 value = 0.36
 description = "Football: points of projected 4-season SRS per point of the program's prior SRS (its mean SRS over the proj_prior_seasons seasons before the class). 0 = project from the class rank alone."
 unit = "points per point"
-source = "RESEARCH.md (research.py), v0.7.0: same fit as proj_intercept. Walk-forward on 640 program-classes (2018-2022), adding it cut MAE by 0.48 points/game (95% interval 0.22 to 0.75; better in 4 of 5 class years)."
+source = "RESEARCH.md (research.py), v0.7.0: same fit as proj_intercept. Walk-forward on 642 program-classes (2018-2022), adding it cut MAE by 0.45 points/game (95% interval 0.20 to 0.72; better in 4 of 5 class years)."
 range = [0.0, 1.0]
 
 [params.proj_prior_seasons]
@@ -165,14 +172,14 @@ range = [-30.0, 10.0]
 value = 1
 description = "Football: classes whose national ranks are averaged (geometric mean) for the projection: 1 = this class only; 4 = this class and the three before it, the classes on the roster. Changing it needs refitted coefficients (variant roster_four_classes)."
 unit = "classes"
-source = "RESEARCH.md (research.py), v0.7.0: 4 classes cut walk-forward MAE by a further 0.13 points/game (95% interval 0.01 to 0.24), below the 0.2 adoption margin on 2013-2018 classes, so 1 is kept."
+source = "RESEARCH.md (research.py), v0.7.0: 4 classes cut walk-forward MAE by a further 0.08 points/game (95% interval -0.02 to 0.18), below the 0.2 adoption margin on 2013-2018 classes, so 1 is kept."
 range = [1, 4]
 
 [params.projection_sd]
-value = 5.80
+value = 5.81
 description = "Football residual standard deviation of the projection (sets the range around projected SRS)."
 unit = "points/game"
-source = "RESEARCH.md (research.py), v0.7.0: residual sd on 2013-2018 classes; the 80% range covered 81% of 2019-2022 holdout cases."
+source = "RESEARCH.md (research.py), v0.7.0: residual sd on 2013-2018 classes; the 80% range covered 83% of 2019-2022 holdout cases."
 range = [0.0, 20.0]
 
 [params.projection_level]
@@ -201,7 +208,7 @@ source = "Owner's choice of four seasons weighted toward the recent one (2026-12
 [params.blend_rating_weight]
 value = 0.5
 description = "Blended ranking (football; the second ranking beside the offers-only one): share of the recruiting services' rating in a recruit's blended score, blended_recruit_score = offer_score^(1 - w) x rating_score^w. 0 = no blended ranking; 1 = the rating alone for every recruit with a competing offer."
-source = "Judgement (an even split), checked in RESEARCH_STARS.md (research_stars.py): rank correlation with the next four seasons' SRS 0.704 vs 0.696 offers-only over test classes 2017-2022 (better in 5 of 6, +0.008 +/- 0.002; every class 2012-2022 at or above offers-only), flat from 0.4 to 0.7; under the 0.01 adoption margin and the walk-forward-chosen weight (1.0) does worse (0.685), so this is a second ranking, not the default. On3 consensus team ranking: 0.713."
+source = "Judgement (an even split), checked in RESEARCH_STARS.md (research_stars.py): rank correlation with the next four seasons' SRS 0.711 vs 0.699 offers-only over test classes 2017-2022 (better in 4 of 6, +0.012 +/- 0.004), flat from 0.4 to 0.7 (the walk-forward-chosen weight, 0.7, gives 0.709). It uses the services' ratings, which the offers-only ranking does without, so it is a second ranking, not the default. On3 consensus team ranking: 0.713."
 range = [0.0, 1.0]
 
 [params.no_offer_rating_credit]
@@ -272,7 +279,7 @@ range = [1, 40]
 value = 4.4
 description = "Site only: the typical miss quoted in the projected-strength table's note (mean absolute error of the projected 4-season SRS)."
 unit = "points/game"
-source = "RESEARCH.md / MODEL.md backtest: holdout classes 2019-2022, MAE 4.44 points/game."
+source = "RESEARCH.md / MODEL.md backtest: holdout classes 2019-2022, MAE 4.39 points/game."
 range = [0.0, 20.0]
 
 [params.site_live_season]

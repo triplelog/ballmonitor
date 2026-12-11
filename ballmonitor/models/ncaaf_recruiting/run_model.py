@@ -58,8 +58,14 @@ def parse_args():
     parser.add_argument(
         "--power",
         type=float,
-        default=0.5,
-        help="Recruit offer-quality power exponent (default: 0.5).",
+        default=1.0,
+        help="Recruit offer-quality power exponent (default: 1.0, the plain sum).",
+    )
+    parser.add_argument(
+        "--top-offers",
+        type=int,
+        default=10,
+        help="Count only a recruit's N strongest other offers; 0 = all (default: 10).",
     )
     parser.add_argument(
         "--top",
@@ -295,6 +301,7 @@ def main():
     engine = EloEngine(
         method=method_enum,
         quality_power=args.power,
+        top_offers=args.top_offers,
         rank_decay=args.decay,
     )
     result = engine.run(year, recruits)

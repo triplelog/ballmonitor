@@ -350,9 +350,9 @@ def page(model) -> dict:
         order=1,
         updated=updated,
         headline=headline,
-        how=("Instead of relying on star ratings, we look at which coaches wanted each player. A recruit's score is "
-             "based on the schools that offered him a scholarship and didn't land him—the more offers, and the "
-             "stronger those programs, the higher his value. Program strength is solved across every recruiting "
+        how=("Instead of relying on star ratings, we look at which coaches wanted each player. A recruit's score "
+             "adds up the strength of the 10 strongest programs that offered him a scholarship and didn't land him, "
+             "so a longer list of weaker offers adds nothing. Program strength is solved across every recruiting "
              "battle in the class at the same time. Offer lists come from On3 (and can be incomplete for lower-rated "
              "players). We show On3's consensus industry rank alongside ours for comparison. These cover high school "
              "recruiting classes only, not transfer portal additions."),

@@ -118,15 +118,17 @@ def test_projection_matches_formula_and_falls_with_rank():
 
 def test_prior_strength_moves_projection():
     inputs = {"year": 2024, "team": "Georgia"}  # a strong program: prior SRS well above 0
+    rank = _model().predict(inputs).extras["rank"]
     base = _model().predict(inputs).extras["projection"]
     assert base["prior_srs"] > 10
     more = _model(proj_prior_weight=0.6).predict(inputs).extras["projection"]
     none = _model(proj_prior_weight=0.0).predict(inputs).extras["projection"]
     assert none["estimate"] < base["estimate"] < more["estimate"]
-    # hand calculation: rank 1 -> ln(1) = 0, so the estimate is intercept + weight * prior
+    # hand calculation: intercept + slope * ln(class rank) + weight * prior
     p = _model().params
     assert base["estimate"] == pytest.approx(
-        float(p.proj_intercept) + float(p.proj_prior_weight) * base["prior_srs"], abs=0.06)
+        float(p.proj_intercept) + float(p.proj_slope) * math.log(rank)
+        + float(p.proj_prior_weight) * base["prior_srs"], abs=0.06)
     # a longer window averages more seasons
     three = _model(proj_prior_seasons=3).predict(inputs).extras["projection"]
     assert three["prior_seasons"] == [2021, 2022, 2023]
@@ -417,3 +419,26 @@ def test_class_effect_matches_formula_and_weights_move_it():
     table = next(v for v in site._year_views(m, 2027, site.conferences())[0] if v["id"] == "projected_2027")
     row = next(r for r in table["rows"] if r["team"] == "Georgia")
     assert row["effect"] == pytest.approx(g["effect"], abs=0.051) and row["change"] == pytest.approx(row["proj"] - row["prior"], abs=0.051)
+
+
+def test_top_offers_counts_only_the_strongest_offers():
+    """Engine: with top_offers = N a recruit's score is the summed strength of his N strongest other
+    offers, so a longer list of weaker offers adds nothing; 0 counts them all."""
+    from src.elo_engine import EloEngine
+    from src.models import RankingMethod, Recruit
+
+    def rec(i, team, offers):
+        return Recruit(url=str(i), year=2030, name=f"r{i}", position="QB", hometown="", stars=3,
+                       committed_team=team, offers=offers)
+    recruits = [rec(1, "A", ["A", "B", "C", "D"]), rec(2, "B", ["B", "C"]), rec(3, "C", ["C", "D"]),
+                rec(4, "A", ["A", "B"]), rec(5, "D", ["D", "A", "B", "C"])]
+    kw = dict(method=RankingMethod.PLACKETT_LUCE, quality_power=1.0)
+    all_ = {r.url: r.score for r in EloEngine(top_offers=0, **kw).run(2030, recruits).recruits}
+    one = {r.url: r.score for r in EloEngine(top_offers=1, **kw).run(2030, recruits).recruits}
+    two = {r.url: r.score for r in EloEngine(top_offers=2, **kw).run(2030, recruits).recruits}
+    assert one["1"] < two["1"] < all_["1"]          # three other offers: each cap drops the weakest
+    assert one["2"] == pytest.approx(all_["2"])     # one other offer: the cap changes nothing
+    teams = {t.name: t.elo for t in EloEngine(top_offers=0, **kw).run(2030, recruits).teams}
+    strongest = max(("B", "C", "D"), key=lambda t: teams[t])
+    gamma = (teams[strongest] - 1500) * math.log(10) / 400
+    assert one["1"] == pytest.approx(math.exp(gamma), rel=1e-6)   # only his strongest other offer

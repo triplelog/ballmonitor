@@ -169,6 +169,7 @@ class NcaafRecruitingModel(BaseModel):
             aggregate=str(p.bball_aggregate) if is_bball else "sum",
             l2_reg=l2_reg,
             quality_power=q_power,
+            top_offers=0 if is_bball else int(p.top_offers),
             rank_decay=decay,
             volume_discount=float(p.volume_discount),
             cornerstone_weight=c_weight,
@@ -511,7 +512,11 @@ class NcaafRecruitingModel(BaseModel):
                 + (f"{len(history)} recruits from {prestige_years - 1} earlier class(es) plus this class; "
                    if history else "this class's offers; ")
                 + f"Elo = {p.base_elo:g} + 400/ln(10) * gamma",
-                f"Recruit score = (sum of exp(gamma) over losing offers) ^ {q_power:g}",
+                "Recruit score = "
+                + ("sum of exp(gamma) over " if q_power == 1 else "(sum of exp(gamma) over ")
+                + ("losing offers" if is_bball or not int(p.top_offers)
+                   else f"his {int(p.top_offers)} strongest losing offers")
+                + ("" if q_power == 1 else f") ^ {q_power:g}"),
                 f"Class score = sum over commits of {p.expr('recruit_points')} (decay = {decay:g})"
                 + (f", times (top-2 avg / median recruit) ^ {c_weight:g}" if c_weight > 0 else ""),
                 f"{t_name}: #{target.rank} of {len(result.teams)}, {target.total_score:.1f} points "

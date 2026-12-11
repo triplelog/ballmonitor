@@ -66,9 +66,9 @@ CLASS_YEARS = list(range(2012, 2023))  # classes with a complete 4-season target
 WINDOW = 4  # seasons Y..Y+3
 LAG = 4  # a class-Y target is complete before class Y+LAG signs
 MIN_TRAIN = 2  # training classes needed before a year is used as a test year
-DEV_LAST = 2018  # v0.4.0 defaults are chosen on classes <= this; later classes are holdout
+DEV_LAST = 2018  # the defaults and the projection line are checked/fitted on classes <= this; later classes are holdout
 Z80 = 1.2816  # half-width of a central 80% normal range, in sd
-ADOPT_MARGIN = 0.01  # dev-period mean rho gain needed to replace the v0.3.0 defaults
+ADOPT_MARGIN = 0.01  # dev-period mean rho gain needed to replace the config defaults
 MARGIN_CAP = 28  # SRS: cap each game margin (limits blowouts of weak opponents)
 SRS_RIDGE = 0.01  # SRS: tiny ridge for identifiability
 GRID = {
@@ -76,8 +76,13 @@ GRID = {
     "quality_power": [0.25, 0.5, 0.75, 1.0],
     "l2_reg": [0.1, 0.5, 2.0],
     "prestige_years": [1, 2, 3],
+    "top_offers": [0, 10],  # 0 = every other offer; 10 = the recruit's 10 strongest (v0.13.0)
 }
-DEFAULTS_V030 = {"rank_decay": 0.95, "quality_power": 0.5, "l2_reg": 0.5, "prestige_years": 1}
+# The config defaults through v0.12.0 (square root of the sum over every other offer) ...
+DEFAULTS_V030 = {"rank_decay": 0.95, "quality_power": 0.5, "l2_reg": 0.5, "prestige_years": 1, "top_offers": 0}
+# ... and since v0.13.0: the plain sum over the 10 strongest other offers. The cap comes from the
+# draft study (RESEARCH_DRAFT.md) and was chosen with every class in view; the report says so.
+DEFAULTS = {"rank_decay": 0.95, "quality_power": 1.0, "l2_reg": 0.5, "prestige_years": 1, "top_offers": 10}
 # Projection study (v0.7.0): program strength before the class signed, and the other classes
 # on the roster, next to the class rank.
 PRIOR_SEASONS = [1, 2, 3, 4]  # candidate windows: mean SRS of the k seasons before the class
@@ -170,6 +175,7 @@ def model_result(year: int, theta: dict):
     engine = EloEngine(
         method=RankingMethod.PLACKETT_LUCE, l2_reg=theta["l2_reg"],
         quality_power=theta["quality_power"], rank_decay=theta["rank_decay"],
+        top_offers=int(theta.get("top_offers", 0)),
     )
     history = []
     for back in range(1, int(theta["prestige_years"])):
@@ -307,10 +313,11 @@ def main() -> None:
     holdout = [y for y in years if y > DEV_LAST]
     dev_best = max(grid_rho, key=lambda k: mean_on(k, dev))
     v030 = tuple(DEFAULTS_V030[k] for k in keys)
-    # Adopt the dev-best grid point only if it beats the v0.3.0 defaults on the
-    # development classes by a margin; otherwise keep the simpler, older defaults.
-    adopt = mean_on(dev_best, dev) - mean_on(v030, dev) >= ADOPT_MARGIN
-    final_best = dev_best if adopt else v030
+    cur = tuple(DEFAULTS[k] for k in keys)
+    # Adopt the dev-best grid point only if it beats the config defaults on the
+    # development classes by a margin; otherwise keep the defaults.
+    adopt = mean_on(dev_best, dev) - mean_on(cur, dev) >= ADOPT_MARGIN
+    final_best = dev_best if adopt else cur
     hindsight = max(grid_rho, key=lambda k: mean_on(k, tests))
     sens = {}
     for k_i, k in enumerate(keys):
@@ -547,6 +554,7 @@ def main() -> None:
         "bench": bench, "bench_resid": bench_resid,
         "walk_forward": wf, "walk_forward_resid": wf_resid, "chosen": chosen,
         "v030": grid_rho[v030], "v030_resid": grid_resid[v030],
+        "cur": grid_rho[cur], "cur_resid": grid_resid[cur],
         "final_best": dict(zip(keys, final_best)), "dev_best": dict(zip(keys, dev_best)),
         "dev_best_rho": grid_rho[dev_best], "adopted_dev_best": adopt,
         "final_best_rho": grid_rho[final_best], "final_best_resid": grid_resid[final_best],
@@ -608,8 +616,10 @@ def render(r: dict) -> str:
         return sum(1 for y in tests if y in d and wf[y] > d[y])
     lines.append(f"| **offer model, walk-forward params** | **{_m(wf, tests):.3f}** | {_se(wf, tests):.3f} | – | "
                  f"{_m(r['walk_forward_resid'], tests):.3f} |")
-    lines.append(f"| offer model, v0.3.0 defaults | {_m(r['v030'], tests):.3f} | {_se(r['v030'], tests):.3f} | "
-                 f"{beat(r['v030'])}/{len(tests)} | {_m(r['v030_resid'], tests):.3f} |")
+    lines.append(f"| offer model, config defaults (v0.13.0: 10 strongest offers, no square root) | {_m(r['cur'], tests):.3f} | "
+                 f"{_se(r['cur'], tests):.3f} | {beat(r['cur'])}/{len(tests)} | {_m(r['cur_resid'], tests):.3f} |")
+    lines.append(f"| offer model, defaults through v0.12.0 (square root of every offer) | {_m(r['v030'], tests):.3f} | "
+                 f"{_se(r['v030'], tests):.3f} | {beat(r['v030'])}/{len(tests)} | {_m(r['v030_resid'], tests):.3f} |")
     names = {"consensus": "On3 industry consensus (247/On3/Rivals/ESPN)",
              "rivals": "Rivals team rank (top 100)", "stars": "mean commit stars",
              "prior_srs": "prior-season SRS (not recruiting)"}
@@ -625,15 +635,21 @@ def render(r: dict) -> str:
         "on the program's previous-season SRS — how much a ranking adds beyond program inertia.",
         f"Hindsight best = {hs} (chosen on the test years themselves; shown only as a ceiling).",
         "",
+        "**The config defaults are not a walk-forward choice.** `top_offers = 10` was chosen in v0.13.0 from",
+        "the NFL draft study (RESEARCH_DRAFT.md) with every class in view, and `quality_power = 1` for",
+        "simplicity. The walk-forward row is the honest out-of-sample number: for each test year it picks",
+        "all five settings, the cap included, on earlier classes only.",
+        "",
         "## Per class year",
         "",
-        "| class | teams | walk-forward model | params chosen (decay, power, l2, years) | consensus | rivals | stars | prior SRS |",
+        "| class | teams | walk-forward model | params chosen (decay, power, l2, years, top offers) | consensus | rivals | stars | prior SRS |",
         "|---|---:|---:|---|---:|---:|---:|---:|",
     ]
     for y in years:
         c = r["chosen"].get(y)
-        ctext = f"{c['rank_decay']}, {c['quality_power']}, {c['l2_reg']}, {c['prestige_years']}" if c else "(training only)"
-        mv = f"{wf[y]:.3f}" if y in wf else f"_{r['v030'][y]:.3f} (v0.3.0, in-sample)_"
+        ctext = (f"{c['rank_decay']}, {c['quality_power']}, {c['l2_reg']}, {c['prestige_years']}, {c['top_offers']}"
+                 if c else "(training only)")
+        mv = f"{wf[y]:.3f}" if y in wf else f"_{r['cur'][y]:.3f} (config defaults, in-sample)_"
         cells = [f"{b[k][y]:.3f}" if y in b.get(k, {}) else "–" for k in ("consensus", "rivals", "stars", "prior_srs")]
         lines.append(f"| {y} | {r['rows'][y]['teams']} | {mv} | {ctext} | " + " | ".join(cells) + " |")
     fb = r["final_best"]
@@ -641,22 +657,24 @@ def render(r: dict) -> str:
     pj = r["projection"]
     lines += [
         "",
-        "## Defaults for v0.4.0 (decided on development classes only)",
+        "## Defaults (v0.13.0), checked against the development classes",
         "",
         f"The grid point with the best mean ρ on the development classes {dev[0]}–{dev[-1]} is",
-        f"`{r['dev_best']}`. It replaces the v0.3.0 defaults only if it is better on those",
+        f"`{r['dev_best']}`. It replaces the config defaults only if it is better on those",
         f"classes by at least {ADOPT_MARGIN} ρ. "
         + ("It is, so it was adopted." if r["adopted_dev_best"] else
-           "It is not, so the v0.3.0 defaults are kept."),
+           "It is not, so the config defaults are kept."),
         f"Defaults: `rank_decay = {fb['rank_decay']}`, `quality_power = {fb['quality_power']}`, "
-        f"`l2_reg = {fb['l2_reg']}`, `prestige_years = {fb['prestige_years']}`.",
+        f"`l2_reg = {fb['l2_reg']}`, `prestige_years = {fb['prestige_years']}`, `top_offers = {fb['top_offers']}`.",
         f"The holdout classes {hold[0]}–{hold[-1]} ({len(hold)} class years, also `data/backtest.csv`) did not",
-        "influence this decision or the projection line below.",
+        "influence the projection line below. They were in view when `top_offers` was set (see the note above),",
+        "so the holdout column is not out-of-sample for that one setting.",
         "",
         "| ranking | dev mean ρ | holdout mean ρ |",
         "|---|---:|---:|",
         f"| offer model, dev-best grid point | {_m(r['dev_best_rho'], dev):.3f} | {_m(r['dev_best_rho'], hold):.3f} |",
-        f"| offer model, v0.3.0 defaults | {_m(r['v030'], dev):.3f} | {_m(r['v030'], hold):.3f} |",
+        f"| offer model, config defaults (v0.13.0) | {_m(r['cur'], dev):.3f} | {_m(r['cur'], hold):.3f} |",
+        f"| offer model, defaults through v0.12.0 | {_m(r['v030'], dev):.3f} | {_m(r['v030'], hold):.3f} |",
     ]
     for k, label in names.items():
         if k in b:

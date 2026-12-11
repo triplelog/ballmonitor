@@ -18,23 +18,23 @@ holdout column uses the v0.3.0 defaults (chosen on 2012–2018).
 | blend | mean ρ | ± se | beats consensus (years) | ρ after prior SRS | dev 2012–18 ρ (in-sample) | holdout 2019–22 ρ |
 |---|---:|---:|---:|---:|---:|---:|
 | consensus only (w = 0) | 0.713 | 0.021 | – | 0.373 | 0.744 | 0.736 |
-| 90% consensus / 10% offer | 0.713 | 0.022 | 4/6 | 0.374 | 0.744 | 0.737 |
-| 75% consensus / 25% offer | 0.713 | 0.023 | 4/6 | 0.376 | 0.745 | 0.738 |
-| 50% consensus / 50% offer | 0.709 | 0.024 | 2/6 | 0.376 | 0.746 | 0.736 |
-| 25% consensus / 75% offer | 0.703 | 0.025 | 1/6 | 0.375 | 0.739 | 0.731 |
-| offer model only (w = 1) | 0.693 | 0.025 | 0/6 | 0.371 | 0.731 | 0.724 |
-| weight chosen walk-forward | 0.709 | 0.024 | 2/6 | | | |
+| 90% consensus / 10% offer | 0.713 | 0.022 | 5/6 | 0.374 | 0.744 | 0.736 |
+| 75% consensus / 25% offer | 0.713 | 0.023 | 4/6 | 0.376 | 0.745 | 0.739 |
+| 50% consensus / 50% offer | 0.711 | 0.024 | 4/6 | 0.379 | 0.745 | 0.740 |
+| 25% consensus / 75% offer | 0.705 | 0.025 | 2/6 | 0.378 | 0.740 | 0.739 |
+| offer model only (w = 1) | 0.696 | 0.025 | 0/6 | 0.375 | 0.730 | 0.730 |
+| weight chosen walk-forward | 0.710 | 0.024 | 4/6 | | | |
 
 Per test class:
 
 | class | consensus only | 90% consensus / 10% offer | 75% consensus / 25% offer | 50% consensus / 50% offer | 25% consensus / 75% offer | offer model only | w chosen |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 2017 | 0.685 | 0.682 | 0.679 | 0.677 | 0.668 | 0.656 | 0.5 |
-| 2018 | 0.649 | 0.648 | 0.643 | 0.635 | 0.620 | 0.606 | 0.5 |
-| 2019 | 0.705 | 0.705 | 0.706 | 0.703 | 0.699 | 0.693 | 0.5 |
-| 2020 | 0.718 | 0.719 | 0.721 | 0.720 | 0.721 | 0.712 | 0.5 |
-| 2021 | 0.806 | 0.808 | 0.812 | 0.810 | 0.804 | 0.793 | 0.5 |
-| 2022 | 0.712 | 0.713 | 0.716 | 0.712 | 0.704 | 0.697 | 0.5 |
+| 2017 | 0.685 | 0.682 | 0.679 | 0.676 | 0.668 | 0.654 | 0.75 |
+| 2018 | 0.649 | 0.649 | 0.643 | 0.635 | 0.618 | 0.606 | 0.5 |
+| 2019 | 0.705 | 0.706 | 0.709 | 0.710 | 0.712 | 0.704 | 0.5 |
+| 2020 | 0.718 | 0.718 | 0.719 | 0.722 | 0.723 | 0.713 | 0.5 |
+| 2021 | 0.806 | 0.807 | 0.809 | 0.809 | 0.804 | 0.793 | 0.5 |
+| 2022 | 0.712 | 0.713 | 0.717 | 0.714 | 0.707 | 0.703 | 0.5 |
 
 ### 4-season forecast with prior SRS (walk-forward classes 2018–2022)
 
@@ -45,11 +45,11 @@ the consensus-only MAE, with a program-clustered bootstrap 95% interval.
 | blend | MAE | RMSE | Δ MAE vs consensus | 95% interval | better in | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
 | consensus only (w = 0) | 4.464 | 5.511 | – |  |  | 4.64 | 4.68 | 3.85 | 4.50 | 4.65 |
-| 90% consensus / 10% offer | 4.455 | 5.509 | -0.009 | -0.02 to +0.00 | 4/5 | 4.63 | 4.68 | 3.85 | 4.47 | 4.63 |
-| 75% consensus / 25% offer | 4.447 | 5.511 | -0.017 | -0.04 to +0.01 | 3/5 | 4.63 | 4.69 | 3.86 | 4.44 | 4.61 |
-| 50% consensus / 50% offer | 4.447 | 5.529 | -0.017 | -0.06 to +0.03 | 3/5 | 4.63 | 4.70 | 3.89 | 4.41 | 4.59 |
-| 25% consensus / 75% offer | 4.465 | 5.563 | +0.001 | -0.07 to +0.07 | 2/5 | 4.65 | 4.73 | 3.91 | 4.43 | 4.60 |
-| offer model only (w = 1) | 4.488 | 5.612 | +0.024 | -0.07 to +0.12 | 2/5 | 4.66 | 4.76 | 3.92 | 4.48 | 4.61 |
+| 90% consensus / 10% offer | 4.451 | 5.504 | -0.013 | -0.02 to -0.00 | 5/5 | 4.63 | 4.68 | 3.84 | 4.47 | 4.62 |
+| 75% consensus / 25% offer | 4.437 | 5.500 | -0.028 | -0.05 to -0.01 | 5/5 | 4.62 | 4.67 | 3.85 | 4.44 | 4.59 |
+| 50% consensus / 50% offer | 4.424 | 5.505 | -0.040 | -0.08 to +0.00 | 4/5 | 4.62 | 4.67 | 3.87 | 4.41 | 4.54 |
+| 25% consensus / 75% offer | 4.427 | 5.527 | -0.038 | -0.10 to +0.03 | 3/5 | 4.64 | 4.66 | 3.89 | 4.42 | 4.52 |
+| offer model only (w = 1) | 4.441 | 5.562 | -0.023 | -0.11 to +0.07 | 3/5 | 4.65 | 4.67 | 3.90 | 4.47 | 4.52 |
 | weight chosen walk-forward | 4.464 | 5.511 | +0.000 | +0.00 to +0.00 | 0/5 | 4.64 | 4.68 | 3.85 | 4.50 | 4.65 |
 
 Weight chosen on the training classes each year (lowest in-sample MAE): 2018: 0.0, 2019: 0.0, 2020: 0.0, 2021: 0.0, 2022: 0.0.
@@ -64,29 +64,29 @@ forecast expected (points/game). Classes 2013–2022 have u (2012 has no prior s
 
 ### Is the disagreement persistent?
 
-- Correlation of a program's d with its d the next class: **0.32** (1262 pairs); four classes later: **0.19** (867 pairs).
-- Share of the variance of d that is between programs (program means): **26%**.
+- Correlation of a program's d with its d the next class: **0.33** (1262 pairs); four classes later: **0.09** (867 pairs).
+- Share of the variance of d that is between programs (program means): **24%**.
 - Across programs with ≥ 8 classes, mean d vs share of commits with a competing offer on
-  record: Spearman +0.13. Part of the disagreement is data coverage, not taste.
+  record: Spearman +0.04. Part of the disagreement is data coverage, not taste.
 
 ### When they disagree, who is right?
 
-- Slope of u on d, all program-classes 2013–2022 (in-sample fit): **+0.32** points/game per unit d (se 0.54, optimistic: rows are not independent; n = 1274).
-- Same with the strict walk-forward consensus + prior errors, classes 2018–2022: **+0.54** (se 0.80, n = 642).
-- Per class year (in-sample): 2013 -0.98, 2014 +0.99, 2015 +0.55, 2016 +1.93, 2017 +0.24, 2018 -1.12, 2019 -0.33, 2020 -0.55, 2021 +1.78, 2022 +0.27.
+- Slope of u on d, all program-classes 2013–2022 (in-sample fit): **+0.28** points/game per unit d (se 0.58, optimistic: rows are not independent; n = 1274).
+- Same with the strict walk-forward consensus + prior errors, classes 2018–2022: **+1.27** (se 0.86, n = 642).
+- Per class year (in-sample): 2013 -0.86, 2014 +0.32, 2015 +0.32, 2016 +0.91, 2017 -1.61, 2018 -1.31, 2019 +1.51, 2020 -0.44, 2021 +2.48, 2022 +2.18.
 
 A positive slope means programs the offer model liked more than the consensus did beat the
 consensus forecast, i.e. the offer model's disagreement carried information.
 
 ### Split-sample test: does a program's disagreement up to 2016 predict its later outcomes?
 
-123 programs with ≥ 3 classes in each half. Spearman of early mean d with later mean d: **0.36**; with later mean u: **-0.03**; with later walk-forward outperformance (−error of consensus + prior): **-0.06**.
+123 programs with ≥ 3 classes in each half. Spearman of early mean d with later mean d: **0.29**; with later mean u: **-0.03**; with later walk-forward outperformance (−error of consensus + prior): **-0.05**.
 
 | programs by mean d, classes ≤ 2016 | n | mean d (early) | mean d (later) | later u | later walk-forward outperformance |
 |---|---:|---:|---:|---:|---:|
-| offer model higher (top third of d) | 41 | +0.17 | +0.06 | +0.19 | +0.23 |
-| about the same (middle third) | 41 | +0.01 | -0.01 | -0.76 | -0.81 |
-| consensus higher (bottom third) | 41 | -0.17 | -0.06 | +0.46 | +0.59 |
+| offer model higher (top third of d) | 41 | +0.16 | +0.04 | +0.37 | +0.40 |
+| about the same (middle third) | 41 | +0.00 | -0.01 | -0.96 | -1.02 |
+| consensus higher (bottom third) | 41 | -0.15 | -0.04 | +0.48 | +0.63 |
 
 ### By conference (conference in the class's first season)
 
@@ -95,23 +95,23 @@ number of fitted coefficients), mean |error| in the group. Slope: u on d within 
 
 | conference | program-classes | programs | mean d | years d > 0 | mean u | MAE consensus | MAE offer | slope u~d | contested commits |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Independent | 50 | 10 | +0.09 | 8/10 | +0.88 | 5.82 | 5.27 | +3.08 | 69% |
-| American | 111 | 14 | +0.06 | 10/10 | +1.02 | 5.09 | 5.01 | +4.01 | 83% |
-| Big 12 | 100 | 10 | +0.03 | 6/10 | +2.03 | 4.38 | 4.58 | -0.77 | 92% |
-| Sun Belt | 103 | 17 | +0.02 | 6/10 | -0.29 | 4.86 | 4.87 | +3.56 | 65% |
-| C-USA | 128 | 17 | +0.02 | 7/10 | -2.79 | 4.97 | 5.00 | +8.86 | 69% |
-| ACC | 141 | 16 | +0.01 | 5/10 | +0.53 | 3.95 | 3.84 | +4.87 | 93% |
-| MAC | 123 | 13 | -0.01 | 5/10 | -0.64 | 4.32 | 4.24 | +11.56 | 60% |
-| Mountain West | 120 | 12 | -0.02 | 4/10 | -0.87 | 4.29 | 4.26 | +2.81 | 67% |
-| Pac-12 | 120 | 12 | -0.03 | 4/10 | -0.21 | 4.64 | 4.78 | -1.89 | 93% |
-| Big Ten | 138 | 14 | -0.04 | 3/10 | +1.96 | 4.04 | 4.35 | -2.12 | 94% |
-| SEC | 140 | 14 | -0.07 | 2/10 | -0.78 | 4.00 | 4.60 | -1.44 | 96% |
+| American | 111 | 14 | +0.06 | 9/10 | +1.02 | 5.09 | 5.03 | +4.80 | 83% |
+| Independent | 50 | 10 | +0.05 | 8/10 | +0.88 | 5.82 | 5.45 | +2.49 | 69% |
+| Big 12 | 100 | 10 | +0.04 | 6/10 | +2.03 | 4.38 | 4.58 | -0.83 | 92% |
+| C-USA | 128 | 17 | +0.03 | 7/10 | -2.79 | 4.97 | 5.00 | +5.74 | 69% |
+| Sun Belt | 103 | 17 | +0.02 | 7/10 | -0.29 | 4.86 | 4.87 | +3.87 | 65% |
+| ACC | 141 | 16 | +0.00 | 3/10 | +0.53 | 3.95 | 3.83 | +5.10 | 93% |
+| Pac-12 | 120 | 12 | -0.00 | 3/10 | -0.21 | 4.64 | 4.83 | -2.26 | 93% |
+| MAC | 123 | 13 | -0.00 | 4/10 | -0.64 | 4.32 | 4.22 | +11.53 | 60% |
+| Mountain West | 120 | 12 | -0.03 | 3/10 | -0.87 | 4.29 | 4.27 | +0.44 | 67% |
+| Big Ten | 138 | 14 | -0.05 | 2/10 | +1.96 | 4.04 | 4.30 | -1.27 | 94% |
+| SEC | 140 | 14 | -0.06 | 3/10 | -0.78 | 4.00 | 4.42 | -1.56 | 96% |
 
 | group | program-classes | mean d | mean u | MAE consensus | MAE offer | slope u~d | walk-forward MAE 2018–2022: consensus / 50-50 / offer |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Power conferences | 639 | -0.02 | +0.65 | 4.18 | 4.41 | -0.53 | 4.07 / 4.12 / 4.23 (n 321) |
-| Group of Five + others | 585 | +0.01 | -0.78 | 4.70 | 4.67 | +5.91 | 4.78 / 4.72 / 4.70 (n 293) |
-| Independents | 50 | +0.09 | +0.88 | 5.82 | 5.27 | +3.08 | 5.71 / 5.39 / 5.17 (n 28) |
+| Power conferences | 639 | -0.02 | +0.65 | 4.18 | 4.37 | -0.49 | 4.07 / 4.07 / 4.15 (n 321) |
+| Group of Five + others | 585 | +0.01 | -0.78 | 4.70 | 4.67 | +5.06 | 4.78 / 4.71 / 4.68 (n 293) |
+| Independents | 50 | +0.05 | +0.88 | 5.82 | 5.45 | +2.49 | 5.71 / 5.48 / 5.24 (n 28) |
 
 ### How predictive is each ranking within each conference?
 
@@ -123,16 +123,16 @@ conference the spread of talent is narrower, so ρ is lower than in the national
 
 | conference | class years | consensus ρ | offer ρ | offer better (years) | ± se of diff | net: consensus | net: offer | offer better (net) | 2012–16: consensus / offer | 2017–22: consensus / offer | walk-forward MAE 2018–22: consensus / offer |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
-| ACC | 11 | 0.49 | 0.46 | 4/11 | 0.02 | 0.14 | 0.12 | 4/10 | 0.69 / 0.66 | 0.32 / 0.29 | 4.10 / 4.01 (n 71) |
-| Pac-12 | 11 | 0.47 | 0.39 | 3/11 | 0.03 | -0.05 | -0.08 | 4/10 | 0.52 / 0.49 | 0.43 / 0.31 | 4.66 / 4.76 (n 60) |
-| SEC | 11 | 0.73 | 0.63 | 1/11 | 0.03 | 0.33 | 0.23 | 1/10 | 0.66 / 0.55 | 0.79 / 0.69 | 3.92 / 4.42 (n 70) |
-| Big 12 | 11 | 0.53 | 0.41 | 3/11 | 0.06 | 0.24 | 0.20 | 4/10 | 0.55 / 0.46 | 0.51 / 0.38 | 4.56 / 4.79 (n 50) |
-| Big Ten | 11 | 0.69 | 0.54 | 2/11 | 0.03 | 0.37 | 0.35 | 5/10 | 0.72 / 0.62 | 0.67 / 0.47 | 3.32 / 3.42 (n 70) |
-| Sun Belt | 11 | 0.18 | 0.31 | 7/11 | 0.06 | 0.04 | 0.02 | 5/10 | 0.13 / 0.26 | 0.21 / 0.36 | 4.53 / 4.52 (n 54) |
-| C-USA | 11 | 0.31 | 0.41 | 6/11 | 0.11 | -0.05 | 0.09 | 7/10 | 0.45 / 0.59 | 0.19 / 0.26 | 4.86 / 4.71 (n 64) |
-| Mountain West | 11 | 0.39 | 0.43 | 6/11 | 0.08 | 0.21 | 0.23 | 6/10 | 0.34 / 0.49 | 0.43 / 0.39 | 4.61 / 4.56 (n 60) |
-| MAC | 11 | 0.37 | 0.39 | 6/11 | 0.05 | 0.20 | 0.17 | 4/10 | 0.51 / 0.56 | 0.26 / 0.24 | 5.09 / 5.06 (n 60) |
-| American | 10 | 0.55 | 0.47 | 2/10 | 0.05 | 0.18 | 0.27 | 7/10 | – | 0.61 / 0.53 | 4.77 / 4.63 (n 55) |
+| ACC | 11 | 0.49 | 0.46 | 5/11 | 0.02 | 0.14 | 0.12 | 3/10 | 0.69 / 0.68 | 0.32 / 0.28 | 4.10 / 3.99 (n 71) |
+| Pac-12 | 11 | 0.47 | 0.42 | 2/11 | 0.02 | -0.05 | -0.06 | 4/10 | 0.52 / 0.50 | 0.43 / 0.36 | 4.66 / 4.67 (n 60) |
+| SEC | 11 | 0.73 | 0.65 | 2/11 | 0.03 | 0.33 | 0.26 | 2/10 | 0.66 / 0.58 | 0.79 / 0.71 | 3.92 / 4.20 (n 70) |
+| Big 12 | 11 | 0.53 | 0.42 | 4/11 | 0.06 | 0.24 | 0.20 | 3/10 | 0.55 / 0.47 | 0.51 / 0.38 | 4.56 / 4.79 (n 50) |
+| Big Ten | 11 | 0.69 | 0.58 | 2/11 | 0.04 | 0.37 | 0.35 | 5/10 | 0.72 / 0.67 | 0.67 / 0.50 | 3.32 / 3.38 (n 70) |
+| Sun Belt | 11 | 0.18 | 0.34 | 9/11 | 0.05 | 0.04 | 0.02 | 6/10 | 0.13 / 0.32 | 0.21 / 0.36 | 4.53 / 4.45 (n 54) |
+| C-USA | 11 | 0.31 | 0.39 | 5/11 | 0.10 | -0.05 | 0.09 | 7/10 | 0.45 / 0.51 | 0.19 / 0.30 | 4.86 / 4.73 (n 64) |
+| Mountain West | 11 | 0.39 | 0.40 | 6/11 | 0.07 | 0.21 | 0.23 | 6/10 | 0.34 / 0.37 | 0.43 / 0.43 | 4.61 / 4.57 (n 60) |
+| MAC | 11 | 0.37 | 0.37 | 6/11 | 0.05 | 0.20 | 0.18 | 5/10 | 0.51 / 0.51 | 0.26 / 0.25 | 5.09 / 5.02 (n 60) |
+| American | 10 | 0.55 | 0.46 | 4/10 | 0.05 | 0.18 | 0.27 | 7/10 | – | 0.61 / 0.54 | 4.77 / 4.57 (n 55) |
 
 ### By prestige tier
 
@@ -148,49 +148,49 @@ Within a tier the spread of talent is narrow, so ρ is much lower than nationall
 
 | tier | program-classes | consensus ρ | offer ρ | offer better (years) | ± se | 2012–16 cons / offer | 2017–22 cons / offer | net ρ cons / offer | MAE cons / offer (in-sample) | walk-forward MAE cons / offer | Δ (95% interval) | offer better (test years) |
 |---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|
-| 1–10 | 110 | 0.32 | -0.03 | 0/11 | 0.09 | 0.20 / -0.22 | 0.42 / 0.13 | 0.21 / 0.01 | 4.28 / 4.91 | 4.01 / 4.52 | +0.52 (-0.05 to +1.07) | 1/5 |
-| 11–25 | 165 | 0.38 | 0.16 | 2/11 | 0.09 | 0.29 / 0.14 | 0.46 / 0.17 | 0.19 / 0.02 | 4.42 / 4.59 | 4.23 / 4.32 | +0.09 (-0.15 to +0.34) | 4/5 |
-| 26–50 | 275 | 0.27 | -0.01 | 0/11 | 0.04 | 0.35 / 0.10 | 0.20 / -0.11 | 0.12 / 0.04 | 3.87 / 4.02 | 3.90 / 3.97 | +0.07 (-0.13 to +0.25) | 2/5 |
-| 51–80 | 330 | 0.37 | 0.13 | 1/11 | 0.06 | 0.41 / 0.26 | 0.34 / 0.02 | 0.14 / 0.06 | 4.56 / 4.61 | 4.34 / 4.39 | +0.05 (-0.08 to +0.18) | 1/5 |
-| 81+ | 517 | 0.22 | 0.34 | 9/11 | 0.03 | 0.27 / 0.40 | 0.18 / 0.30 | 0.09 / 0.17 | 4.81 / 4.74 | 5.00 / 4.86 | -0.14 (-0.27 to -0.03) | 4/5 |
+| 1–10 | 110 | 0.33 | 0.00 | 2/11 | 0.09 | 0.21 / -0.20 | 0.42 / 0.17 | 0.18 / 0.03 | 4.28 / 4.89 | 4.04 / 4.24 | +0.19 (-0.40 to +0.77) | 2/5 |
+| 11–25 | 165 | 0.39 | 0.19 | 1/11 | 0.07 | 0.26 / 0.15 | 0.50 / 0.23 | 0.18 / 0.04 | 4.35 / 4.46 | 4.17 / 4.18 | +0.01 (-0.22 to +0.24) | 3/5 |
+| 26–50 | 275 | 0.27 | 0.02 | 0/11 | 0.04 | 0.34 / 0.15 | 0.21 / -0.09 | 0.09 / 0.02 | 3.92 / 4.01 | 3.89 / 3.92 | +0.03 (-0.18 to +0.23) | 1/5 |
+| 51–80 | 330 | 0.33 | 0.09 | 1/11 | 0.06 | 0.37 / 0.20 | 0.30 / -0.01 | 0.10 / 0.00 | 4.56 / 4.64 | 4.39 / 4.47 | +0.08 (-0.04 to +0.19) | 1/5 |
+| 81+ | 517 | 0.21 | 0.32 | 8/11 | 0.04 | 0.27 / 0.35 | 0.16 / 0.29 | 0.07 / 0.14 | 4.81 / 4.73 | 4.98 / 4.82 | -0.17 (-0.28 to -0.06) | 5/5 |
 
 **On-field prestige (prior-season SRS rank): five tiers**
 
 | tier | program-classes | consensus ρ | offer ρ | offer better (years) | ± se | 2012–16 cons / offer | 2017–22 cons / offer | net ρ cons / offer | MAE cons / offer (in-sample) | walk-forward MAE cons / offer | Δ (95% interval) | offer better (test years) |
 |---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|
-| 1–10 | 100 | 0.58 | 0.49 | 3/10 | 0.04 | 0.54 / 0.43 | 0.61 / 0.54 | 0.53 / 0.46 | 4.14 / 4.78 | 4.17 / 4.58 | +0.41 (-0.09 to +0.89) | 1/5 |
-| 11–25 | 150 | 0.50 | 0.49 | 4/10 | 0.03 | 0.44 / 0.42 | 0.55 / 0.53 | 0.50 / 0.48 | 4.28 / 4.33 | 3.96 / 4.04 | +0.08 (-0.21 to +0.38) | 1/5 |
-| 26–50 | 250 | 0.52 | 0.42 | 1/10 | 0.02 | 0.58 / 0.50 | 0.48 / 0.36 | 0.50 / 0.40 | 3.88 / 4.06 | 3.92 / 4.04 | +0.12 (-0.04 to +0.28) | 1/5 |
-| 51–80 | 300 | 0.60 | 0.60 | 5/10 | 0.02 | 0.64 / 0.64 | 0.58 / 0.57 | 0.57 / 0.57 | 4.45 / 4.48 | 4.23 / 4.16 | -0.07 (-0.19 to +0.05) | 2/5 |
-| 81+ | 462 | 0.48 | 0.51 | 8/10 | 0.02 | 0.55 / 0.59 | 0.43 / 0.45 | 0.34 / 0.37 | 4.92 / 4.86 | 5.08 / 5.02 | -0.06 (-0.18 to +0.04) | 3/5 |
+| 1–10 | 100 | 0.58 | 0.52 | 3/10 | 0.04 | 0.54 / 0.43 | 0.61 / 0.58 | 0.53 / 0.48 | 4.14 / 4.59 | 4.17 / 4.33 | +0.16 (-0.34 to +0.61) | 2/5 |
+| 11–25 | 150 | 0.50 | 0.47 | 3/10 | 0.03 | 0.44 / 0.41 | 0.55 / 0.51 | 0.50 / 0.46 | 4.28 / 4.37 | 3.96 / 4.05 | +0.09 (-0.18 to +0.38) | 1/5 |
+| 26–50 | 250 | 0.52 | 0.44 | 1/10 | 0.02 | 0.58 / 0.51 | 0.48 / 0.38 | 0.50 / 0.42 | 3.88 / 4.03 | 3.92 / 3.97 | +0.05 (-0.11 to +0.21) | 2/5 |
+| 51–80 | 300 | 0.60 | 0.61 | 7/10 | 0.02 | 0.64 / 0.65 | 0.58 / 0.58 | 0.57 / 0.58 | 4.45 / 4.49 | 4.23 / 4.12 | -0.11 (-0.23 to +0.01) | 4/5 |
+| 81+ | 462 | 0.48 | 0.50 | 5/10 | 0.02 | 0.55 / 0.56 | 0.43 / 0.45 | 0.34 / 0.36 | 4.92 / 4.87 | 5.08 / 5.00 | -0.08 (-0.19 to +0.03) | 3/5 |
 
 **Recruiting prestige: top 25 vs the rest**
 
 | tier | program-classes | consensus ρ | offer ρ | offer better (years) | ± se | 2012–16 cons / offer | 2017–22 cons / offer | net ρ cons / offer | MAE cons / offer (in-sample) | walk-forward MAE cons / offer | Δ (95% interval) | offer better (test years) |
 |---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|
-| 1–25 | 275 | 0.53 | 0.40 | 0/11 | 0.02 | 0.40 / 0.27 | 0.64 / 0.51 | 0.26 / 0.16 | 4.36 / 4.72 | 4.14 / 4.40 | +0.26 (-0.03 to +0.56) | 1/5 |
-| 26+ | 1122 | 0.63 | 0.61 | 1/11 | 0.01 | 0.67 / 0.67 | 0.59 / 0.57 | 0.29 / 0.30 | 4.51 / 4.52 | 4.54 / 4.51 | -0.03 (-0.12 to +0.05) | 3/5 |
+| 1–25 | 275 | 0.54 | 0.43 | 0/11 | 0.02 | 0.40 / 0.28 | 0.65 / 0.55 | 0.26 / 0.19 | 4.32 / 4.63 | 4.12 / 4.20 | +0.09 (-0.18 to +0.37) | 2/5 |
+| 26+ | 1122 | 0.63 | 0.61 | 3/11 | 0.01 | 0.67 / 0.66 | 0.59 / 0.57 | 0.29 / 0.29 | 4.52 / 4.53 | 4.55 / 4.50 | -0.05 (-0.13 to +0.03) | 4/5 |
 
 **On-field prestige (prior-season SRS rank): top 25 vs the rest**
 
 | tier | program-classes | consensus ρ | offer ρ | offer better (years) | ± se | 2012–16 cons / offer | 2017–22 cons / offer | net ρ cons / offer | MAE cons / offer (in-sample) | walk-forward MAE cons / offer | Δ (95% interval) | offer better (test years) |
 |---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|
-| 1–25 | 250 | 0.63 | 0.58 | 1/10 | 0.01 | 0.52 / 0.47 | 0.70 / 0.65 | 0.55 / 0.50 | 4.22 / 4.51 | 4.05 / 4.26 | +0.21 (-0.08 to +0.53) | 1/5 |
-| 26+ | 1012 | 0.66 | 0.65 | 2/10 | 0.01 | 0.71 / 0.72 | 0.62 / 0.60 | 0.40 / 0.40 | 4.52 / 4.55 | 4.55 / 4.53 | -0.02 (-0.11 to +0.07) | 4/5 |
+| 1–25 | 250 | 0.63 | 0.58 | 0/10 | 0.01 | 0.52 / 0.47 | 0.70 / 0.66 | 0.55 / 0.50 | 4.22 / 4.46 | 4.05 / 4.16 | +0.12 (-0.15 to +0.39) | 2/5 |
+| 26+ | 1012 | 0.66 | 0.65 | 3/10 | 0.01 | 0.71 / 0.71 | 0.62 / 0.61 | 0.40 / 0.40 | 4.52 / 4.55 | 4.55 / 4.49 | -0.06 (-0.14 to +0.03) | 4/5 |
 
 **Recruiting prestige: top 50 vs the rest**
 
 | tier | program-classes | consensus ρ | offer ρ | offer better (years) | ± se | 2012–16 cons / offer | 2017–22 cons / offer | net ρ cons / offer | MAE cons / offer (in-sample) | walk-forward MAE cons / offer | Δ (95% interval) | offer better (test years) |
 |---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|
-| 1–50 | 550 | 0.56 | 0.46 | 0/11 | 0.01 | 0.55 / 0.46 | 0.57 / 0.47 | 0.26 / 0.22 | 4.12 / 4.37 | 4.02 / 4.19 | +0.16 (-0.02 to +0.36) | 1/5 |
-| 51+ | 847 | 0.49 | 0.50 | 7/11 | 0.02 | 0.53 / 0.55 | 0.46 / 0.46 | 0.22 / 0.25 | 4.71 / 4.69 | 4.75 / 4.68 | -0.07 (-0.15 to +0.02) | 4/5 |
+| 1–50 | 550 | 0.56 | 0.47 | 0/11 | 0.01 | 0.55 / 0.47 | 0.56 / 0.47 | 0.25 / 0.21 | 4.12 / 4.32 | 4.00 / 4.06 | +0.06 (-0.12 to +0.23) | 2/5 |
+| 51+ | 847 | 0.48 | 0.49 | 7/11 | 0.02 | 0.52 / 0.53 | 0.45 / 0.45 | 0.21 / 0.23 | 4.71 / 4.70 | 4.76 / 4.68 | -0.07 (-0.15 to +0.00) | 4/5 |
 
 **On-field prestige (prior-season SRS rank): top 50 vs the rest**
 
 | tier | program-classes | consensus ρ | offer ρ | offer better (years) | ± se | 2012–16 cons / offer | 2017–22 cons / offer | net ρ cons / offer | MAE cons / offer (in-sample) | walk-forward MAE cons / offer | Δ (95% interval) | offer better (test years) |
 |---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---:|
-| 1–50 | 500 | 0.66 | 0.61 | 1/10 | 0.01 | 0.63 / 0.57 | 0.69 / 0.63 | 0.51 / 0.46 | 4.05 / 4.29 | 3.98 / 4.15 | +0.16 (-0.00 to +0.34) | 1/5 |
-| 51+ | 762 | 0.59 | 0.61 | 6/10 | 0.01 | 0.63 / 0.67 | 0.57 / 0.57 | 0.41 / 0.43 | 4.74 / 4.71 | 4.75 / 4.69 | -0.07 (-0.15 to +0.02) | 4/5 |
+| 1–50 | 500 | 0.66 | 0.62 | 0/10 | 0.01 | 0.63 / 0.58 | 0.69 / 0.64 | 0.51 / 0.47 | 4.05 / 4.24 | 3.98 / 4.07 | +0.08 (-0.06 to +0.24) | 2/5 |
+| 51+ | 762 | 0.59 | 0.61 | 6/10 | 0.01 | 0.63 / 0.65 | 0.57 / 0.58 | 0.41 / 0.42 | 4.74 / 4.72 | 4.75 / 4.66 | -0.09 (-0.17 to -0.01) | 4/5 |
 
 
 ### Power conferences vs everyone else
@@ -202,50 +202,50 @@ columns are the check that it is not a hindsight split.
 
 | tier | early 2013–17 MAE consensus / offer | offer better (early years) | walk-forward consensus MAE | Δ offer only | Δ 50/50 blend | offer better (test years) |
 |---|---|---:|---:|---|---|---:|
-| Power conferences | 4.42 / 4.69 | 0/5 | 4.07 | +0.165 (+0.02 to +0.31) | +0.050 (-0.02 to +0.12) | 0/5 |
-| everyone else (G5 + independents) | 4.76 / 4.78 | 2/5 | 4.86 | -0.118 (-0.23 to -0.02) | -0.085 (-0.14 to -0.03) | 5/5 |
+| Power conferences | 4.42 / 4.67 | 0/5 | 4.07 | +0.087 (-0.05 to +0.23) | +0.003 (-0.07 to +0.07) | 1/5 |
+| everyone else (G5 + independents) | 4.76 / 4.81 | 2/5 | 4.86 | -0.133 (-0.23 to -0.03) | -0.084 (-0.13 to -0.04) | 5/5 |
 
-Hybrid (consensus for Power programs, offer model for the rest), walk-forward: MAE 4.405 vs 4.464 for the consensus. Not adopted: the non-Power edge is absent in the early classes, so it fails the development-classes rule.
+Hybrid (consensus for Power programs, offer model for the rest), walk-forward: MAE 4.398 vs 4.464 for the consensus. Not adopted: the non-Power edge is absent in the early classes, so it fails the development-classes rule.
 
 
 ### Programs (≥ 8 scored classes), sorted by mean d
 
-Across these 124 programs, Spearman of mean d with mean u: **-0.07**.
+Across these 124 programs, Spearman of mean d with mean u: **-0.15**.
 `same sign` = classes in which d had the program's majority sign.
 
 | program | conf | classes | median consensus rank | median offer rank | mean d | ± se | same sign | mean u | contested commits |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Florida | SEC | 11 | 11 | 8 | +0.52 | 0.13 | 10/11 | -1.10 | 98% |
-| Texas | Big 12 | 11 | 9 | 6 | +0.50 | 0.31 | 8/11 | +0.10 | 97% |
-| Notre Dame | Independent | 11 | 12 | 11 | +0.35 | 0.14 | 8/11 | +3.36 | 99% |
-| Stanford | Pac-12 | 11 | 21 | 20 | +0.25 | 0.18 | 7/11 | -3.87 | 98% |
-| South Florida | American | 11 | 64 | 52 | +0.25 | 0.08 | 10/11 | -2.17 | 91% |
-| Navy | American | 11 | 108 | 82 | +0.22 | 0.06 | 10/11 | +3.08 | 73% |
-| Georgia Tech | ACC | 11 | 50 | 39 | +0.20 | 0.03 | 11/11 | -0.65 | 95% |
-| UCF | American | 11 | 60 | 50 | +0.18 | 0.04 | 11/11 | +4.37 | 92% |
-| Texas A&M | SEC | 11 | 10 | 7 | +0.17 | 0.14 | 6/11 | -2.80 | 96% |
-| Louisville | ACC | 11 | 41 | 30 | +0.16 | 0.05 | 9/11 | +3.08 | 92% |
-| Appalachian State | Sun Belt | 9 | 102 | 87 | +0.15 | 0.05 | 8/9 | +6.92 | 86% |
-| Michigan | Big Ten | 11 | 10 | 9 | +0.15 | 0.14 | 6/11 | +3.79 | 96% |
-| Middle Tennessee State | C-USA | 11 | 99 | 81 | +0.15 | 0.04 | 11/11 | -2.92 | 85% |
-| Vanderbilt | SEC | 11 | 46 | 46 | +0.15 | 0.06 | 8/11 | -4.53 | 96% |
-| NC State | ACC | 11 | 43 | 36 | +0.14 | 0.06 | 8/11 | +2.42 | 93% |
+| Texas | Big 12 | 11 | 9 | 4 | +0.56 | 0.28 | 8/11 | +0.10 | 97% |
+| Florida | SEC | 11 | 11 | 10 | +0.44 | 0.14 | 8/11 | -1.10 | 98% |
+| Notre Dame | Independent | 11 | 12 | 8 | +0.30 | 0.11 | 7/11 | +3.36 | 99% |
+| Tennessee | SEC | 11 | 15 | 12 | +0.24 | 0.16 | 8/11 | -1.22 | 97% |
+| South Florida | American | 11 | 64 | 56 | +0.22 | 0.07 | 9/11 | -2.17 | 91% |
+| Georgia Tech | ACC | 11 | 50 | 40 | +0.18 | 0.06 | 8/11 | -0.65 | 95% |
+| UCLA | Pac-12 | 11 | 22 | 18 | +0.17 | 0.08 | 7/11 | -1.84 | 97% |
+| UCF | American | 11 | 60 | 51 | +0.15 | 0.03 | 11/11 | +4.37 | 92% |
+| Texas A&M | SEC | 11 | 10 | 8 | +0.14 | 0.11 | 7/11 | -2.80 | 96% |
+| Michigan | Big Ten | 11 | 10 | 12 | +0.13 | 0.14 | 6/11 | +3.79 | 96% |
+| Texas Tech | Big 12 | 11 | 44 | 46 | +0.13 | 0.06 | 9/11 | +1.88 | 93% |
+| Maryland | Big Ten | 11 | 42 | 32 | +0.13 | 0.05 | 7/11 | -0.05 | 90% |
+| Georgia State | Sun Belt | 10 | 109 | 96 | +0.12 | 0.03 | 9/10 | -1.46 | 63% |
+| Stanford | Pac-12 | 11 | 21 | 20 | +0.12 | 0.11 | 7/11 | -3.87 | 98% |
+| Appalachian State | Sun Belt | 9 | 102 | 91 | +0.12 | 0.05 | 7/9 | +6.92 | 86% |
 | … | | | | | | | | | |
-| TCU | Big 12 | 11 | 32 | 31 | -0.11 | 0.06 | 8/11 | +3.25 | 92% |
-| Oregon State | Pac-12 | 11 | 59 | 59 | -0.12 | 0.03 | 9/11 | -1.37 | 85% |
-| BYU | Independent | 11 | 71 | 78 | -0.13 | 0.04 | 8/11 | +4.27 | 61% |
-| Boise State | Mountain West | 11 | 64 | 70 | -0.13 | 0.03 | 11/11 | +5.61 | 84% |
-| Baylor | Big 12 | 11 | 35 | 38 | -0.14 | 0.07 | 8/11 | +0.85 | 90% |
-| Clemson | ACC | 11 | 10 | 9 | -0.17 | 0.15 | 5/11 | +4.23 | 93% |
-| Wisconsin | Big Ten | 11 | 34 | 42 | -0.17 | 0.06 | 8/11 | +5.16 | 95% |
-| USC | Pac-12 | 11 | 9 | 14 | -0.22 | 0.18 | 5/11 | -1.59 | 97% |
-| Florida State | ACC | 11 | 12 | 11 | -0.24 | 0.16 | 7/11 | -4.71 | 96% |
-| Ohio State | Big Ten | 11 | 4 | 5 | -0.25 | 0.21 | 8/11 | +3.61 | 98% |
-| Georgia | SEC | 11 | 3 | 5 | -0.27 | 0.24 | 6/11 | +1.36 | 95% |
-| LSU | SEC | 11 | 7 | 10 | -0.29 | 0.15 | 8/11 | -1.39 | 93% |
-| Iowa | Big Ten | 11 | 44 | 55 | -0.31 | 0.09 | 10/11 | +6.64 | 93% |
-| Mississippi State | SEC | 11 | 26 | 40 | -0.38 | 0.08 | 10/11 | +0.80 | 90% |
-| Alabama | SEC | 11 | 1 | 3 | -0.88 | 0.19 | 9/11 | -0.37 | 99% |
+| Kansas State | Big 12 | 11 | 60 | 71 | -0.10 | 0.05 | 7/11 | +5.61 | 80% |
+| LSU | SEC | 11 | 7 | 9 | -0.11 | 0.15 | 5/11 | -1.39 | 93% |
+| Florida State | ACC | 11 | 12 | 10 | -0.11 | 0.18 | 6/11 | -4.71 | 96% |
+| Oregon State | Pac-12 | 11 | 59 | 60 | -0.12 | 0.03 | 9/11 | -1.37 | 85% |
+| Wisconsin | Big Ten | 11 | 34 | 41 | -0.12 | 0.06 | 8/11 | +5.16 | 95% |
+| West Virginia | Big 12 | 11 | 37 | 39 | -0.12 | 0.05 | 8/11 | +1.17 | 91% |
+| Penn State | Big Ten | 11 | 17 | 21 | -0.13 | 0.09 | 8/11 | +4.90 | 98% |
+| Washington State | Pac-12 | 11 | 53 | 65 | -0.15 | 0.04 | 10/11 | +2.90 | 90% |
+| Clemson | ACC | 11 | 10 | 9 | -0.15 | 0.13 | 6/11 | +4.23 | 93% |
+| Boise State | Mountain West | 11 | 64 | 71 | -0.15 | 0.04 | 10/11 | +5.61 | 84% |
+| Georgia | SEC | 11 | 3 | 4 | -0.26 | 0.17 | 6/11 | +1.36 | 95% |
+| Ohio State | Big Ten | 11 | 4 | 5 | -0.28 | 0.22 | 8/11 | +3.61 | 98% |
+| Iowa | Big Ten | 11 | 44 | 55 | -0.29 | 0.09 | 9/11 | +6.64 | 93% |
+| Mississippi State | SEC | 11 | 26 | 40 | -0.33 | 0.09 | 10/11 | +0.80 | 90% |
+| Alabama | SEC | 11 | 1 | 3 | -0.72 | 0.17 | 8/11 | -0.37 | 99% |
 
 Full per program-class data: `data/research/blend_disagreement.csv`.
 
@@ -263,11 +263,11 @@ Full per program-class data: `data/research/blend_disagreement.csv`.
 ## Run log
 
 ```
-[22:09:49] targets for classes 2012-2022
-[22:10:02] offer-model ranks done (6 walk-forward parameter sets)
-[22:10:02] rho done; walk-forward weights {2017: 0.5, 2018: 0.5, 2019: 0.5, 2020: 0.5, 2021: 0.5, 2022: 0.5}
-[22:10:02] forecasts done: MAE consensus 4.464, 25% 4.447, 50% 4.447, offer 4.488
-[22:10:02] disagreement rows: 1397
-[22:10:03] split sample: rho(early d, late u) = -0.033 over 123 programs
-[22:10:03] finished in 15s
+[20:24:49] targets for classes 2012-2022
+[20:25:11] offer-model ranks done (6 walk-forward parameter sets)
+[20:25:11] rho done; walk-forward weights {2017: 0.75, 2018: 0.5, 2019: 0.5, 2020: 0.5, 2021: 0.5, 2022: 0.5}
+[20:25:12] forecasts done: MAE consensus 4.464, 25% 4.437, 50% 4.424, offer 4.441
+[20:25:12] disagreement rows: 1397
+[20:25:12] split sample: rho(early d, late u) = -0.025 over 123 programs
+[20:25:12] finished in 24s
 ```

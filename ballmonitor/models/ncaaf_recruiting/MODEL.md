@@ -119,10 +119,12 @@ Instead of relying on subjective human recruiting analysts who may have regional
 
 2. **Recruit Quality Valuation:**
    A recruit's caliber $q_i$ is determined by the collective prestige of the programs they defeated:
-   $$q_i = \left( \sum_{s \in S_i \setminus \{c_i\}} e^{\gamma_s} \right)^p$$
-   where $p$ is `quality_power` (football, 0.5) or `bball_quality_power` (basketball, 0.6),
-   capturing diminishing marginal utility for additional offers. A recruit with no
-   competing offers scores 0 (football) or 1 (basketball).
+   $$q_i = \left( \sum_{s \in \text{top}_N(S_i \setminus \{c_i\})} e^{\gamma_s} \right)^p$$
+   Football (since v0.13.0): only his $N$ = `top_offers` (10) strongest other offers count and
+   $p$ = `quality_power` is 1, so the score is a plain sum; a very long offer list adds nothing
+   (RESEARCH_DRAFT.md). Through v0.12.0 football used every offer and $p = 0.5$. Basketball: every
+   offer, $p$ = `bball_quality_power` (0.6). A recruit with no competing offers scores 0
+   (football) or 1 (basketball).
 
 3. **Class Score & Rank Decay:**
    Recruits are sorted by score and summed through config formula **`recruit_points`**
@@ -193,11 +195,11 @@ Instead of relying on subjective human recruiting analysts who may have regional
      less accurate (RESEARCH_STARS.md).
    - The class sum is the same `recruit_points`; the output shows the program's blended rank next
      to its offers-only rank (`extras["blended"]`; `rank_class(..., blended=True)` for the page).
-   Evidence (RESEARCH_STARS.md): rank correlation with the next four seasons 0.704 vs 0.696
-   offers-only over test classes 2017–2022 (better in 5 of 6; +0.008 ± 0.002), On3's consensus
+   Evidence (RESEARCH_STARS.md): rank correlation with the next four seasons 0.711 vs 0.699
+   offers-only over test classes 2017–2022 (better in 4 of 6; +0.012 ± 0.004), On3's consensus
    team ranking 0.713; as a forecast next to prior-season SRS the three are within 0.07
-   points/game of each other. The gain is under the 0.01 adoption margin, which is why it is a
-   second ranking and not the default. `--set blend_rating_weight=0` switches it off.
+   points/game of each other. The gain is about one adoption margin (0.01) and uses the services'
+   ratings, which the offers-only ranking is meant to do without, so it stays a second ranking. `--set blend_rating_weight=0` switches it off.
 
 8. **Class effect (football, v0.12.0):** how much better or worse the class is than programs of the
    same level usually sign, in points per game of projected strength (`model.class_effects`).
@@ -240,23 +242,24 @@ overridden):
 
 | projection | MAE, points/game | by class year 2019 / 20 / 21 / 22 | bias | 80% range covers |
 |---|---:|---|---:|---:|
-| **default (v0.7.0): class rank + prior-season SRS** | **4.44** | 4.74 / 3.90 / 4.51 / 4.60 | 0.0 | 81% |
-| variant `class_rank_only` (the v0.4.0–v0.6.0 default) | 4.84 | 5.06 / 4.84 / 4.43 / 5.05 | −0.1 | 84% |
-| variant `roster_four_classes` | 4.30 | 4.63 / 3.77 / 4.32 / 4.46 | 0.0 | 82% |
+| **default (v0.7.0 form, refitted v0.13.0): class rank + prior-season SRS** | **4.39** | 4.65 / 3.88 / 4.49 / 4.52 | 0.0 | 83% |
+| variant `class_rank_only` (the v0.4.0–v0.6.0 default) | 4.75 | 5.00 / 4.74 / 4.43 / 4.85 | −0.1 | 85% |
+| variant `roster_four_classes` | 4.30 | 4.64 / 3.76 / 4.33 / 4.47 | 0.0 | 83% |
 | consensus rank + prior-season SRS (benchmark, RESEARCH.md) | 4.41 | | | |
 | prior-season SRS alone (no recruiting) | 5.21 | | | |
-| no-information mean | 6.68 | | | |
+| no-information mean | 6.66 | | | |
 
 Those coefficients were fitted on classes 2013–2018, whose targets run to the 2021 season,
 so the holdout is not strictly walk-forward. The strict version (coefficients for class Y
-fitted on classes ≤ Y−4 only; test classes 2018–2022 = **5 class years, 640
+fitted on classes ≤ Y−4 only; test classes 2018–2022 = **5 class years, 642
 program-classes, 131 programs, about 2 non-overlapping four-season periods**): class rank
-only 4.96 → with prior-season SRS **4.48** (−0.48, 95% interval −0.75 to −0.22 from a
+only 4.89 → with prior-season SRS **4.44** (−0.45, 95% interval −0.72 to −0.20 from a
 bootstrap over programs; better in 4 of 5 class years, slightly worse for 2021) → with the
-four-class roster rank 4.36 (a further −0.13, interval −0.24 to −0.01, 5 of 5 years; below
+four-class roster rank 4.36 (a further −0.08, interval −0.18 to +0.02, 5 of 5 years; below
 the 0.2 adoption margin set on the development classes, so it stays a variant). Prior SRS
-alone scores 5.16 and the consensus rank + prior 4.46: once the program's strength is
-known, the offer model and the consensus forecast equally well.
+alone scores 5.16 and the consensus rank + prior 4.46 (offer model minus consensus −0.02,
+interval −0.11 to +0.07): once the program's strength is known, the offer model and the
+consensus forecast equally well.
 
 Ranking agreement (Spearman ρ within each class year, vs 4-season SRS; walk-forward
 where params for class Y are chosen on classes ≤ Y−4; test classes 2017–2022 =
@@ -264,8 +267,9 @@ where params for class Y are chosen on classes ≤ Y−4; test classes 2017–20
 
 | ranking | mean ρ (2017–22) | after removing prior-season SRS |
 |---|---:|---:|
-| offer model, walk-forward params | 0.693 ± 0.025 | 0.371 |
-| offer model, defaults | 0.696 | 0.372 |
+| offer model, walk-forward params (the offer cap chosen walk-forward too: 10 in all 6 years) | 0.696 ± 0.025 | 0.375 |
+| offer model, defaults (v0.13.0) | 0.699 | 0.379 |
+| offer model, defaults through v0.12.0 (square root of every offer) | 0.696 | 0.372 |
 | On3 industry consensus | 0.713 ± 0.021 | 0.373 |
 | Rivals top 100 | 0.672 | 0.340 |
 | mean commit stars | 0.687 | 0.352 |
@@ -273,13 +277,14 @@ where params for class Y are chosen on classes ≤ Y−4; test classes 2017–20
 
 Honest summary: offers alone rank programs about as well as star averages and better
 than Rivals' top-100 list, but **below the industry consensus in all 6 test years** (by
-~0.02 ρ, about one standard error). The parameter surface is flat: no grid point beat
-the v0.3.0 defaults by the 0.01 ρ adoption margin on the development classes, so they
-were kept. Structural changes are flat too (**RESEARCH_VARIANTS.md**,
-`research_variants.py`, v0.7.0): crediting the committed school, counting only a recruit's
-strongest offers, a star blend, quarterback or line weights, counting only the best N
-commits and blending in the class average each moved the walk-forward ρ by −0.004 to
-+0.003 (the star blend was the +0.003), so the class ranking is unchanged in v0.7.0. The old `evaluate.py` FEI study (in-sample, r = −0.661 on 2012–2017) is
+~0.02 ρ, about one standard error). The parameter surface is flat: no grid point beats
+the config defaults by the 0.01 ρ adoption margin on the development classes. Structural
+changes are flat too (**RESEARCH_VARIANTS.md**, `research_variants.py`): from the v0.13.0
+defaults, crediting the committed school, a different offer cap, a square root or decaying
+offer weights, a star blend, quarterback or line weights, counting only the best N commits
+and blending in the class average each moved the walk-forward ρ by −0.005 to +0.000. The
+offer cap (v0.13.0) was adopted for what it does to the list of top recruits (RESEARCH_DRAFT.md),
+not for the class ranking, which it leaves where it was. The old `evaluate.py` FEI study (in-sample, r = −0.661 on 2012–2017) is
 superseded. Men's basketball is evaluated separately (below and RESEARCH_MBB.md).
 
 ## Men's basketball evaluation (v0.5.0)
@@ -424,7 +429,7 @@ WBB therefore stays unvalidated for the offer model; use ESPN grades for class s
 ## Variants
 
 - `class_rank_only` — the v0.4.0–v0.6.0 projection: class rank alone, no prior strength
-  (holdout MAE 4.84 vs 4.44). Also the only way to get a projection for the 2012 class.
+  (holdout MAE 4.75 vs 4.39). Also the only way to get a projection for the 2012 class.
 - `roster_four_classes` — the projection uses the program's average class rank over the
   four classes on the roster (holdout MAE 4.30; walk-forward gain 0.13 points/game, below
   the adoption margin, so not the default).
@@ -475,6 +480,15 @@ python evaluate.py --start 2012 --end 2017
 - Rivals team rankings (`data/teams/football{year}.csv`, 2012–2022).
 
 ## Changelog
+
+- 0.13.0 — Football recruit score simplified: the sum of program prestige over the recruit's **10 strongest
+  other offers** (new param `top_offers` = 10; 0 = all) with **no square root** (`quality_power` 0.5 -> 1.0).
+  Why: of each class's top 50 recruits by offer score, 38% were drafted with the cap against 33% without
+  (classes 2012-2021, better in 8 of 10; RESEARCH_DRAFT.md), and the order of recruits never depended on the
+  exponent. Class rankings barely move (a program's class rank changes by a median of 2 places; rank
+  correlation with the next four seasons 0.730 against 0.728 over 2012-2022). The cap was chosen with every
+  class in view, not walk-forward (RESEARCH.md says so). Projection line, backtest, studies and page data
+  regenerated. Basketball unchanged.
 
 - 0.12.0 — Class effect (football): the class against what programs of the same four-season strength
   usually sign, in points per game (new formulas `expected_class_rank`, `class_effect`; param

@@ -49,7 +49,7 @@ import research_variants as RV  # noqa: E402
 from src.ratings import attach_ratings, fit_rating_line  # noqa: E402
 
 DATA = MODEL_DIR / "data"
-DEFAULTS = R.DEFAULTS_V030
+DEFAULTS = R.DEFAULTS
 BLEND_WEIGHT = 0.5          # config blend_rating_weight
 FAMILIES = {
     "star_credit": [0.0, 0.25, 0.5, 1.0],
@@ -82,8 +82,9 @@ class ClassData:
         rs, tid, strength = RV.fit_class(year)
         self.rows = []
         for r in rs:
-            lost = [strength[tid[t]] for t in r.all_teams if t != r.committed_team]
-            r.score = sum(lost) ** DEFAULTS["quality_power"] if lost else 0.0
+            lost = sorted((strength[tid[t]] for t in r.all_teams if t != r.committed_team), reverse=True)
+            counted = lost[:DEFAULTS["top_offers"]] if DEFAULTS["top_offers"] else lost
+            r.score = sum(counted) ** DEFAULTS["quality_power"] if lost else 0.0
             self.rows.append((r, len(lost), r.score))
         self.rated = attach_ratings(DATA, year, rs)
         self.intercept, self.slope, self.fit_n = fit_rating_line(rs)

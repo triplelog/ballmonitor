@@ -23,47 +23,55 @@ effective number of non-overlapping outcome periods is about 1.5).
 
 | ranking | mean ρ | ± se | years beaten by model | mean ρ after prior SRS |
 |---|---:|---:|---:|---:|
-| **offer model, walk-forward params** | **0.693** | 0.025 | – | 0.371 |
-| offer model, v0.3.0 defaults | 0.696 | 0.025 | 1/6 | 0.372 |
+| **offer model, walk-forward params** | **0.696** | 0.025 | – | 0.375 |
+| offer model, config defaults (v0.13.0: 10 strongest offers, no square root) | 0.699 | 0.025 | 2/6 | 0.379 |
+| offer model, defaults through v0.12.0 (square root of every offer) | 0.696 | 0.025 | 2/6 | 0.372 |
 | On3 industry consensus (247/On3/Rivals/ESPN) | 0.713 | 0.021 | 0/6 | 0.373 |
 | Rivals team rank (top 100) | 0.672 | 0.024 | 4/6 | 0.340 |
 | mean commit stars | 0.687 | 0.028 | 3/6 | 0.352 |
 | prior-season SRS (not recruiting) | 0.616 | 0.033 | 4/6 | – |
-| _hindsight best grid point (not a forecast)_ | _0.700_ | | | |
+| _hindsight best grid point (not a forecast)_ | _0.701_ | | | |
 
 "After prior SRS": Spearman with the part of the target not explained by a linear fit
 on the program's previous-season SRS — how much a ranking adds beyond program inertia.
-Hindsight best = {'rank_decay': 1.0, 'quality_power': 0.75, 'l2_reg': 0.1, 'prestige_years': 2} (chosen on the test years themselves; shown only as a ceiling).
+Hindsight best = {'rank_decay': 0.93, 'quality_power': 0.75, 'l2_reg': 2.0, 'prestige_years': 2, 'top_offers': 10} (chosen on the test years themselves; shown only as a ceiling).
+
+**The config defaults are not a walk-forward choice.** `top_offers = 10` was chosen in v0.13.0 from
+the NFL draft study (RESEARCH_DRAFT.md) with every class in view, and `quality_power = 1` for
+simplicity. The walk-forward row is the honest out-of-sample number: for each test year it picks
+all five settings, the cap included, on earlier classes only.
 
 ## Per class year
 
-| class | teams | walk-forward model | params chosen (decay, power, l2, years) | consensus | rivals | stars | prior SRS |
+| class | teams | walk-forward model | params chosen (decay, power, l2, years, top offers) | consensus | rivals | stars | prior SRS |
 |---|---:|---:|---|---:|---:|---:|---:|
-| 2012 | 123 | _0.733 (v0.3.0, in-sample)_ | (training only) | 0.742 | 0.761 | 0.776 | – |
-| 2013 | 125 | _0.775 (v0.3.0, in-sample)_ | (training only) | 0.785 | 0.766 | 0.768 | 0.727 |
-| 2014 | 127 | _0.814 (v0.3.0, in-sample)_ | (training only) | 0.791 | 0.803 | 0.763 | 0.697 |
-| 2015 | 127 | _0.756 (v0.3.0, in-sample)_ | (training only) | 0.769 | 0.774 | 0.766 | 0.720 |
-| 2016 | 127 | _0.760 (v0.3.0, in-sample)_ | (training only) | 0.783 | 0.789 | 0.751 | 0.691 |
-| 2017 | 126 | 0.656 | 0.8, 0.25, 0.1, 1 | 0.685 | 0.659 | 0.640 | 0.610 |
-| 2018 | 127 | 0.606 | 0.8, 0.25, 0.1, 1 | 0.649 | 0.627 | 0.610 | 0.661 |
-| 2019 | 127 | 0.693 | 0.8, 0.25, 0.1, 1 | 0.705 | 0.647 | 0.663 | 0.634 |
-| 2020 | 127 | 0.712 | 0.8, 0.25, 0.5, 1 | 0.718 | 0.660 | 0.681 | 0.730 |
-| 2021 | 130 | 0.793 | 0.95, 0.75, 2.0, 1 | 0.806 | 0.793 | 0.806 | 0.499 |
-| 2022 | 131 | 0.697 | 0.95, 0.5, 0.5, 1 | 0.712 | 0.649 | 0.722 | 0.560 |
+| 2012 | 123 | _0.754 (config defaults, in-sample)_ | (training only) | 0.742 | 0.761 | 0.776 | – |
+| 2013 | 125 | _0.772 (config defaults, in-sample)_ | (training only) | 0.785 | 0.766 | 0.768 | 0.727 |
+| 2014 | 127 | _0.808 (config defaults, in-sample)_ | (training only) | 0.791 | 0.803 | 0.763 | 0.697 |
+| 2015 | 127 | _0.760 (config defaults, in-sample)_ | (training only) | 0.769 | 0.774 | 0.766 | 0.720 |
+| 2016 | 127 | _0.737 (config defaults, in-sample)_ | (training only) | 0.783 | 0.789 | 0.751 | 0.691 |
+| 2017 | 126 | 0.654 | 0.85, 0.5, 0.1, 2, 10 | 0.685 | 0.659 | 0.640 | 0.610 |
+| 2018 | 127 | 0.606 | 0.8, 0.25, 0.1, 1, 10 | 0.649 | 0.627 | 0.610 | 0.661 |
+| 2019 | 127 | 0.704 | 0.8, 0.25, 0.1, 1, 10 | 0.705 | 0.647 | 0.663 | 0.634 |
+| 2020 | 127 | 0.713 | 0.8, 0.25, 0.1, 1, 10 | 0.718 | 0.660 | 0.681 | 0.730 |
+| 2021 | 130 | 0.793 | 0.9, 0.5, 2.0, 1, 10 | 0.806 | 0.793 | 0.806 | 0.499 |
+| 2022 | 131 | 0.703 | 1.0, 1.0, 2.0, 1, 10 | 0.712 | 0.649 | 0.722 | 0.560 |
 
-## Defaults for v0.4.0 (decided on development classes only)
+## Defaults (v0.13.0), checked against the development classes
 
 The grid point with the best mean ρ on the development classes 2012–2018 is
-`{'rank_decay': 0.95, 'quality_power': 0.5, 'l2_reg': 0.5, 'prestige_years': 1}`. It replaces the v0.3.0 defaults only if it is better on those
-classes by at least 0.01 ρ. It is not, so the v0.3.0 defaults are kept.
-Defaults: `rank_decay = 0.95`, `quality_power = 0.5`, `l2_reg = 0.5`, `prestige_years = 1`.
+`{'rank_decay': 1.0, 'quality_power': 1.0, 'l2_reg': 2.0, 'prestige_years': 1, 'top_offers': 10}`. It replaces the config defaults only if it is better on those
+classes by at least 0.01 ρ. It is not, so the config defaults are kept.
+Defaults: `rank_decay = 0.95`, `quality_power = 1.0`, `l2_reg = 0.5`, `prestige_years = 1`, `top_offers = 10`.
 The holdout classes 2019–2022 (4 class years, also `data/backtest.csv`) did not
-influence this decision or the projection line below.
+influence the projection line below. They were in view when `top_offers` was set (see the note above),
+so the holdout column is not out-of-sample for that one setting.
 
 | ranking | dev mean ρ | holdout mean ρ |
 |---|---:|---:|
-| offer model, dev-best grid point | 0.731 | 0.724 |
-| offer model, v0.3.0 defaults | 0.731 | 0.724 |
+| offer model, dev-best grid point | 0.733 | 0.724 |
+| offer model, config defaults (v0.13.0) | 0.730 | 0.730 |
+| offer model, defaults through v0.12.0 | 0.731 | 0.724 |
 | On3 industry consensus (247/On3/Rivals/ESPN) | 0.744 | 0.736 |
 | Rivals team rank (top 100) | 0.740 | 0.687 |
 | mean commit stars | 0.725 | 0.718 |
@@ -71,10 +79,11 @@ influence this decision or the projection line below.
 
 Sensitivity (dev / holdout mean ρ when one parameter is changed from the defaults):
 
-- `rank_decay`: 0.8 → 0.724 / 0.724; 0.85 → 0.729 / 0.727; 0.9 → 0.730 / 0.727; 0.93 → 0.731 / 0.726; 0.95 → 0.731 / 0.724; 0.97 → 0.729 / 0.721; 1.0 → 0.728 / 0.712
-- `quality_power`: 0.25 → 0.721 / 0.706; 0.5 → 0.731 / 0.724; 0.75 → 0.730 / 0.727; 1.0 → 0.726 / 0.725
-- `l2_reg`: 0.1 → 0.731 / 0.725; 0.5 → 0.731 / 0.724; 2.0 → 0.729 / 0.718
-- `prestige_years`: 1 → 0.731 / 0.724; 2 → 0.730 / 0.728; 3 → 0.730 / 0.728
+- `rank_decay`: 0.8 → 0.721 / 0.721; 0.85 → 0.724 / 0.725; 0.9 → 0.726 / 0.728; 0.93 → 0.728 / 0.730; 0.95 → 0.730 / 0.730; 0.97 → 0.731 / 0.729; 1.0 → 0.732 / 0.728
+- `quality_power`: 0.25 → 0.720 / 0.703; 0.5 → 0.730 / 0.725; 0.75 → 0.732 / 0.729; 1.0 → 0.730 / 0.730
+- `l2_reg`: 0.1 → 0.728 / 0.729; 0.5 → 0.730 / 0.730; 2.0 → 0.732 / 0.729
+- `prestige_years`: 1 → 0.730 / 0.730; 2 → 0.727 / 0.731; 3 → 0.726 / 0.732
+- `top_offers`: 0 → 0.726 / 0.725; 10 → 0.730 / 0.730
 
 ## Projected 4-season SRS from the class rank alone (the v0.4.0-v0.6.0 line)
 
@@ -83,13 +92,13 @@ development classes (rank-based rankings use ln(rank)); scored on the holdout cl
 
 | predictor | fit (dev) | holdout MAE | bias | 80% range coverage |
 |---|---|---:|---:|---:|
-| offer model ln(national rank) | 25.62 -6.56·x, sd 6.53 | 4.83 | -0.12 | 0.83 |
+| offer model ln(national rank) | 25.62 -6.55·x, sd 6.51 | 4.75 | -0.12 | 0.85 |
 | mean commit stars | -30.87 +11.73·x, sd 6.14 | 5.41 | +1.89 | 0.78 |
 | dev-period mean (no information) | 0.21 | 6.66 | +0.05 | – |
 
 (Prior-season SRS is not fitted here: there are no 2011 game scores for the 2012 class.)
 
-That class-rank-only line (v0.4.0-v0.6.0 defaults: `proj_intercept = 25.62`, `proj_slope = -6.56`, `projection_sd = 6.53`)
+That class-rank-only line (v0.4.0-v0.6.0 defaults: `proj_intercept = 25.62`, `proj_slope = -6.55`, `projection_sd = 6.51`)
 is kept as variant `class_rank_only`. The default since v0.7.0 is the line below.
 
 ## Projection with the program's own recent strength (v0.7.0)
@@ -110,60 +119,60 @@ years are not independent outcomes.
 
 | forecast (walk-forward) | MAE | RMSE | bias | 80% range coverage | 2018 | 2019 | 2020 | 2021 | 2022 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| offer-model class rank only (v0.6.0 form) | 4.95 | 6.12 | -0.17 | 0.81 | 5.40 | 5.09 | 4.86 | 4.43 | 5.01 |
-| **class rank + prior SRS, 1 season** | 4.49 | 5.61 | -0.05 | 0.80 | 4.66 | 4.76 | 3.92 | 4.48 | 4.61 |
-| class rank + prior SRS, 2 seasons | 4.47 | 5.56 | -0.06 | 0.82 | 4.67 | 4.67 | 4.09 | 4.01 | 4.91 |
-| class rank + prior SRS, 3 seasons | 4.41 | 5.49 | -0.06 | 0.81 | 4.72 | 4.49 | 4.19 | 3.89 | 4.78 |
-| class rank + prior SRS, 4 seasons | 4.42 | 5.48 | -0.05 | 0.81 | 4.78 | 4.49 | 4.17 | 3.91 | 4.75 |
-| class rank + prior SRS, window chosen on the training classes | 4.49 | 5.62 | -0.07 | 0.79 | 4.67 | 4.49 | 4.17 | 4.48 | 4.61 |
-| roster rank (2 classes) + prior SRS, 1 season | 4.39 | 5.43 | -0.07 | 0.80 | 4.58 | 4.69 | 3.82 | 4.37 | 4.48 |
-| roster rank (3 classes) + prior SRS, 1 season | 4.37 | 5.41 | -0.07 | 0.80 | 4.58 | 4.62 | 3.86 | 4.34 | 4.44 |
-| roster rank (4 classes) + prior SRS, 1 season | 4.36 | 5.40 | -0.07 | 0.80 | 4.58 | 4.64 | 3.80 | 4.29 | 4.47 |
+| offer-model class rank only (v0.6.0 form) | 4.89 | 6.06 | -0.17 | 0.84 | 5.43 | 5.02 | 4.75 | 4.42 | 4.85 |
+| **class rank + prior SRS, 1 season** | 4.44 | 5.56 | -0.05 | 0.81 | 4.65 | 4.67 | 3.90 | 4.47 | 4.52 |
+| class rank + prior SRS, 2 seasons | 4.43 | 5.52 | -0.06 | 0.83 | 4.68 | 4.60 | 4.07 | 3.98 | 4.83 |
+| class rank + prior SRS, 3 seasons | 4.38 | 5.45 | -0.06 | 0.82 | 4.73 | 4.42 | 4.15 | 3.90 | 4.69 |
+| class rank + prior SRS, 4 seasons | 4.39 | 5.45 | -0.05 | 0.82 | 4.79 | 4.42 | 4.15 | 3.91 | 4.67 |
+| class rank + prior SRS, window chosen on the training classes | 4.40 | 5.54 | -0.07 | 0.81 | 4.68 | 4.42 | 3.90 | 4.47 | 4.52 |
+| roster rank (2 classes) + prior SRS, 1 season | 4.36 | 5.40 | -0.06 | 0.81 | 4.54 | 4.67 | 3.78 | 4.36 | 4.45 |
+| roster rank (3 classes) + prior SRS, 1 season | 4.36 | 5.40 | -0.06 | 0.81 | 4.61 | 4.60 | 3.85 | 4.33 | 4.43 |
+| roster rank (4 classes) + prior SRS, 1 season | 4.36 | 5.40 | -0.05 | 0.81 | 4.59 | 4.65 | 3.80 | 4.30 | 4.47 |
 | _prior SRS only, 1 season (no recruiting)_ | 5.16 | 6.46 | +0.07 | 0.80 | 4.95 | 5.26 | 4.21 | 5.75 | 5.61 |
 | _consensus class rank only_ | 4.81 | 5.90 | -0.12 | 0.83 | 5.24 | 4.93 | 4.70 | 4.36 | 4.84 |
 | _consensus class rank + prior SRS, 1 season_ | 4.46 | 5.51 | -0.03 | 0.80 | 4.64 | 4.68 | 3.85 | 4.50 | 4.65 |
 | _training-period mean (no information)_ | 6.65 | 8.50 | -0.03 | 0.83 | 6.59 | 6.61 | 6.49 | 6.67 | 6.88 |
 
 (The right-hand columns are the MAE of each test class year. The window chosen on the training
-classes was 2018: 2, 2019: 3, 2020: 4, 2021: 1, 2022: 1 seasons.)
+classes was 2018: 2, 2019: 3, 2020: 1, 2021: 1, 2022: 1 seasons.)
 
-- Adding the prior SRS (1 season) changes the MAE by -0.47 points/game (95% interval -0.75 to -0.21, bootstrap over 131 programs; better in 4 of 5 class years).
-- With the window chosen on the training classes instead: -0.47 points/game (95% interval -0.74 to -0.22, bootstrap over 131 programs; better in 4 of 5 class years).
-- Averaging the class rank over 4 classes on top of that: -0.13 points/game (95% interval -0.24 to -0.02, bootstrap over 131 programs; better in 5 of 5 class years).
-- Offer-model rank + prior against consensus rank + prior: +0.02 points/game (95% interval -0.07 to +0.12, bootstrap over 131 programs; better in 2 of 5 class years)
+- Adding the prior SRS (1 season) changes the MAE by -0.45 points/game (95% interval -0.72 to -0.20, bootstrap over 131 programs; better in 4 of 5 class years).
+- With the window chosen on the training classes instead: -0.49 points/game (95% interval -0.76 to -0.26, bootstrap over 131 programs; better in 4 of 5 class years).
+- Averaging the class rank over 4 classes on top of that: -0.08 points/game (95% interval -0.18 to +0.02, bootstrap over 131 programs; better in 5 of 5 class years).
+- Offer-model rank + prior against consensus rank + prior: -0.02 points/game (95% interval -0.11 to +0.07, bootstrap over 131 programs; better in 3 of 5 class years)
   (no real difference: with the program's strength known, the two rankings forecast alike).
 
 **Decision rule (development classes only).** Leave-one-class-out MAE on classes 2013-2018; a change is adopted if it gains at least 0.2 points/game.
 
 | forecast | leave-one-class-out MAE, development classes |
 |---|---:|
-| class rank only | 5.32 |
+| class rank only | 5.30 |
 | class rank + prior SRS, 1 season | 4.74 |
-| class rank + prior SRS, 2 seasons | 4.75 |
-| class rank + prior SRS, 3 seasons | 4.75 |
-| class rank + prior SRS, 4 seasons | 4.76 |
-| roster rank (2 classes) + prior SRS, 1 season | 4.65 |
-| roster rank (3 classes) + prior SRS, 1 season | 4.62 |
-| roster rank (4 classes) + prior SRS, 1 season | 4.61 |
+| class rank + prior SRS, 2 seasons | 4.76 |
+| class rank + prior SRS, 3 seasons | 4.76 |
+| class rank + prior SRS, 4 seasons | 4.77 |
+| roster rank (2 classes) + prior SRS, 1 season | 4.66 |
+| roster rank (3 classes) + prior SRS, 1 season | 4.65 |
+| roster rank (4 classes) + prior SRS, 1 season | 4.64 |
 
-- Prior SRS: best window 1 season (the windows are within 0.02 of each other), gain 0.59: **adopted**.
-- Roster rank: best 4 classes, further gain 0.12: below the margin, **not adopted** as the default; kept as variant `roster_four_classes`.
+- Prior SRS: best window 1 season (the windows are within 0.03 of each other), gain 0.57: **adopted**.
+- Roster rank: best 4 classes, further gain 0.10: below the margin, **not adopted** as the default; kept as variant `roster_four_classes`.
 
 **Config line** (fitted on classes 2013-2018, scored on the holdout classes 2019-2022 = `data/backtest.csv`, which did not influence the choice; this fit is not
 strictly walk-forward for the holdout, because the 2018 class's target ends in 2021, so the walk-forward table above is the headline):
 
 | forecast (fitted on development classes) | coefficients | sd | holdout MAE | bias | 80% range coverage |
 |---|---|---:|---:|---:|---:|
-| **default** | +15.35, -3.91, +0.36 | 5.80 | 4.44 | -0.03 | 0.81 |
-| class rank only | +25.52, -6.53 | 6.49 | 4.83 | -0.10 | 0.83 |
-| roster rank (4 classes) + prior | +17.65, -4.51, +0.34 | 5.69 | 4.30 | -0.04 | 0.82 |
+| **default** | +15.24, -3.88, +0.36 | 5.81 | 4.39 | -0.03 | 0.83 |
+| class rank only | +25.43, -6.50 | 6.49 | 4.75 | -0.11 | 0.85 |
+| roster rank (4 classes) + prior | +17.19, -4.38, +0.34 | 5.72 | 4.30 | -0.03 | 0.83 |
 | _consensus rank + prior_ | +17.13, -4.37, +0.32 | 5.69 | 4.41 | +0.01 | 0.81 |
 | _prior SRS only_ | +0.16, +0.58 | 6.45 | 5.21 | +0.08 | 0.79 |
 
 (Coefficients in order: intercept, ln(rank) if used, prior SRS if used.)
 
-Config: `proj_intercept = 15.35`, `proj_slope = -3.91`, `proj_prior_weight = 0.36`, `projection_sd = 5.80`, `proj_prior_seasons = 1`, `proj_roster_classes = 1`, `proj_prior_default = -11.3` (mean first-season SRS of 8 programs new to FBS through 2018). Holdout: 515 program-classes, MAE 4.44 by class year 4.74 / 3.90 / 4.50 / 4.61.
-Variant `roster_four_classes`: `proj_intercept = 17.65`, `proj_slope = -4.51`, `proj_prior_weight = 0.34`, `projection_sd = 5.69`, `proj_roster_classes = 4`.
+Config: `proj_intercept = 15.24`, `proj_slope = -3.88`, `proj_prior_weight = 0.36`, `projection_sd = 5.81`, `proj_prior_seasons = 1`, `proj_roster_classes = 1`, `proj_prior_default = -11.3` (mean first-season SRS of 8 programs new to FBS through 2018). Holdout: 515 program-classes, MAE 4.39 by class year 4.65 / 3.88 / 4.49 / 4.52.
+Variant `roster_four_classes`: `proj_intercept = 17.19`, `proj_slope = -4.38`, `proj_prior_weight = 0.34`, `projection_sd = 5.72`, `proj_roster_classes = 4`.
 
 Hindsight note: on the test and holdout classes a 3- or 4-season window did slightly better than
 the one chosen; that was not known on the development classes and is not used.
@@ -190,25 +199,37 @@ the one chosen; that was not known on the development classes and is not used.
 ## Run log
 
 ```
-[08:29:22] targets for classes 2012-2022; games 12976
-[08:29:22] benchmarks done
-[08:29:36] grid 21/252
-[08:30:00] grid 42/252
-[08:30:35] grid 63/252
-[08:30:46] grid 84/252
-[08:30:56] grid 105/252
-[08:31:13] grid 126/252
-[08:31:38] grid 147/252
-[08:31:49] grid 168/252
-[08:31:57] grid 189/252
-[08:32:11] grid 210/252
-[08:32:29] grid 231/252
-[08:32:40] grid 252/252
-[08:32:40] defaults chosen on 2012-2018: {'rank_decay': 0.95, 'quality_power': 0.5, 'l2_reg': 0.5, 'prestige_years': 1}
-[08:32:42] projection on dev: {'a': 25.62487573312671, 'b': -6.557114206566786, 'sd': 6.530118976223277, 'mae': 4.834935771522594, 'bias': -0.11906513011424748, 'n': 515, 'in_80': 0.8330097087378641}
-[08:32:42] projection: dev leave-one-class-out picks 1 prior seasons (adopt True), roster 4 classes (adopt False)
-[08:32:43] projection walk-forward 2018-2022: rank only MAE 4.95, + 1-season prior 4.49, roster 4 4.36
-[08:32:43] wrote data/outcomes/fbs_team_srs.csv (seasons 2012-2026)
-[08:32:43] wrote data/backtest.csv (515 rows, classes 2019-2022)
-[08:32:43] finished in 201s
+[20:18:53] targets for classes 2012-2022; games 12976
+[20:18:53] benchmarks done
+[20:19:07] grid 21/504
+[20:19:13] grid 42/504
+[20:19:38] grid 63/504
+[20:19:47] grid 84/504
+[20:19:56] grid 105/504
+[20:20:36] grid 126/504
+[20:20:47] grid 147/504
+[20:20:58] grid 168/504
+[20:21:08] grid 189/504
+[20:21:15] grid 210/504
+[20:21:32] grid 231/504
+[20:21:41] grid 252/504
+[20:21:50] grid 273/504
+[20:22:17] grid 294/504
+[20:22:28] grid 315/504
+[20:22:39] grid 336/504
+[20:22:48] grid 357/504
+[20:22:54] grid 378/504
+[20:23:07] grid 399/504
+[20:23:16] grid 420/504
+[20:23:25] grid 441/504
+[20:23:45] grid 462/504
+[20:23:56] grid 483/504
+[20:24:07] grid 504/504
+[20:24:07] defaults chosen on 2012-2018: {'rank_decay': 0.95, 'quality_power': 1.0, 'l2_reg': 0.5, 'prestige_years': 1, 'top_offers': 10}
+[20:24:09] projection on dev: {'a': 25.61847501337369, 'b': -6.5481345320168, 'sd': 6.511692280381028, 'mae': 4.75048065167082, 'bias': -0.12091516697702366, 'n': 515, 'in_80': 0.8524271844660194}
+[20:24:10] projection: dev leave-one-class-out picks 1 prior seasons (adopt True), roster 4 classes (adopt False)
+[20:24:10] projection walk-forward 2018-2022: rank only MAE 4.89, + 1-season prior 4.44, roster 4 4.36
+[20:24:10] wrote data/outcomes/fbs_team_srs.csv (seasons 2012-2026)
+[20:24:10] wrote data/backtest.csv (515 rows, classes 2019-2022)
+[20:24:10] finished in 317s
 ```

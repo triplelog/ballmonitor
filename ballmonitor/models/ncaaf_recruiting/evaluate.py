@@ -128,7 +128,7 @@ def main():
     print("================================================================================\n")
 
     # 1. Plackett-Luce Model
-    pl_engine = EloEngine(method=RankingMethod.PLACKETT_LUCE, rank_decay=0.95, quality_power=0.5)
+    pl_engine = EloEngine(method=RankingMethod.PLACKETT_LUCE, rank_decay=0.95, quality_power=1.0, top_offers=10)
     pl_res = run_evaluation(pl_engine, args.start, args.end, args.years_out, loader, fei_by_year)
 
     # 2. Sequential Elo Model

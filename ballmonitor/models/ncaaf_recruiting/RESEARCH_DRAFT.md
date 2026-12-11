@@ -16,16 +16,18 @@ ambiguous. Unmatched picks lower every group's rate a little.
 
 | group | recruits | drafted | first 100 picks | first round |
 |---|---:|---:|---:|---:|
-| offers top 50 | 500 | 33.4% | 19.8% | 9.0% |
+| offers top 250 | 2500 | 24.6% | 13.3% | 5.3% |
+| rating top 250 | 2500 | 33.2% | 17.3% | 6.8% |
+| offers top 50 | 500 | 38.2% | 22.6% | 9.8% |
 | rating top 50 | 500 | 61.6% | 42.6% | 21.2% |
 | 5 stars | 334 | 55.4% | 39.8% | 22.2% |
-| offers 51-250 | 2000 | 21.4% | 11.0% | 4.2% |
+| offers 51-250 | 2000 | 21.2% | 10.9% | 4.2% |
 | rating 51-250 | 2000 | 26.1% | 10.9% | 3.1% |
 | 4 stars | 3506 | 20.0% | 9.5% | 3.1% |
-| offers 251-400 | 1500 | 15.7% | 7.3% | 2.6% |
+| offers 251-400 | 1500 | 14.6% | 6.9% | 2.3% |
 | rating 251-400 | 1500 | 14.6% | 6.0% | 1.9% |
 | 3 stars | 12010 | 6.5% | 2.1% | 0.6% |
-| everyone else in the class | 33010 | 3.8% | 1.3% | 0.3% |
+| everyone else in the class | 33010 | 3.8% | 1.2% | 0.3% |
 
 "rating" = the services' industry rating (recruits with a rating of their own); stars are the
 class file's (Rivals). "Everyone else" = recruits outside the offers top 400.
@@ -38,50 +40,67 @@ drafted rate is higher.
 
 | comparison | drafted | first 100 picks | first round | classes ahead |
 |---|---:|---:|---:|---:|
-| offers top 50 − rating top 50 | -28.2 (-33.4 to -23.0) | -22.8 (-27.4 to -18.4) | -12.2 (-14.6 to -9.8) | 0/10 |
-| offers top 50 − 5 stars | -22.0 (-24.9 to -18.9) | -20.0 (-24.5 to -15.5) | -13.2 (-15.4 to -11.1) | 0/10 |
-| offers 51-250 − rating 51-250 | -4.6 (-7.1 to -2.3) | +0.1 (-1.1 to +1.3) | +1.0 (+0.3 to +1.7) | 0/10 |
-| offers 251-400 − rating 251-400 | +1.1 (-0.3 to +2.3) | +1.3 (-0.2 to +2.8) | +0.7 (-0.2 to +1.5) | 7/10 |
-| offers top 50 only − rating top 50 only | -41.5 (-49.5 to -34.2) | -33.5 (-39.0 to -27.7) | -17.9 (-21.0 to -14.9) | 0/10 |
-| offers top 250 only − rating top 250 only | -20.9 (-24.6 to -16.9) | -10.2 (-12.3 to -7.9) | -3.7 (-5.1 to -2.3) | 0/10 |
+| offers top 250 − rating top 250 | -8.6 (-11.2 to -6.3) | -4.0 (-5.2 to -2.9) | -1.5 (-2.1 to -0.9) | 0/10 |
+| offers top 50 − rating top 50 | -23.4 (-30.4 to -17.2) | -20.0 (-25.2 to -15.0) | -11.4 (-14.0 to -9.0) | 0/10 |
+| offers top 50 − 5 stars | -17.2 (-19.9 to -13.8) | -17.2 (-22.3 to -12.4) | -12.4 (-14.5 to -10.3) | 0/10 |
+| offers 51-250 − rating 51-250 | -4.9 (-6.8 to -3.0) | +0.0 (-1.0 to +1.1) | +1.0 (+0.4 to +1.6) | 0/10 |
+| offers 251-400 − rating 251-400 | +0.0 (-1.7 to +1.8) | +0.9 (-0.2 to +2.0) | +0.5 (-0.3 to +1.3) | 4/10 |
+| offers top 50 only − rating top 50 only | -36.3 (-46.0 to -26.6) | -31.1 (-37.2 to -24.0) | -17.7 (-20.8 to -14.3) | 0/10 |
+| offers top 250 only − rating top 250 only | -20.1 (-24.0 to -15.9) | -9.4 (-11.1 to -7.4) | -3.5 (-4.7 to -2.3) | 0/10 |
 
 ## Where the two lists disagree
 
 | group | recruits | drafted | first 100 picks | first round |
 |---|---:|---:|---:|---:|
-| both top 50 | 160 | 66.9% | 44.4% | 23.8% |
-| offers top 50 only | 340 | 17.6% | 8.2% | 2.1% |
-| rating top 50 only | 340 | 59.1% | 41.8% | 20.0% |
-| both top 250 | 1387 | 37.0% | 20.6% | 8.7% |
-| offers top 250 only | 1113 | 7.5% | 3.0% | 0.7% |
-| rating top 250 only | 1113 | 28.4% | 13.1% | 4.4% |
+| both top 50 | 178 | 68.5% | 46.1% | 22.5% |
+| offers top 50 only | 322 | 21.4% | 9.6% | 2.8% |
+| rating top 50 only | 322 | 57.8% | 40.7% | 20.5% |
+| both top 250 | 1436 | 37.5% | 21.0% | 8.6% |
+| offers top 250 only | 1064 | 7.2% | 2.8% | 0.8% |
+| rating top 250 only | 1064 | 27.3% | 12.2% | 4.2% |
 
 ## By class: drafted rate
 
 | class | offers top 50 | rating top 50 | 5 stars | offers 51-250 | rating 51-250 | 4 stars | tied at offer cut 50 / 250 |
 |---|---:|---:|---:|---:|---:|---:|---|
-| 2012 | 38.0% | 64.0% | 60.6% | 19.5% | 20.5% | 19.3% | 1 / 1 |
-| 2013 | 38.0% | 58.0% | 64.7% | 19.0% | 22.5% | 18.8% | 1 / 1 |
-| 2014 | 34.0% | 62.0% | 61.8% | 20.5% | 21.0% | 19.5% | 1 / 1 |
-| 2015 | 30.0% | 48.0% | 50.0% | 22.5% | 23.0% | 20.9% | 1 / 1 |
-| 2016 | 32.0% | 48.0% | 45.5% | 17.5% | 26.5% | 19.5% | 1 / 1 |
-| 2017 | 38.0% | 66.0% | 63.9% | 27.5% | 30.0% | 23.6% | 1 / 1 |
-| 2018 | 32.0% | 62.0% | 54.5% | 22.0% | 25.0% | 18.5% | 1 / 1 |
-| 2019 | 28.0% | 66.0% | 53.3% | 23.0% | 27.5% | 19.4% | 1 / 1 |
-| 2020 | 30.0% | 64.0% | 51.4% | 20.0% | 31.5% | 17.7% | 1 / 1 |
+| 2012 | 40.0% | 64.0% | 60.6% | 18.0% | 20.5% | 19.3% | 1 / 1 |
+| 2013 | 44.0% | 58.0% | 64.7% | 18.5% | 22.5% | 18.8% | 1 / 1 |
+| 2014 | 42.0% | 62.0% | 61.8% | 20.5% | 21.0% | 19.5% | 1 / 1 |
+| 2015 | 40.0% | 48.0% | 50.0% | 20.5% | 23.0% | 20.9% | 1 / 1 |
+| 2016 | 38.0% | 48.0% | 45.5% | 18.0% | 26.5% | 19.5% | 1 / 1 |
+| 2017 | 44.0% | 66.0% | 63.9% | 25.0% | 30.0% | 23.6% | 1 / 1 |
+| 2018 | 36.0% | 62.0% | 54.5% | 22.0% | 25.0% | 18.5% | 1 / 1 |
+| 2019 | 34.0% | 66.0% | 53.3% | 24.5% | 27.5% | 19.4% | 1 / 1 |
+| 2020 | 30.0% | 64.0% | 51.4% | 22.0% | 31.5% | 17.7% | 1 / 1 |
 | 2021 | 34.0% | 78.0% | 46.7% | 23.0% | 33.0% | 22.6% | 1 / 1 |
 
 ## By position: drafted rate
 
 | position | offers top 50 (n) | rating top 50 (n) | offers 51-250 (n) | rating 51-250 (n) |
 |---|---:|---:|---:|---:|
-| Receiver / back / tight end | 26.7% (131) | 57.4% (136) | 22.4% (510) | 28.8% (520) |
-| Defensive line | 36.4% (99) | 67.3% (107) | 26.5% (411) | 30.5% (364) |
-| Offensive line | 39.0% (59) | 61.6% (73) | 20.5% (312) | 24.5% (335) |
-| Defensive back | 36.4% (118) | 63.7% (80) | 17.5% (331) | 24.7% (288) |
-| Linebacker | 30.6% (62) | 52.1% (48) | 14.8% (237) | 19.4% (232) |
-| QB | 36.4% (11) | 71.1% (38) | 26.2% (84) | 22.1% (131) |
-| Athlete / other | 35.0% (20) | 55.6% (18) | 23.5% (115) | 25.4% (130) |
+| Receiver / back / tight end | 35.2% (122) | 57.4% (136) | 21.4% (514) | 28.8% (520) |
+| Defensive line | 44.6% (112) | 67.3% (107) | 25.4% (406) | 30.5% (364) |
+| Offensive line | 46.2% (65) | 61.6% (73) | 18.9% (307) | 24.5% (335) |
+| Defensive back | 37.6% (101) | 63.7% (80) | 19.5% (344) | 24.7% (288) |
+| Linebacker | 29.9% (67) | 52.1% (48) | 14.7% (225) | 19.4% (232) |
+| QB | 30.8% (13) | 71.1% (38) | 26.7% (86) | 22.1% (131) |
+| Athlete / other | 30.0% (20) | 55.6% (18) | 25.4% (118) | 25.4% (130) |
+
+## The offer cap (`top_offers`)
+
+Offer score = summed strength of the recruit's N strongest other offers (0 = all of them, the score
+through v0.12.0). Drafted rate of each class's top 50 and top 250 by that score; difference from no cap
+with a 95% interval from a bootstrap over the 10 classes. The cap was picked from this table, with
+every class in view, so it is a hindsight choice; caps of 6 to 16 are alike.
+
+| offers counted | top 50 drafted | top 50 in first 100 picks | top 250 drafted | top 50 vs no cap | classes ahead |
+|---:|---:|---:|---:|---|---:|
+| all | 33.4% | 19.8% | 23.8% | – | – |
+| 5 | 36.2% | 19.8% | 24.4% | +2.8 (-0.6 to +6.0) | 6/10 |
+| 8 | 37.6% | 21.4% | 24.8% | +4.2 (+1.0 to +7.0) | 7/10 |
+| 10 (default) | 38.2% | 22.6% | 24.6% | +4.8 (+2.8 to +6.8) | 8/10 |
+| 12 | 38.0% | 22.6% | 24.5% | +4.6 (+2.8 to +6.4) | 9/10 |
+| 16 | 37.2% | 22.6% | 24.1% | +3.8 (+2.2 to +5.4) | 9/10 |
 
 ## Wider offer tiers
 
@@ -92,20 +111,20 @@ class year between a program's number of top-N commits and its mean SRS over the
 
 | offers top N | drafted inside | drafted outside | count vs 4-season SRS, all classes | test classes |
 |---:|---:|---:|---:|---:|
-| 250 | 23.8% | 4.3% | 0.625 | 0.592 |
-| 500 | 19.2% | 3.5% | 0.678 | 0.655 |
-| 1,000 | 13.6% | 2.6% | 0.712 | 0.675 |
-| 1,500 | 10.6% | 2.2% | 0.691 | 0.658 |
+| 250 | 24.6% | 4.2% | 0.630 | 0.592 |
+| 500 | 19.5% | 3.4% | 0.672 | 0.641 |
+| 1,000 | 13.7% | 2.6% | 0.713 | 0.678 |
+| 1,500 | 10.6% | 2.2% | 0.692 | 0.661 |
 
-The smallest class file has 1,632 recruits with a competing offer, so a top 1,500 would
+The smallest class file has 1,925 recruits with a competing offer, so a top 1,500 would
 be nearly all of them there.
 
 ## Reading
 
-- **Top 50.** 33.4% of the offers top 50 were drafted and 9.0% went in the first round; the services' top 50: 61.6% and 21.2%. Where the lists disagree, the services' picks were drafted 59.1% of the time (20.0% first round) and the offers' picks 17.6% (2.1%).
-- **51–250.** Offers 21.4% drafted, services 26.1%; first 100 picks 11.0% vs 10.9%.
-- **Whole top 250.** Offers 23.8% drafted, services 33.2%; the 4- and 5-star recruits together (384 a class) 23.0%. A recruit only the offers put in the top 250 was drafted 7.5% of the time, one only the services put there 28.4%.
-- **So:** offers alone do not find the 5-star tier (the offers top 50 is drafted about as often as the services' 51–250), and an offers top 250 is roughly a 4-star-level group on average but a clearly weaker pick than the services' own top 250. Other offers-only scores tried (only the strongest 3 or 5 offers, number of offers from the 10 or 25 strongest programs, adding the school he chose) moved the top-50 drafted rate by at most 3 points.
+- **Top 50.** 38.2% of the offers top 50 were drafted and 9.8% went in the first round; the services' top 50: 61.6% and 21.2%. Where the lists disagree, the services' picks were drafted 57.8% of the time (20.5% first round) and the offers' picks 21.4% (2.8%).
+- **51–250.** Offers 21.2% drafted, services 26.1%; first 100 picks 10.9% vs 10.9%.
+- **Whole top 250.** Offers 24.6% drafted, services 33.2%; the 4- and 5-star recruits together (384 a class) 23.0%. A recruit only the offers put in the top 250 was drafted 7.2% of the time, one only the services put there 27.3%.
+- **So:** offers alone do not find the 5-star tier (the offers top 50 is drafted well below the services' top 50, nearer the services' 51–250), and an offers top 250 is roughly a 4-star-level group on average but a clearly weaker pick than the services' own top 250. Counting only the 10 strongest offers (the default since v0.13.0, table above) is the one offers-only change that helped the top 50; others tried (offers from the 10 or 25 strongest programs only, adding the school he chose, weighting selective or distant programs more, ranking within position) did not.
 
 ## Caveats
 

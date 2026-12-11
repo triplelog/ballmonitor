@@ -63,7 +63,7 @@ SEASONS = [s for s in range(2012, 2026) if s != 2020]
 CLASS_YEARS = range(2013, 2023)     # prior season and >= 3 target seasons exist
 ALL_CLASSES = range(2012, 2028)
 FIRST_TEST = 2017
-THETA = {"l2_reg": 0.5, "quality_power": 0.5, "rank_decay": 0.95}  # config.toml defaults
+THETA = {"l2_reg": 0.5, "quality_power": 1.0, "rank_decay": 0.95, "top_offers": 10}  # config.toml defaults
 TOP_N = 25
 
 def log(msg: str) -> None:

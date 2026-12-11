@@ -76,11 +76,15 @@ class EloEngine:
         commit_weight: float = 0.0,
         aggregate: str = "sum",
         adjust_scores=None,
+        top_offers: int = 0,
     ):
         self.method = method
         self.l2_reg = l2_reg
         self.quality_power = quality_power
         self.rank_decay = rank_decay
+        # Count only a recruit's N strongest other offers (0 = all of them): a very long
+        # offer list measures exposure more than talent (RESEARCH_DRAFT.md).
+        self.top_offers = int(top_offers)
         self.volume_discount = volume_discount
         self.cornerstone_weight = cornerstone_weight
 
@@ -160,6 +164,8 @@ class EloEngine:
         for r in valid_recruits:
             losing = [team_to_id[t] for t in r.all_teams if t != r.committed_team]
             weights = list(exp_gamma[losing])
+            if self.top_offers and len(weights) > self.top_offers:
+                weights = sorted(weights, reverse=True)[:self.top_offers]
             if self.commit_weight > 0.0 and r.committed_team in team_to_id:
                 weights.append(self.commit_weight * exp_gamma[team_to_id[r.committed_team]])
             if weights:

@@ -13,12 +13,12 @@ programs by effect. Nothing is fitted across years.
 
 | baseline | fit R² | signal beyond the baseline | lowest class year | signal beyond last season | top quarter | bottom quarter |
 |---|---:|---:|---:|---:|---:|---:|
-| last season only | 0.39 | 0.463 | 0.35 | 0.463 | +4.2 | -3.9 |
-| last 2 seasons, equal | 0.46 | 0.413 | 0.26 | 0.395 | +3.4 | -3.3 |
-| last 4, equal | 0.53 | 0.353 | 0.23 | 0.277 | +3.3 | -2.5 |
-| last 4, weights 4-3-2-1 | 0.52 | 0.357 | 0.21 | 0.345 | +3.1 | -2.4 |
-| last 4, each season half the one after (config) | 0.50 | 0.367 | 0.21 | 0.386 | +3.1 | -2.5 |
-| own last 4 classes (not strength) | – | 0.003 | -0.03 | 0.003 | +1.3 | +1.2 |
+| last season only | 0.39 | 0.466 | 0.35 | 0.466 | +4.3 | -3.9 |
+| last 2 seasons, equal | 0.46 | 0.418 | 0.27 | 0.400 | +3.8 | -3.3 |
+| last 4, equal | 0.54 | 0.356 | 0.22 | 0.283 | +3.1 | -2.4 |
+| last 4, weights 4-3-2-1 | 0.52 | 0.359 | 0.22 | 0.349 | +3.3 | -2.4 |
+| last 4, each season half the one after (config) | 0.50 | 0.369 | 0.22 | 0.389 | +3.3 | -2.7 |
+| own last 4 classes (not strength) | – | 0.001 | -0.05 | 0.001 | +0.8 | +0.5 |
 
 (For the own-history row the signal columns are both against last season's SRS.)
 
@@ -26,9 +26,9 @@ programs by effect. Nothing is fitted across years.
 
 - Four seasons of strength explain class rank better than one (R² 0.50 vs 0.39): better
   comparables, and a program coming off one unusual season is not judged against the wrong peers.
-- The effect then says less about later results (ρ 0.37 vs 0.46), because a program's
+- The effect then says less about later results (ρ 0.37 vs 0.47), because a program's
   multi-year level already carries part of what its class rank tells; it stays positive in every class
-  year (lowest 0.21), with the top quarter +3.1 and the bottom quarter -2.5 points per game.
+  year (lowest 0.22), with the top quarter +3.3 and the bottom quarter -2.7 points per game.
 - How the four seasons are weighted makes no visible difference; the config leans on the recent season
   (owner's choice).
 - A class judged against the program's own last four classes says nothing about later results (ρ 0.00):

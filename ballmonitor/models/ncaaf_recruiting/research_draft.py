@@ -61,6 +61,7 @@ CLASSES = range(2012, 2022)
 WINDOW = (3, 6)                 # drafts Y+3 .. Y+6
 DRAFTS = range(CLASSES.start + WINDOW[0], 2027)
 CUTS = [("top 50", 0, 50), ("51-250", 50, 250), ("251-400", 250, 400)]
+CAPS = [0, 5, 8, 10, 12, 16]    # top_offers settings compared (0 = every other offer)
 WIDE = [250, 500, 1000, 1500]   # offers top N: which sizes make a useful tier (the page shows 250 and 1,000)
 TOP_PICK = 100                  # "early pick" = one of the first 100
 BOOT = 2000                     # bootstrap resamples (over classes) for the differences
@@ -161,6 +162,7 @@ def main(offline: bool = False) -> None:
         for label, lo, hi in CUTS:
             t[f"offers {label}"] = by_offer[lo:hi]
             t[f"rating {label}"] = by_rating[lo:hi]
+        t["offers top 250"], t["rating top 250"] = by_offer[:250], by_rating[:250]
         t["5 stars"] = [r for r, _, _ in rows if r.stars == 5]
         t["4 stars"] = [r for r, _, _ in rows if r.stars == 4]
         t["3 stars"] = [r for r, _, _ in rows if r.stars == 3]
@@ -199,10 +201,35 @@ def main(offline: bool = False) -> None:
         return {"point": point, "lo": np.percentile(boots, 2.5, axis=0), "hi": np.percentile(boots, 97.5, axis=0),
                 "wins": wins}
 
-    pairs = [("offers top 50", "rating top 50"), ("offers top 50", "5 stars"),
+    pairs = [("offers top 250", "rating top 250"),
+             ("offers top 50", "rating top 50"), ("offers top 50", "5 stars"),
              ("offers 51-250", "rating 51-250"), ("offers 251-400", "rating 251-400"),
              ("offers top 50 only", "rating top 50 only"), ("offers top 250 only", "rating top 250 only")]
     diffs = {p: diff(*p) for p in pairs}
+
+    # the offer cap (config top_offers): top-50 and top-250 drafted rates when only the N strongest
+    # other offers count (0 = all). The order of recruits does not depend on quality_power.
+    caps = {}
+    for n_cap in CAPS:
+        per = {}
+        for y in CLASSES:
+            rs_, tid_, st_ = RS.RV.fit_class(y)
+            def q_(r):
+                lost = sorted((st_[tid_[t]] for t in r.all_teams if t != r.committed_team), reverse=True)
+                return sum(lost[:n_cap] if n_cap else lost)
+            order = sorted(rs_, key=lambda r: -q_(r))
+            per[y] = (np.mean([outcome(r)[0] for r in order[:50]]), np.mean([outcome(r)[1] for r in order[:50]]),
+                      np.mean([outcome(r)[0] for r in order[:250]]))
+        caps[n_cap] = per
+    cap_rows = {}
+    for n_cap, per in caps.items():
+        d = np.array([per[y][0] - caps[0][y][0] for y in CLASSES])
+        boots = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(BOOT)]
+        cap_rows[n_cap] = {"top50": float(np.mean([per[y][0] for y in CLASSES])),
+                           "top50_100": float(np.mean([per[y][1] for y in CLASSES])),
+                           "top250": float(np.mean([per[y][2] for y in CLASSES])),
+                           "diff": float(d.mean()), "lo": float(np.percentile(boots, 2.5)),
+                           "hi": float(np.percentile(boots, 97.5)), "ahead": int((d > 0).sum())}
 
     # by position group: does the offers top 250 miss some positions?
     pos = defaultdict(lambda: defaultdict(list))
@@ -235,7 +262,7 @@ def main(offline: bool = False) -> None:
                    "with_offers": min(sum(1 for _, _, q in (data.get(y) or extra[y]).rows if q > 0) for y in targets)}
 
     print(f"finished in {time.time() - t0:.0f}s", flush=True)
-    (MODEL_DIR / "RESEARCH_DRAFT.md").write_text(render(stats, summary, diffs, ties, pos, tiers, wide))
+    (MODEL_DIR / "RESEARCH_DRAFT.md").write_text(render(stats, summary, diffs, ties, pos, tiers, wide, cap_rows))
 
 
 def group(position: str) -> str:
@@ -255,7 +282,7 @@ def group(position: str) -> str:
     return "Athlete / other"
 
 
-def render(stats, summary, diffs, ties, pos, tiers, wide) -> str:
+def render(stats, summary, diffs, ties, pos, tiers, wide, cap_rows) -> str:
     def pct(x: float) -> str:
         return f"{100 * x:.1f}%"
 
@@ -283,6 +310,7 @@ def render(stats, summary, diffs, ties, pos, tiers, wide) -> str:
         "## Draft rates by tier",
         "",
         *head,
+        *(row(n) for n in ("offers top 250", "rating top 250")),
         *(row(n) for n in ("offers top 50", "rating top 50", "5 stars")),
         *(row(n) for n in ("offers 51-250", "rating 51-250", "4 stars")),
         *(row(n) for n in ("offers 251-400", "rating 251-400", "3 stars", "everyone else in the class")),
@@ -343,6 +371,19 @@ def render(stats, summary, diffs, ties, pos, tiers, wide) -> str:
     o_only, r_only = summary["offers top 50 only"]["rates"], summary["rating top 50 only"]["rates"]
     L += [
         "",
+        "## The offer cap (`top_offers`)",
+        "",
+        "Offer score = summed strength of the recruit's N strongest other offers (0 = all of them, the score",
+        "through v0.12.0). Drafted rate of each class's top 50 and top 250 by that score; difference from no cap",
+        f"with a 95% interval from a bootstrap over the {len(CLASSES)} classes. The cap was picked from this table, with",
+        "every class in view, so it is a hindsight choice; caps of 6 to 16 are alike.",
+        "",
+        "| offers counted | top 50 drafted | top 50 in first 100 picks | top 250 drafted | top 50 vs no cap | classes ahead |",
+        "|---:|---:|---:|---:|---|---:|",
+        *(f"| {'all' if n == 0 else n}{' (default)' if n == RS.DEFAULTS['top_offers'] else ''} | {pct(c['top50'])} | {pct(c['top50_100'])} | {pct(c['top250'])} | "
+          + ("–" if n == 0 else f"{100 * c['diff']:+.1f} ({100 * c['lo']:+.1f} to {100 * c['hi']:+.1f})") + f" | {'–' if n == 0 else str(c['ahead']) + '/' + str(len(CLASSES))} |"
+          for n, c in cap_rows.items()),
+        "",
         "## Wider offer tiers",
         "",
         "For the page's counts of top commits (`site_top_tier_small`, `site_top_tier_large`). Drafted rate of",
@@ -368,11 +409,12 @@ def render(stats, summary, diffs, ties, pos, tiers, wide) -> str:
         f"the 4- and 5-star recruits together ({(summary['5 stars']['n'] + summary['4 stars']['n']) // len(CLASSES)} a class) {pct(top(('5 stars', '4 stars')))}. "
         f"A recruit only the offers put in the top 250 was drafted {pct(summary['offers top 250 only']['rates'][0])} of the time, "
         f"one only the services put there {pct(summary['rating top 250 only']['rates'][0])}.",
-        "- **So:** offers alone do not find the 5-star tier (the offers top 50 is drafted about as often as the "
-        "services' 51–250), and an offers top 250 is roughly a 4-star-level group on average but a clearly "
-        "weaker pick than the services' own top 250. Other offers-only scores tried (only the strongest 3 or 5 "
-        "offers, number of offers from the 10 or 25 strongest programs, adding the school he chose) moved the "
-        "top-50 drafted rate by at most 3 points.",
+        "- **So:** offers alone do not find the 5-star tier (the offers top 50 is drafted well below the services' top 50, "
+        "nearer the services' 51–250), and an offers top 250 is roughly a 4-star-level group on average but a clearly "
+        "weaker pick than the services' own top 250. Counting only the 10 strongest offers (the default since "
+        "v0.13.0, table above) is the one offers-only change that helped the top 50; others tried (offers from "
+        "the 10 or 25 strongest programs only, adding the school he chose, weighting selective or distant "
+        "programs more, ranking within position) did not.",
         "",
         "## Caveats",
         "",

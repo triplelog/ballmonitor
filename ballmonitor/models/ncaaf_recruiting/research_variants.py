@@ -36,7 +36,7 @@ import research as R  # noqa: E402
 from src.elo_engine import _solve_plackett_luce_cached  # noqa: E402
 from src.position_model import PositionalRankingEngine  # noqa: E402
 
-DEFAULTS = R.DEFAULTS_V030  # rank_decay 0.95, quality_power 0.5, l2_reg 0.5 (the config defaults)
+DEFAULTS = R.DEFAULTS  # the config defaults: rank_decay 0.95, quality_power 1, l2_reg 0.5, top_offers 10
 STAR_REFERENCE = 3.0  # star blend: score x (stars / 3) ^ star_power
 LINE_POSITIONS = ("OL", "OT", "IOL", "DE", "DT", "DL", "EDGE")  # labels in the legacy and On3 files
 # One idea per family; the first setting of each is the default behaviour.
@@ -47,8 +47,16 @@ FAMILIES = {
         "values": [0.0, 0.25, 0.5, 1.0, 2.0]},
     "top_offers": {
         "what": "count only the recruit's strongest N other offers (drops courtesy offers from weak "
-                "programs and the reward for a long list); 0 = all",
-        "values": [0, 1, 3, 5, 8, 12]},
+                "programs and the reward for a long list); 0 = all; 10 is the default since v0.13.0",
+        "values": [10, 0, 1, 3, 5, 8, 16]},
+    "quality_power": {
+        "what": "exponent on the recruit's summed offer strength (1 = plain sum, the default; 0.5 = the "
+                "square root used through v0.12.0)",
+        "values": [1.0, 0.5, 0.75]},
+    "offer_decay": {
+        "what": "weight the recruit's k-th strongest other offer by decay^(k-1), like commits in a class "
+                "(1 = every counted offer in full)",
+        "values": [1.0, 0.9, 0.8, 0.6]},
     "star_power": {
         "what": "multiply the recruit's score by (stars / 3) ^ power (blends the services' stars in)",
         "values": [0.0, 0.5, 1.0, 2.0, 3.0]},
@@ -89,16 +97,20 @@ def fit_class(year: int):
     return rs, tid, np.exp(gamma)
 
 
-def class_scores(fit, commit_weight=0.0, top_offers=0, star_power=0.0, qb_weight=1.0,
-                 line_weight=1.0, top_commits=0, average_blend=0.0) -> dict[str, float]:
+def class_scores(fit, commit_weight=0.0, top_offers=None, star_power=0.0, qb_weight=1.0,
+                 line_weight=1.0, top_commits=0, average_blend=0.0, quality_power=None,
+                 offer_decay=1.0) -> dict[str, float]:
+    top_offers = DEFAULTS["top_offers"] if top_offers is None else top_offers
+    quality_power = DEFAULTS["quality_power"] if quality_power is None else quality_power
     rs, tid, strength = fit
     by_team: dict[str, list[float]] = defaultdict(list)
     for r in rs:
         lost = sorted((strength[tid[t]] for t in r.all_teams if t != r.committed_team), reverse=True)
         if top_offers:
             lost = lost[:top_offers]
-        total = sum(lost) + commit_weight * strength[tid[r.committed_team]]
-        q = total ** DEFAULTS["quality_power"] if total > 0 else 0.0
+        total = (sum(v * offer_decay ** i for i, v in enumerate(lost))
+                 + commit_weight * strength[tid[r.committed_team]])
+        q = total ** quality_power if total > 0 else 0.0
         if star_power:
             q *= (max(r.stars, 1) / STAR_REFERENCE) ** star_power
         if r.position == "QB":

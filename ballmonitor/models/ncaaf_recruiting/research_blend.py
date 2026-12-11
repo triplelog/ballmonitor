@@ -128,7 +128,7 @@ def main() -> None:
     log(f"targets for classes {years[0]}-{years[-1]}")
 
     # ---------------------------------------------------------------- ranks per class year
-    default_theta = dict(R.DEFAULTS_V030)
+    default_theta = dict(R.DEFAULTS)
     wf_theta = walk_forward_thetas(years)
     tests = sorted(wf_theta)
 
