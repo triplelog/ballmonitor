@@ -343,8 +343,8 @@ def page(model) -> dict:
 
     return V.page(
         title="College football recruiting rankings",
-        summary=f"Every college football recruiting class from {years[-1]} to {newest}, ranked overall, by conference, "
-                "and by offense and defense.",
+        summary=f"Every college football recruiting class from {years[-1]} to {newest}, ranked from scholarship offers "
+                "alone, with no star ratings: overall, by conference, and by offense and defense.",
         fill={"first_year": years[-1], "last_year": newest},
         sport="College football",
         order=1,

@@ -181,8 +181,14 @@ async function renderHome() {
       el("ul", { class: "model-list" }, site.tables.map((t) =>
         el("li", {}, el("a", { class: "model-link", href: `/tables/${t.id}/` },
           el("b", tableSrc(t, "title"), t.title), el("p", tableSrc(t, "summary"), t.summary)))))) : null,
-    ...Object.entries(groups).map(([sport, models]) =>
-      cell(cellClass(sport),
+    // a sport with one page is that page's own section: its title is the heading (as pages.home_page)
+    ...Object.entries(groups).map(([sport, models]) => models.length === 1
+      ? cell(cellClass(sport),
+        el("div", { class: "ss-band", ...pageSrc(models[0].name, "title") }, models[0].title),
+        el("ul", { class: "model-list" }, el("li", {}, el("a", { class: "model-link", href: `/${models[0].name}/` },
+          el("p", pageSrc(models[0].name, "summary"), models[0].summary),
+          models[0].updated ? el("span", { class: "ss-chip" }, models[0].updated) : null))))
+      : cell(cellClass(sport),
         el("div", { class: "ss-band" }, sport),
         el("ul", { class: "model-list" }, models.map(modelItem)))),
   );

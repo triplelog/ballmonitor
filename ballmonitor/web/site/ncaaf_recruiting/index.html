@@ -62,34 +62,31 @@
     <!-- /shell:sidebar -->
     <div class="ss-main">
     <main class="ss-main" id="app" data-page="ncaaf_recruiting">
-      <section class="ss-cell ss-p1 page-head">
-        <a class="back" href="/">← Home</a>
-        <div class="ss-kicker">College football</div>
-        <h1 class="ss-title" data-text="title">
-          <!-- claude-ui:begin title -->
-          NCAAF recruiting rankings
-          <!-- claude-ui:end title -->
-        </h1>
-        <!-- the summary and "How this works" stay hidden (home card, link previews, editor) -->
-        <p class="summary" data-text="summary" hidden>
-          <!-- claude-ui:begin summary -->
-          Every college football recruiting class from <span data-fill="first_year">2012</span> to <span data-fill="last_year">2027</span>, ranked overall, by conference, and by offense and defense.
-          <!-- claude-ui:end summary -->
+      <!-- No top card on this page (owner, 2026-12-11): the title stays for screen readers, search engines
+           and the menu; the summary and the "as of" date stay hidden (home card, link previews). -->
+      <h1 class="sr-only" data-text="title">
+        <!-- claude-ui:begin title -->
+        NCAAF recruiting rankings
+        <!-- claude-ui:end title -->
+      </h1>
+      <p class="summary" data-text="summary" hidden>
+        <!-- claude-ui:begin summary -->
+        Every college football recruiting class from <span data-fill="first_year">2012</span> to <span data-fill="last_year">2027</span>, ranked from scholarship offers alone, with no star ratings: overall, by conference, and by offense and defense.
+        <!-- claude-ui:end summary -->
+      </p>
+      <div class="slot" data-slot="headline" hidden></div>
+      <!-- the write-up of the method and how well it has predicted results (blog.triplelog.com) -->
+      <section class="ss-cell ss-p1 writeup">
+        <p>
+          <!-- claude-ui:begin writeup -->
+          <b>These rankings use scholarship offers only, with no star ratings.</b>
+          How they work, and how well they have predicted results:
+          <!-- claude-ui:end writeup -->
+          <a class="ss-btn" href="https://blog.triplelog.com/how-college-football-recruiting-rankings-work/">Read the write-up →</a>
         </p>
-        <!-- the headline (the one answer from the numbers) and the date they are as of -->
-        <div class="slot" data-slot="headline"></div>
       </section>
       <!-- the tables, charts and dropdowns (from data/views/ncaaf_recruiting.json) -->
       <div class="slot" data-slot="views"><section class="ss-cell ss-p1"><p class="loading">Loading the numbers…</p></section></div>
-      <!-- the write-up of the method and how well it has predicted results (blog.triplelog.com) -->
-      <section class="ss-cell ss-p1 writeup">
-        <p class="small">
-          <!-- claude-ui:begin writeup -->
-          How these rankings work, and how well offer lists have predicted results against star ratings:
-          <a href="https://blog.triplelog.com/how-college-football-recruiting-rankings-work/">read the write-up →</a>
-          <!-- claude-ui:end writeup -->
-        </p>
-      </section>
       <section class="ss-cell ss-p1 how" hidden>
         <div class="ss-band">How this works</div>
         <p data-text="how">

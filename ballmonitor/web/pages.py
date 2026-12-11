@@ -287,7 +287,7 @@ def model_pages(address: str, page: dict, cls: str) -> dict[str, tuple[str, str,
 
 def home_page(site: dict) -> dict[str, str]:
     """The home page's links (site.js redraws them from the same data/site.json): slot "models" holds
-    the data tables and one card per sport, before the Games card; slot "more" holds the "More sports"
+    the data tables and one card per sport (a sport with a single page: that page's own card), before the Games card; slot "more" holds the "More sports"
     pages and the charts in one card after it."""
     groups: dict[str, list[dict]] = {}
     for m in site["models"]:
@@ -310,7 +310,14 @@ def home_page(site: dict) -> dict[str, str]:
         cells.append(_cell("ss-p4", '<div class="ss-band">Data tables</div>', card_list(
             [item(f"/tables/{t['id']}/", t["title"], t["summary"], (table_src(t, "title"), table_src(t, "summary")))
              for t in site["tables"]])))
-    cells += [_cell(views.cell_class(sport), f'<div class="ss-band">{esc(sport)}</div>', card_list(
+    def solo(m: dict) -> list[str]:
+        """A sport with one page is that page's own section: its title is the heading, its summary the link."""
+        return [f'<div class="ss-band" data-src="{page_src(m["name"], "title")}">{esc(m["title"])}</div>',
+                card_list([f'<li><a class="model-link" href="/{m["name"]}/">'
+                           f'<p data-src="{page_src(m["name"], "summary")}">{esc(m["summary"])}</p></a></li>'])]
+
+    cells += [_cell(views.cell_class(sport), *solo(ms[0])) if len(ms) == 1 else
+              _cell(views.cell_class(sport), f'<div class="ss-band">{esc(sport)}</div>', card_list(
                   [model_item(m) for m in ms]))
               for sport, ms in groups.items()]
     items = [model_item(m) for m in more]
