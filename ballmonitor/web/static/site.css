@@ -31,6 +31,7 @@
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .writeup p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
 .writeup .ss-btn { text-decoration: none; font-weight: 600; }
+.writeup p + p { margin-top: 0.6rem; }
 
 .small { font-size: 0.85rem; }
 .side-about p { margin: 0 0 0.5rem; }
