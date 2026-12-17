@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<title>Map 4: conference recruiting empires (2026 alignments)</title>
+<style>html,body{margin:0;padding:0;background:transparent}body{display:flow-root;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5;color:#1b1f23;-webkit-text-size-adjust:100%}body>[data-embed]{margin-top:0!important;margin-bottom:0!important}</style>
+</head>
+<body>
+<div hidden style="display:none" class="cfb-map-card" id="p2-map1-card">
+  <style>
+    .cfb-map-card{border:1px solid #d0d7de;border-radius:10px;padding:1rem;background:#f6f8fa;margin:1.5rem 0}
+    .cfb-map-card .m-bar{display:flex;flex-wrap:wrap;gap:.55rem .9rem;align-items:center;justify-content:space-between;margin-bottom:.65rem;font-size:.87rem}
+    .cfb-map-card .m-btns{display:inline-flex;flex-wrap:wrap;gap:.35rem}
+    .cfb-map-card button.chip{border:1px solid #d0d7de;background:#fff;color:#1b1f23;padding:.3rem .62rem;border-radius:6px;font-size:.82rem;cursor:pointer}
+    .cfb-map-card button.chip[aria-pressed="true"]{background:#0969da;color:#fff;border-color:#0969da;font-weight:600}
+    .cfb-map-card .cv-wrap{background:#ffffff;border:1px solid #d0d7de;border-radius:8px;overflow:hidden;position:relative}
+    .cfb-map-card canvas{width:100%;height:auto;display:block;cursor:crosshair}
+    .cfb-map-card .readout{font-size:.85rem;color:#1b1f23;margin:.55rem 0 0;min-height:1.35em;font-variant-numeric:tabular-nums}
+    .cfb-map-card .top5-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:.65rem;margin-top:.65rem}
+    .cfb-map-card .top5-box{background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:.55rem .75rem;font-size:.82rem}
+    .cfb-map-card .top5-box h4{margin:0 0 .35rem;font-size:.82rem;color:#57606a}
+    .cfb-map-card .top5-list{margin:0;padding-left:1.15rem;font-variant-numeric:tabular-nums}
+    .cfb-map-card .top5-list li{margin:.15rem 0}
+    .cfb-map-card .t5tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.8rem}
+    .cfb-map-card .t5tab th,.cfb-map-card .t5tab td{padding:.16rem .25rem;text-align:right;white-space:nowrap;border-bottom:1px solid #f0f1f3}
+    .cfb-map-card .t5tab th{color:#57606a;font-weight:600;font-size:.72rem}
+    .cfb-map-card .t5tab th:first-child,.cfb-map-card .t5tab td:first-child{text-align:left;white-space:normal}
+    .cfb-map-card .t5tab th::after{display:none}
+    .cfb-map-card .top5-grid.one{grid-template-columns:minmax(0,1fr)}
+    .cfb-map-card .top5-grid.one .top5-box{min-width:0}
+    .cfb-map-card .t1wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .cfb-map-card .t1{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.82rem;min-width:520px}
+    .cfb-map-card .t1 th,.cfb-map-card .t1 td{padding:.22rem .35rem;text-align:right;border-bottom:1px solid #f0f1f3;vertical-align:top;white-space:nowrap}
+    .cfb-map-card .t1 th:first-child,.cfb-map-card .t1 td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1}
+    .cfb-map-card .t1 th{font-size:.74rem;color:#57606a;font-weight:600;vertical-align:bottom}
+    .cfb-map-card .t1 th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;white-space:normal}
+    .cfb-map-card .t1 th button:focus-visible{outline:2px solid #0969da;outline-offset:2px}
+    .cfb-map-card .t1 th[aria-sort] button{color:#1b1f23}
+    .cfb-map-card .t1 .arr{font-size:.7rem;margin-left:.15rem;opacity:.8}
+    .cfb-map-card .t1 .sub{display:block;font-size:.7rem;color:#6e7781;line-height:1.15}
+    .cfb-map-card .t1 .tag{display:inline-block;font-size:.62rem;color:#57606a;border:1px solid #d0d7de;border-radius:3px;padding:0 .2rem;margin-left:.25rem;vertical-align:1px}
+    .cfb-map-card .t1 .na{color:#8c959f}
+    .cfb-map-card .vs-leg{align-items:center;gap:.5rem 1rem}
+    .cfb-map-card .vs-legend2d{border-collapse:collapse;font-size:.68rem;color:#57606a}
+    .cfb-map-card .vs-legend2d th{font-weight:500;padding:0 .3rem;text-align:right;white-space:nowrap}
+    .cfb-map-card .vs-legend2d tr:first-child th{text-align:center}
+    .cfb-map-card .vs-legend2d td{padding:1px}
+    .cfb-map-card .vs-legend2d td span{display:block;width:30px;height:13px;border-radius:2px}
+    .cfb-map-card .sim-sum{margin-top:.55rem;font-size:.86rem;line-height:1.45}
+    .cfb-map-card .sim-sum abbr{text-decoration:underline dotted;cursor:help}
+    .cfb-map-card .sim-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+    .cfb-map-card .sim-grid .top5-box{min-width:0;overflow-x:auto}
+    @media (max-width:420px){.cfb-map-card .simtab{font-size:.76rem}.cfb-map-card table.simtab thead th{white-space:normal}.cfb-map-card .simtab td:first-child{white-space:normal}.cfb-map-card .simtab th,.cfb-map-card .simtab td{padding:.2rem .18rem;vertical-align:top}.cfb-map-card .simtab .rk{display:block;margin-left:0;line-height:1.1}}
+    .cfb-map-card .simtab{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+    .cfb-map-card .simtab th,.cfb-map-card .simtab td{padding:.2rem .3rem;border-bottom:1px solid #f0f1f3;text-align:right;white-space:nowrap}
+    .cfb-map-card .simtab th:first-child,.cfb-map-card .simtab td:first-child{text-align:left}
+    .cfb-map-card .simtab th{font-size:.74rem;color:#57606a;font-weight:600}
+    .cfb-map-card .simtab .rk{color:#6e7781;font-size:.72rem;margin-left:.25rem}
+    .cfb-map-card .sim-pick{font:inherit;color:#0969da;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+    .cfb-map-card .sim-pick:hover{text-decoration:underline}
+    .cfb-map-card .sim-pick:focus-visible{outline:2px solid #0969da;outline-offset:1px}
+    .cfb-map-card .t5cap{color:#57606a;font-size:.72rem;line-height:1.3;margin-top:.35rem}
+    .cfb-map-card .sel-ui{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:2}
+    .cfb-map-card .sel-ui button{height:28px;padding:0 .55rem;border:1px solid #d0d7de;background:rgba(255,255,255,.92);border-radius:6px;font:inherit;font-size:12px;line-height:1;cursor:pointer;color:#1b1f23;white-space:nowrap}
+    .cfb-map-card .sel-ui button:hover{background:#fff;border-color:#8c959f}
+    .cfb-map-card .sel-ui button[aria-pressed="true"]{background:#0969da;border-color:#0969da;color:#fff;font-weight:600}
+    .cfb-map-card .sel-ui button[hidden],.cfb-map-card .sel-hint[hidden]{display:none}
+    .cfb-map-card .sel-ui button:focus-visible,.cfb-map-card .zoom-ui button:focus-visible{outline:2px solid #0969da;outline-offset:1px}
+    .cfb-map-card .sel-hint{transition:opacity .4s;font-size:10px;color:#fff;background:rgba(27,31,35,.78);border-radius:5px;padding:.15rem .4rem;max-width:100px;text-align:right;line-height:1.25;pointer-events:none}
+    .cfb-map-card .sel-hint.fade{opacity:0}
+    @media (prefers-reduced-motion:reduce){.cfb-map-card .sel-hint{transition:none}}
+    .cfb-map-card .cv-wrap.painting{user-select:none;-webkit-user-select:none}
+    .cfb-map-card .cv-wrap.painting canvas{touch-action:none !important;cursor:crosshair}
+    @media (max-width:480px){.cfb-map-card .sel-ui{right:4px;bottom:4px}.cfb-map-card .sel-ui button{height:auto;min-height:22px;font-size:10px;line-height:1.1;padding:.15rem .35rem;white-space:normal;max-width:54px;text-align:center}.cfb-map-card .sel-hint{font-size:9px;max-width:80px}}
+    .cfb-map-card .sel-clear{font:inherit;font-size:.78rem;margin-left:.4rem;padding:.05rem .45rem;border:1px solid #d0d7de;border-radius:5px;background:#fff;cursor:pointer}
+    .cfb-map-card .zoom-ui{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px;z-index:2}
+    .cfb-map-card .zoom-ui button{width:28px;height:28px;border:1px solid #d0d7de;background:rgba(255,255,255,.92);border-radius:6px;font-size:16px;line-height:1;cursor:pointer;color:#1b1f23;padding:0}
+    .cfb-map-card .zoom-ui button:hover{background:#fff;border-color:#8c959f}
+    .cfb-map-card .zoom-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(27,31,35,.84);color:#fff;font-size:.78rem;padding:.3rem .6rem;border-radius:6px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+    .cfb-map-card .m2-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.65rem;margin-top:.65rem}
+    .cfb-map-card .m2-box{background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:.55rem .75rem;font-size:.82rem;min-width:0}
+    .cfb-map-card .m2-box h4{margin:0 0 .45rem;font-size:.82rem;color:#57606a}
+    .cfb-map-card .m2-row{display:grid;grid-template-columns:4.6rem 1fr 4.3rem;gap:.4rem;align-items:center;margin:.22rem 0;font-variant-numeric:tabular-nums}
+    .cfb-map-card .m2-bar{position:relative;height:13px;background:#f0f1f3;border-radius:3px;overflow:visible}
+    .cfb-map-card .m2-bar > span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+    .cfb-map-card .m2-bar > i{position:absolute;top:-3px;bottom:-3px;width:2px;background:#24292f;opacity:.45;border-radius:1px}
+    .cfb-map-card .m2-val{text-align:right;color:#1b1f23;white-space:nowrap}
+    .cfb-map-card .m2-cdf svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+    .cfb-map-card .m2-cdf text{font-family:inherit;font-size:9.5px;fill:#57606a}
+    .cfb-map-card .m2-legend{display:flex;flex-wrap:wrap;gap:.25rem .35rem;margin-top:.3rem}
+    .cfb-map-card .m2-legend button{font:inherit;font-size:.72rem;display:inline-flex;align-items:center;gap:.3rem;padding:.08rem .4rem;border:1px solid #d0d7de;border-radius:999px;background:#fff;color:#1b1f23;cursor:pointer}
+    .cfb-map-card .m2-legend button[aria-pressed="false"]{opacity:.45;background:#f6f8fa}
+    .cfb-map-card .m2-legend button:focus-visible{outline:2px solid #0969da;outline-offset:1px}
+    .cfb-map-card .m2-read{font-size:.76rem;color:#1b1f23;min-height:1.2em;margin-top:.15rem;font-variant-numeric:tabular-nums}
+    .cfb-map-card .m2-note{color:#57606a;font-size:.76rem;margin-top:.35rem;line-height:1.35}
+    .cfb-map-card .m2-key{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin:0 .2rem 0 .5rem}
+    .cfb-map-card .m2-states{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .cfb-map-card .m2-states{table-layout:fixed}
+    .cfb-map-card .m2-states th,.cfb-map-card .m2-states td{padding:.22rem .2rem;border-bottom:1px solid #eaeef2;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cfb-map-card .m2-states th{white-space:normal;line-height:1.15;vertical-align:bottom;overflow:visible;text-overflow:clip;font-size:.72rem}
+    .cfb-map-card .m2-states th:first-child,.cfb-map-card .m2-states td:first-child{width:17%}
+    .cfb-map-card .m2-states th::after{display:none}
+    .cfb-map-card .m2-states th:first-child,.cfb-map-card .m2-states td:first-child{text-align:left}
+    .cfb-map-card .m2-states th{color:#57606a;font-weight:600;font-size:.76rem;cursor:help}
+    .cfb-map-card .school-ac{font:inherit;font-size:.85rem;padding:.25rem .45rem;border:1px solid #d0d7de;border-radius:6px;width:13.5rem;background:#fff;color:#1b1f23}
+    .cfb-map-card .awesomplete [hidden]{display:none}
+    .cfb-map-card .awesomplete .visually-hidden{position:absolute;clip:rect(0,0,0,0)}
+    .cfb-map-card .awesomplete{display:inline-block;position:relative}
+    .cfb-map-card .awesomplete > ul{position:absolute;left:0;z-index:5;min-width:100%;box-sizing:border-box;list-style:none;padding:.2rem 0;margin:.2em 0 0;background:#fff;border:1px solid #d0d7de;border-radius:6px;box-shadow:0 6px 16px rgba(27,31,35,.15);max-height:16rem;overflow:auto;font-size:.85rem}
+    .cfb-map-card .awesomplete > ul:empty{display:none}
+    .cfb-map-card .awesomplete > ul > li{padding:.25rem .6rem;cursor:pointer;white-space:nowrap}
+    .cfb-map-card .awesomplete > ul > li:hover{background:#f3f4f6}
+    .cfb-map-card .awesomplete > ul > li[aria-selected="true"]{background:#0969da;color:#fff}
+    .cfb-map-card .awesomplete mark{background:#fff3b0;color:inherit;padding:0}
+    .cfb-map-card .awesomplete li[aria-selected="true"] mark{background:#3d8bfd;color:#fff}
+    .cfb-map-card .legend-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;font-size:.8rem;color:#57606a;margin-top:.4rem}
+  </style>
+  <div class="m-bar">
+    <strong>1. Recruiting home bases (click a cell to pin or unpin its schools)</strong>
+    <div class="m-btns" role="group" aria-label="Home base metric">
+      <button type="button" class="chip" data-pool="abs_p4" aria-pressed="true">Blue-chips</button>
+      <button type="button" class="chip" data-pool="rel_p4" aria-pressed="false">All recruits: Power 4 + ND</button>
+      <button type="button" class="chip" data-pool="rel_all" aria-pressed="false">All recruits: all FBS</button>
+    </div>
+  </div>
+  <div class="m-bar">
+    <div class="m-btns" role="group" aria-label="Map layout"><span style="color:#57606a">Map:</span>
+      <button type="button" class="chip" data-geo="geo" aria-pressed="true">Hexes</button>
+      <button type="button" class="chip" data-geo="cart" aria-pressed="false">Sized by recruits</button>
+    </div>
+    <div class="m-btns" role="group" aria-label="Blue-chips defined by"><span style="color:#57606a">Blue-chips by:</span>
+      <button type="button" class="chip" data-def="stars" aria-pressed="true">Stars (4–5★)</button>
+      <button type="button" class="chip" data-def="off" aria-pressed="false">Offers (each class's top 500)</button>
+    </div>
+  </div>
+  <div class="cv-wrap">
+    <canvas id="cv-home" width="980" height="575" role="img" aria-label="US map of college football recruiting home bases, labelled by leading school"></canvas>
+  </div>
+  <div class="legend-row" id="leg-home"><span>Color: the cell's leading school (darker = larger share). Cells are hexes cut at state lines, merged within a state until each holds at least a quarter of a blue-chip a year.</span></div>
+  <div class="readout" id="ro-home" aria-live="polite">Hover or click any cell on the map to see the schools that sign the most blue-chips and the most recruits there.</div>
+  <div class="top5-grid one" id="top5-panel">
+    <div class="top5-box">
+      <h4 id="t5-one-title">Schools that lead here</h4>
+      <div class="t1wrap"><table class="t1" id="t5-one"></table></div>
+      <div class="t5cap" id="t5-one-cap">Rows: the top 5 by share of the blue-chips (★) and by share of all recruits, Power 4 + ND (P4) and all FBS (FBS); small text = share of those living here and × the school's national share. Offer win %: the share of offered recruits who signed, estimated from offers within the cell's radius (smoothed, shrunk toward the school's national rate); offers/yr counts recruits living here. — = under 2 offers a year nearby (0.5 for 4–5★), too noisy. Offer lists are incomplete for unranked players.</div>
+    </div>
+  </div>
+</div>
+<div hidden style="display:none" class="cfb-map-card" id="p2-map2-card">
+  <div class="m-bar">
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;">
+      <label for="sel-single"><strong>2. Program:</strong> <select id="sel-single"></select></label>
+      <div class="m-btns" role="group" aria-label="Single school metric">
+        <button type="button" class="chip" data-sm="abs" aria-pressed="true">Share of blue-chips</button>
+        <button type="button" class="chip" data-sm="rel" aria-pressed="false">Share of all recruits</button>
+      </div>
+    </div>
+    <div class="m-btns" id="quick-single" aria-label="Quick program presets">
+      <button type="button" class="chip" data-s="Alabama">Alabama</button>
+      <button type="button" class="chip" data-s="Georgia">Georgia</button>
+      <button type="button" class="chip" data-s="Ohio State">Ohio State</button>
+      <button type="button" class="chip" data-s="Notre Dame">Notre Dame</button>
+      <button type="button" class="chip" data-s="Oregon">Oregon</button>
+      <button type="button" class="chip" data-s="Texas">Texas</button>
+    </div>
+  </div>
+  <div class="cv-wrap">
+    <canvas id="cv-single" width="820" height="500" role="img" aria-label="One school's share of the blue-chips and of all recruits, by area"></canvas>
+  </div>
+  <div class="legend-row" id="leg-single"></div>
+  <div class="readout" id="ro-single" aria-live="polite">Hover over any cell to inspect this program's shares and the local Top 5.</div>
+  <div class="m2-panel" id="m2-panel">
+    <div class="m2-box"><h4>How far its recruits lived from campus</h4><div id="m2-hist" class="m2-cdf"></div><div class="m2-legend" id="m2-legend" role="group" aria-label="Lines on the chart"></div><div class="m2-read" id="m2-cdf-read">Hover over or tap the chart for the shares within a distance.</div><div class="m2-note" id="m2-hist-note"></div></div>
+    <div class="m2-box"><h4>Top 5 states (by recruits)</h4><table class="m2-states" id="m2-states"></table><div class="m2-note" id="m2-states-note"></div></div>
+  </div>
+</div>
+<div hidden style="display:none" class="cfb-map-card" id="p2-map3-card">
+  <div class="m-bar">
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;">
+      <label for="sel-a"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#005ab5;margin-right:4px"></span><strong>A (●):</strong> <select id="sel-a"></select></label>
+      <label for="sel-b"><span style="display:inline-block;width:10px;height:10px;background:#d94801;transform:rotate(45deg);margin-right:4px"></span><strong>B (◆):</strong> <select id="sel-b"></select></label>
+      <div class="m-btns" role="group" aria-label="Comparison mode">
+        <button type="button" class="chip" data-vm="abs" aria-pressed="true">Share of blue-chips</button>
+        <button type="button" class="chip" data-vm="rel" aria-pressed="false">Share of all recruits</button>
+      </div>
+    </div>
+    <div class="m-btns" id="quick-vs" aria-label="Rivalry presets">
+      <button type="button" class="chip" data-a="Alabama" data-b="Auburn">Bama vs. Auburn</button>
+      <button type="button" class="chip" data-a="Alabama" data-b="Georgia">Bama vs. UGA</button>
+      <button type="button" class="chip" data-a="Texas" data-b="Texas A&M">Texas vs. A&amp;M</button>
+      <button type="button" class="chip" data-a="Ohio State" data-b="Michigan">OSU vs. Mich</button>
+      <button type="button" class="chip" data-a="Pitt" data-b="Penn State">Pitt vs. PSU</button>
+      <button type="button" class="chip" data-a="USC" data-b="Oregon">USC vs. Oregon</button>
+    </div>
+  </div>
+  <div class="cv-wrap">
+    <canvas id="cv-vs" width="820" height="500" role="img" aria-label="Two-school head-to-head map: share of the blue-chips and of all recruits"></canvas>
+  </div>
+  <div class="legend-row vs-leg"><table class="vs-legend2d" id="vs-legend2d" aria-label="Colour key: who leads, and how many of the area's players sign with either school"></table>
+    <span style="color:#57606a;max-width:30rem">Blue = School A (●) signs more, orange = School B (◆), purple = an even contest. Colours fade to grey where few of the area's players sign with either school (full colour at 0.3 blue-chips, or 1.5 recruits, a year between them).</span></div>
+  <div class="readout" id="ro-vs" aria-live="polite">Switch between the share of blue-chips and the share of all recruits to see how the border moves.</div>
+  <div class="sim-sum" id="sim-sum" aria-live="polite"></div>
+  <div class="top5-grid sim-grid">
+    <div class="top5-box"><h4 id="sim-h-a"></h4><table class="simtab" id="sim-a"></table></div>
+    <div class="top5-box"><h4 id="sim-h-b"></h4><table class="simtab" id="sim-b"></table></div>
+  </div>
+  <div class="t5cap">Footprint: how alike the two schools' recruits' hometowns are (each school's recruits spread over the map with an 80-mile radius; 1 = the same map). Competition: the share of the two schools' signees who also held an offer from the other (from offer lists). Combined: 1.00 = the school's closest match on both measures; each gap below its best match on footprint or competition (measured in that school's own spread, best minus median, so both count about equally) is subtracted, so the score can go below zero. Ranks are among the 85 other schools here. Click a school to compare it with the table's school.</div>
+</div>
+<div data-embed class="cfb-map-card" id="p2-map4-card">
+  <div class="m-bar">
+    <strong>4. Conference territory, 2026 alignments (SEC · Big Ten · ACC · Big 12)</strong>
+    <div class="m-btns" role="group" aria-label="Conference view mode">
+      <button type="button" class="chip" data-cm="abs" aria-pressed="true">Blue-chip leader</button>
+      <button type="button" class="chip" data-cm="rel" aria-pressed="false">All-recruit leader</button>
+      <button type="button" class="chip" data-cm="SEC" aria-pressed="false">SEC %</button>
+      <button type="button" class="chip" data-cm="Big Ten" aria-pressed="false">Big Ten %</button>
+      <button type="button" class="chip" data-cm="ACC" aria-pressed="false">ACC %</button>
+      <button type="button" class="chip" data-cm="Big 12" aria-pressed="false">Big 12 %</button>
+    </div>
+  </div>
+  <div class="m-bar">
+    <div class="m-btns" role="group" aria-label="Map layout"><span style="color:#57606a">Map:</span>
+      <button type="button" class="chip" data-cgeo="geo" aria-pressed="true">Hexes</button>
+      <button type="button" class="chip" data-cgeo="cart" aria-pressed="false">Sized by recruits</button>
+    </div>
+  </div>
+  <div class="cv-wrap">
+    <canvas id="cv-conf" width="820" height="500" role="img" aria-label="US map of 2026 college football conference recruiting territory"></canvas>
+  </div>
+  <div class="legend-row">
+    <span><span style="display:inline-block;width:11px;height:11px;background:#b35806;vertical-align:-1px;border-radius:2px"></span> SEC (42.5% nat.)</span>
+    <span><span style="display:inline-block;width:11px;height:11px;background:#005ab5;vertical-align:-1px;border-radius:2px"></span> Big Ten (28.1% nat.)</span>
+    <span><span style="display:inline-block;width:11px;height:11px;background:#6a3d9a;vertical-align:-1px;border-radius:2px"></span> ACC (16.8% nat.)</span>
+    <span><span style="display:inline-block;width:11px;height:11px;background:#1b7837;vertical-align:-1px;border-radius:2px"></span> Big 12 (7.9% nat.)</span>
+  </div>
+  <div class="readout" id="ro-conf" aria-live="polite">Hover over a cell for each conference's share of the blue-chips and of all recruits there.</div>
+  <div class="top5-grid one">
+    <div class="top5-box">
+      <h4>Conferences here</h4>
+      <div class="t1wrap"><table class="t1" id="t4-conf"></table></div>
+      <div class="t5cap">Blue-chips and recruits a year: each conference's estimated share of those living here (smoothed, as on the map) × how many live here; small text = that share and × the conference's national share. Other FBS = the Group of Five and Notre Dame. Shift-click (or "Select several") to add cells; a selection adds up the cells' counts.</div>
+    </div>
+  </div>
+</div>
+<script src="../lib/hidpi.js"></script>
+<script src="data.js"></script>
+<script src="maps.js"></script>
+<script src="../lib/state.js"></script>
+<script src="../lib/sortable.js"></script>
+<script src="../lib/frame.js"></script>
+</body>
+</html>

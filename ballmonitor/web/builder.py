@@ -347,7 +347,11 @@ def build_views(data_dir: Path, names: list[str], log=print) -> list[str]:
             if len(text) > SPLIT_BYTES:   # a big page: each dropdown option's tables load when it's picked
                 text = json.dumps(split_options(p, address, out), separators=(",", ":"), allow_nan=False)
             (out / f"{address}.json").write_text(text, encoding="utf-8")
-            index.append({"name": address, **{k: p[k] for k in ("title", "summary", "sport", "updated", "order")}})
+            entry = {"name": address, **{k: p[k] for k in ("title", "summary", "sport", "updated", "order")}}
+            links = pages.home_links(address)   # the page's own links for its home card (its source file)
+            if links:
+                entry["links"] = links
+            index.append(entry)
         try:
             extra = site_files(name)
         except Exception as exc:  # noqa: BLE001 - reported, then the build fails
@@ -398,10 +402,15 @@ def build_static_site(out_dir: Path | str = "dist", models: list[str] | None = N
     #    page is index.html; the editor (index.html in the source, the live `serve` page) becomes
     #    editor.html, titled and kept out of search engines.
     for name in ("style.css", "app.js", "replay.js", "site.js", "site.css", "shioh-style.css", "shioh.js",
-                 "fonts.css", "share.png", "logo.png"):
+                 "fonts.css", "share.png", "logo.png", "map-full.css"):
         shutil.copy2(STATIC_DIR / name, static_dest / name)
     shutil.copytree(STATIC_DIR / "fonts", static_dest / "fonts", dirs_exist_ok=True)
     shutil.copytree(STATIC_DIR / "apps", static_dest / "apps", dirs_exist_ok=True)   # views.app tools
+    # the recruiting maps (scripts/sync-recruiting-maps.sh), opened from the cards on /ncaaf_recruiting/
+    if (static_dest / "recruiting-maps").exists():
+        shutil.rmtree(static_dest / "recruiting-maps")
+    shutil.copytree(STATIC_DIR / "recruiting-maps", static_dest / "recruiting-maps")
+    shutil.copytree(STATIC_DIR / "map-previews", static_dest / "map-previews", dirs_exist_ok=True)   # the cards' pictures
     for name in ("replay.js", "replay.html", *ROOT_ICONS):   # the icons live at the root (/favicon.ico)
         shutil.copy2(STATIC_DIR / name, target / name)
     # the 404 page (the Shioh template, unchanged) + one script: an option that is no longer on its
@@ -564,6 +573,8 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
     master = pages.address_file("").read_text(encoding="utf-8")
     out: dict[str, tuple[str, str, dict]] = {"/": (pages.SITE_NAME, pages.head_description(master), pages.home_page(site))}
     fills: dict[str, dict] = {}
+    images: dict[str, tuple[str, str]] = {}
+    canonicals: dict[str, str] = {}
     for m in site["models"]:
         if m["name"] in pages.RESERVED:
             raise ValueError(f"page address {m['name']!r} is used by the site itself")
@@ -573,6 +584,17 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
         made = pages.model_pages(m["name"], page, cell(page.get("sport", "")))
         out.update(made)
         fills.update({path: page.get("fill") or {} for path in made})
+        # a page's map cards: each map has an address of its own (the page with that map open), with
+        # the map's picture as its link preview
+        for path, (title, description, image) in pages.map_pages(m["name"], page["title"]).items():
+            if path in out:
+                raise ValueError(f"map address {path} is also a dropdown option's")
+            if not (STATIC_DIR / image[0].removeprefix("/static/")).is_file():
+                raise ValueError(f"no picture {image[0]}: run node scripts/recruiting-map-previews.mjs")
+            out[path] = (title, description, made[f"/{m['name']}/"][2])
+            fills[path] = page.get("fill") or {}
+            images[path] = image
+            canonicals[path] = f"/{m['name']}/"   # search engines keep the page; the map address is for sharing
     for t in site.get("tables", []):
         out[f"/tables/{t['id']}/"] = pages.table_page(t, cell(t.get("sport", "")))
     if site.get("charts"):
@@ -591,11 +613,12 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
             sources[source] = versioned(source.read_text(encoding="utf-8"), STATIC_DIR)
         pages.write(target, path, pages.shell(sources[source], site_url=SITE_URL, path=path, title=title,
                                               description=description, slots=slots, fill=fills.get(path),
-                                              master=master))
+                                              master=master, image=images.get(path),
+                                              canonical=canonicals.get(path)))
     for old, new in site.get("redirects", {}).items():
         if f"/{old}/" not in out:
             pages.write(target, f"/{old}/", pages.redirect_page(SITE_URL, f"/{new}/"))
-    listed = [*out, *text, *GAME_PATHS]
+    listed = [p for p in [*out, *text, *GAME_PATHS] if p not in canonicals]   # not the copies of a page
     today = datetime.date.today().isoformat()
     (target / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

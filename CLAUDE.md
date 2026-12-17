@@ -249,6 +249,39 @@ pytest ballmonitor/models/race_time                # one model
   plain name, an intro and starting formulas per chart, so one template gives several charts; grouped
   buttons at `/charts/<id>/`; checked by `tests/test_chart_pages.py`; on Claude UI's Content page. MathZetta's home links this page (mathzetta-sites'
   registry, `external`).
+- **Recruiting maps** (cards on `/ncaaf_recruiting/`, under the tables): the interactive maps of the two recruiting
+  map posts on blog.triplelog.com, one page per map, copied into `web/static/recruiting-maps/` by
+  `scripts/sync-recruiting-maps.sh` from the triplelog site's `site/embeds/` (committed; never edit them here; triplelog.com
+  only lets its own blog frame them, hence the copies). Each card in the page file (`.map-grid`, side by side where there
+  is room) is a title, a picture of the map (`web/static/map-previews/<map>.webp`, drawn from each map's own canvas by
+  `scripts/recruiting-map-previews.mjs`, which the sync script runs; needs node + Chrome), two or three sentences (what it
+  shows, how to use it) and a button. The picture and the button (`a.map-open`, links to the map's page) open the map over
+  the whole page: `site.js` (`openMap`) makes a layer with the title, Close and the map in an iframe, loaded only then and
+  kept; Back, Escape or Close closes it. An open map has its own address, `/<page>/map/<slug>/` (slug = the card's id
+  without `map-`): `pages.map_pages` reads the cards from the page file and the build writes the page there with the card's
+  title and words and the map's picture (`map-previews/<map>-share.jpg`, 1200×630, same script) as its link preview, so a
+  shared link shows the map and opens it. The layer's bar has **Save image** (`mapImageBlob`: the map as it is on screen
+  under the card's title, the visitor's choices and the legend, with the site's name and the map's address; a PNG made in
+  the browser) and **Copy link** (on a phone: **Share**, the system share sheet with the link and the picture). Because the map pages are this site's own files, the layer adds
+  `static/map-full.css` to them: on a wide screen the map is fixed on the right, as large as the window allows, and the
+  buttons, legend and tables are a column on the left; narrower, the page is as the blog shows it. Change that layout in
+  `map-full.css`, never in the copies. The posts' tables follow as plain HTML tables in the page file (their numbers are
+  the posts'). `tests/test_recruiting_maps.py` checks the cards, pictures and layout against the copied files. The copies
+  follow triplelog: the embeds' build (`~/Desktop/portfolio/marketing/bench/embeds/extract.py`) runs the sync script each
+  time, and `sync-recruiting-maps.sh --check` (run by that test where the triplelog folder is, so not in CI) fails while
+  they differ. Commit the refreshed copies and pictures. The third post isn't published yet (2026-12-15): link it from
+  `maps-source` when it is.
+  More on the maps: a map address's canonical is the page itself and it stays out of the sitemap (link previews still use
+  the map address). The map pages load two helpers from `recruiting-maps/lib/` (sources in
+  `~/Desktop/portfolio/marketing/bench/embeds/lib/`): `hidpi.js` draws the shown canvas at twice its size without changes to
+  the map code (`canvas.width` still reads 820/980; `canvas.dataset.scale` = 2), and `state.js` keeps the visitor's choices
+  after `#` in the map page's address and reports them to the framing page, so the address on screen becomes
+  `/<page>/map/<slug>/?sel-a=Texas&sel-b=Oklahoma` and a copied link opens the map as it was. While a map is open the page
+  under it is `inert`, and a "Loading the map…" line shows until its page has loaded.
+- **A page's home card can hold several links**: a `<ul data-home-links hidden>` list in the page file (one
+  `<li><a href><b>name</b><span>sentence</span></a></li>` per link, claude-ui markers inside; `pages.home_links`, sent as
+  `links` in data/site.json) replaces the single summary link, e.g. the recruiting page's "Class rankings" and "Recruiting
+  maps" (`/ncaaf_recruiting/#maps`; `site.js` `toHash` goes to a `#` part once the page is drawn).
 - In `dist/`, `index.html` is the public page and `editor.html` the (read-only) editor below,
   linked from each page's "How this works".
 - Page rules: plain words (no internal stat names), ≤ ~8 table columns, real committed data only

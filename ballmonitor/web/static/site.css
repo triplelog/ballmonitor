@@ -29,9 +29,36 @@
 [hidden] { display: none !important; }
 /* kept for screen readers and search engines, not drawn (a page with no top card keeps its h1 this way) */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.writeup p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.writeup p { margin: 0; }
+.writeup p:has(> .ss-btn) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
 .writeup .ss-btn { text-decoration: none; font-weight: 600; }
 .writeup p + p { margin-top: 0.6rem; }
+
+/* ---------- map cards (web/site/ncaaf_recruiting/index.html) ----------
+   A card: title, a picture of the map (static/map-previews/), a few words and a button. The picture
+   and the button open the map's own page (static/recruiting-maps/, light themed) over the whole page:
+   site.js makes a .map-full layer (a bar with the title and Close, and the map in an iframe) and sets
+   .map-open on <html>. On a wide screen the map page itself is rearranged (static/map-full.css). */
+.map-card > p, .post-table > p, .maps-intro > p { margin: 0 0 0.7rem; }
+.post-table > p:not(.small), .maps-intro > p:not(.small) { max-width: 46rem; }
+.post-table > p.small, .maps-intro > p.small { margin: 0.7rem 0 0; }
+.map-card, .post-table, .maps-intro { scroll-margin-top: 0.75rem; }
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--ss-gap); }
+.map-card { display: flex; flex-direction: column; }
+.map-card > p { flex: 1; }   /* buttons line up along the bottom of a row */
+.map-card > .ss-btn { align-self: flex-start; text-decoration: none; font-weight: 600; }
+.map-preview { display: block; margin: 0 0 0.7rem; background: #fff; border: 1px solid var(--ss-border); border-radius: var(--ss-radius-sm); overflow: hidden; }
+.map-preview img { display: block; width: 100%; height: auto; }
+.map-preview:hover { outline: 2px solid var(--ss-ink); }
+.map-full { position: fixed; inset: 0; z-index: 1000; background: #f6f8fa; display: flex; flex-direction: column; }
+.map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; padding: 0.4rem 0.6rem; background: #fff; color: #1b1f23; border-bottom: 1px solid #d0d7de; }
+.map-bar .map-name { margin-right: auto; font-family: var(--ss-font-head); }
+.map-bar .ss-btn { padding: 0.3rem 0.75rem; font-size: 0.88rem; font-weight: 600; }
+.map-full iframe { display: block; flex: 1; min-height: 0; width: 100%; border: 0; }
+.map-loading { position: absolute; top: 40%; left: 0; right: 0; margin: 0; text-align: center; color: #57606a; pointer-events: none; }
+html.map-open { overflow: hidden; }
+/* a phone: the title on its own line, the buttons under it */
+@media (max-width: 600px) { .map-bar .map-name { flex-basis: 100%; } .map-bar .ss-btn { padding: 0.25rem 0.6rem; font-size: 0.82rem; } }
 
 .small { font-size: 0.85rem; }
 .side-about p { margin: 0 0 0.5rem; }

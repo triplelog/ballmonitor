@@ -172,7 +172,8 @@ def head_description(text: str) -> str:
 
 
 def shell(template: str, *, site_url: str, path: str, title: str, description: str,
-          slots: dict[str, str] | None = None, fill: dict | None = None, master: str | None = None) -> str:
+          slots: dict[str, str] | None = None, fill: dict | None = None, master: str | None = None,
+          image: tuple[str, str] | None = None, canonical: str | None = None) -> str:
     """A page source made into the page at `path`: its head tags for this address, its slots and
     data-fill spans filled, and (given `master`, the home page source) the shared shell blocks."""
     url = site_url + path
@@ -181,7 +182,9 @@ def shell(template: str, *, site_url: str, path: str, title: str, description: s
     subs = [
         (r"<title>[^<]*</title>", f"<title>{esc(full_title)}</title>"),
         (r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{esc(description)}">'),
-        (r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{esc(url)}">'),
+        # `canonical`: the address search engines should keep instead of this one (a map's address is
+        # the whole page again); link previews still use this address (og:url)
+        (r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{esc(site_url + (canonical or path))}">'),
         (r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{esc(full_title)}">'),
         (r'<meta property="og:description" content="[^"]*">',
          f'<meta property="og:description" content="{esc(description)}">'),
@@ -193,6 +196,12 @@ def shell(template: str, *, site_url: str, path: str, title: str, description: s
         out, n = re.subn(pattern, lambda _m, r=repl: r, out, count=1)
         if n != 1:  # a source file changed shape: fail the build rather than ship pages without their tags
             raise ValueError(f"page source: no match for {pattern[:40]!r}")
+    if image:   # this address's own link-preview picture (1200x630, like share.png) and what it shows
+        for pattern, repl in [(r'<meta property="og:image" content="[^"]*">', f'<meta property="og:image" content="{esc(site_url + image[0])}">'),
+                              (r'<meta property="og:image:alt" content="[^"]*">', f'<meta property="og:image:alt" content="{esc(image[1])}">')]:
+            out, n = re.subn(pattern, lambda _m, r=repl: r, out, count=1)
+            if n != 1:
+                raise ValueError(f"page source: no match for {pattern[:40]!r}")
     return fill_spans(fill_slots(out, slots or {}), fill or {})
 
 
@@ -285,6 +294,51 @@ def model_pages(address: str, page: dict, cls: str) -> dict[str, tuple[str, str,
     return out
 
 
+_HOME_LINK = re.compile(r'<li>\s*<a href="([^"]+)">\s*<b>(.*?)</b>\s*<span>(.*?)</span>\s*</a>\s*</li>', re.S)
+
+
+def home_links(address: str) -> list[dict]:
+    """The links a page asks for on its home-page card: the <ul data-home-links hidden> list in its
+    source file, one {href, title, text} per line (+ the claude-ui keys of the two, for data-src).
+    [] when the file has none: the card is then one link with the page's summary."""
+    f = address_file(address)
+    m = re.search(r"<ul data-home-links hidden>(.*?)</ul>", f.read_text(encoding="utf-8"), re.S) if f.is_file() else None
+    out = []
+    for href, title, text in _HOME_LINK.findall(m.group(1)) if m else []:
+        keys = [k.group(1) if k else "" for k in (re.search(r"claude-ui:begin ([a-z0-9-]+)", part) for part in (title, text))]
+        out.append({"href": href, "title": plain(title), "text": plain(text), "keys": keys})
+    if m and not out:
+        raise ValueError(f"{address}: the data-home-links list has no <li><a href><b>name</b><span>sentence</span></a></li> lines")
+    return out
+
+
+_MAP_CARD = re.compile(r'<section class="[^"]*\bmap-card\b[^"]*" id="map-([a-z0-9-]+)">(.*?)</section>', re.S)
+
+
+def map_cards(address: str) -> list[dict]:
+    """The map cards written in a page's source file (web/site/ncaaf_recruiting/index.html): each
+    card's slug (its id without "map-"), title, words, the map page it opens and that page's name."""
+    out = []
+    for slug, body in _MAP_CARD.findall(address_file(address).read_text(encoding="utf-8")):
+        band = re.search(r'<div class="ss-band">(.*?)</div>', body, re.S)
+        words = re.search(r"<p>(.*?)</p>", body, re.S)
+        href = re.search(r'<a class="ss-btn map-open" href="([^"]+)"', body)
+        if not (band and words and href):
+            raise ValueError(f"map card {slug!r} in {address}: needs a title band, a paragraph and its button")
+        out.append({"slug": slug, "title": plain(band.group(1)), "text": plain(words.group(1)),
+                    "href": href.group(1), "name": Path(href.group(1)).stem})
+    return out
+
+
+def map_pages(address: str, page_title: str) -> dict[str, tuple[str, str, tuple[str, str]]]:
+    """{path: (title, description, (picture, what it shows))} for each map card of a page: the address
+    /<page>/map/<slug>/ is the page with that map open (site.js), and what a shared link to the map
+    shows: the card's title and words and the map's own picture (static/map-previews/<map>-share.jpg)."""
+    return {f"/{address}/map/{c['slug']}/": (f"{c['title']}: {page_title}", c["text"],
+                                           (f"/static/map-previews/{c['name']}-share.jpg", f"Map: {c['title']}"))
+            for c in map_cards(address)}
+
+
 def home_page(site: dict) -> dict[str, str]:
     """The home page's links (site.js redraws them from the same data/site.json): slot "models" holds
     the data tables and one card per sport (a sport with a single page: that page's own card), before the Games card; slot "more" holds the "More sports"
@@ -312,9 +366,13 @@ def home_page(site: dict) -> dict[str, str]:
              for t in site["tables"]])))
     def solo(m: dict) -> list[str]:
         """A sport with one page is that page's own section: its title is the heading, its summary the link."""
-        return [f'<div class="ss-band" data-src="{page_src(m["name"], "title")}">{esc(m["title"])}</div>',
-                card_list([f'<li><a class="model-link" href="/{m["name"]}/">'
-                           f'<p data-src="{page_src(m["name"], "summary")}">{esc(m["summary"])}</p></a></li>'])]
+        band = f'<div class="ss-band" data-src="{page_src(m["name"], "title")}">{esc(m["title"])}</div>'
+        if m.get("links"):   # the page's own list of links (home_links): e.g. its rankings and its maps
+            return [band, card_list([item(k["href"], k["title"], k["text"],
+                                          (page_src(m["name"], k["keys"][0]), page_src(m["name"], k["keys"][1])))
+                                     for k in m["links"]])]
+        return [band, card_list([f'<li><a class="model-link" href="/{m["name"]}/">'
+                                 f'<p data-src="{page_src(m["name"], "summary")}">{esc(m["summary"])}</p></a></li>'])]
 
     cells += [_cell(views.cell_class(sport), *solo(ms[0])) if len(ms) == 1 else
               _cell(views.cell_class(sport), f'<div class="ss-band">{esc(sport)}</div>', card_list(

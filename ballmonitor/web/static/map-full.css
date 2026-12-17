@@ -1,0 +1,22 @@
+/* Added by site.js to a recruiting map's page (static/recruiting-maps/, copies that are never edited)
+   when Ball Monitor shows it over the whole page. On a wide screen the map stays put on the right, as
+   large as the window allows, and everything else (buttons, legend, what the pointed-at area holds,
+   tables) is a column on the left that scrolls on its own. Narrower than that the page is as it was:
+   one column, the map between its buttons and its tables.
+   Every map page has the same shape: [data-embed] > bars, one .cv-wrap (the canvas), legend, tables. */
+body > [data-embed] { border: 0 !important; border-radius: 0 !important; }
+/* a table wider than its column scrolls sideways in place (not the page, and not under the map) */
+body > [data-embed] > table { display: block; overflow-x: auto; }
+@media (min-width: 960px) and (min-aspect-ratio: 5/4) {
+  :root { --side: clamp(340px, 30vw, 430px); --edge: 12px; }
+  body > [data-embed] { min-height: 100vh; box-sizing: border-box; padding: var(--edge) !important; }
+  body > [data-embed] > :not(.cv-wrap):not(style):not(script) { max-width: var(--side); box-sizing: border-box; }
+  body > [data-embed] > .cv-wrap {
+    position: fixed !important; top: var(--edge); bottom: var(--edge); right: var(--edge);
+    left: calc(var(--side) + 2 * var(--edge)); margin: 0 !important;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* as wide as the space, or as wide as its shape (width / height, set by site.js) allows at the window's height */
+  body > [data-embed] > .cv-wrap canvas { height: auto !important;
+    width: min(100%, calc((100vh - 2 * var(--edge) - 2px) * var(--shape, 1.64))) !important; }
+}

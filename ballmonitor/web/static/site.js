@@ -185,9 +185,13 @@ async function renderHome() {
     ...Object.entries(groups).map(([sport, models]) => models.length === 1
       ? cell(cellClass(sport),
         el("div", { class: "ss-band", ...pageSrc(models[0].name, "title") }, models[0].title),
-        el("ul", { class: "model-list" }, el("li", {}, el("a", { class: "model-link", href: `/${models[0].name}/` },
-          el("p", pageSrc(models[0].name, "summary"), models[0].summary),
-          models[0].updated ? el("span", { class: "ss-chip" }, models[0].updated) : null))))
+        // the page's own list of links (its source file's data-home-links), else one link with its summary
+        (models[0].links || []).length
+          ? el("ul", { class: "model-list" }, models[0].links.map((k) => el("li", {}, el("a", { class: "model-link", href: k.href },
+            el("b", pageSrc(models[0].name, k.keys[0]), k.title), el("p", pageSrc(models[0].name, k.keys[1]), k.text)))))
+          : el("ul", { class: "model-list" }, el("li", {}, el("a", { class: "model-link", href: `/${models[0].name}/` },
+            el("p", pageSrc(models[0].name, "summary"), models[0].summary),
+            models[0].updated ? el("span", { class: "ss-chip" }, models[0].updated) : null))))
       : cell(cellClass(sport),
         el("div", { class: "ss-band" }, sport),
         el("ul", { class: "model-list" }, models.map(modelItem)))),
@@ -248,7 +252,7 @@ let pending = null;
 // Returns false when the page on screen isn't that one (then it's drawn as usual).
 function samePage(p, saved) {
   if (!current.model || p[0] !== current.model || app.dataset.page !== current.model) return false;
-  const pick = p.length >= 3 ? { id: p[1], slug: p[2] } : null;
+  const pick = p.length >= 3 && !(p[1] === "map" && !current.pickers.map) ? { id: p[1], slug: p[2] } : null;   // a map's address: the page itself
   if (pick && !current.pickers[pick.id]) return false;
   const picks = { ...((saved && saved.picks) || {}) };
   if (pick) picks[pick.id] = pick.slug;
@@ -1019,13 +1023,29 @@ const parts = (path) => path.split("/").filter(Boolean).map(decodeURIComponent);
 let routedPath = null;   // the address last drawn (a change of only the # part draws nothing)
 function route() {
   routedPath = location.pathname + location.search;
+  hideMaps(false);   // a map opened over the page doesn't stay over the next one
   const p = parts(location.pathname);
   if (p[p.length - 1] === "index.html") p.pop();
   if (app.hasAttribute("data-static")) { renderNav(p.join("/")).catch(() => {}); return; }
   if (p[0] === "charts") return renderCharts(p[1] || "").catch(failed);
   if (p[0] === "tables") return renderDataTable(p[1] || "").catch(failed);
   if (!p.length) current = { model: null, pickers: {} };
-  return (p.length ? renderModel(p[0], p.length >= 3 ? { id: p[1], slug: p[2] } : null) : renderHome()).catch(failed);
+  // /<page>/map/<slug>/: the page, with that map open over it (openMapHere)
+  if (p.length === 3 && p[1] === "map") {
+    return renderModel(p[0], null).then(() => {
+      if (openMapHere() || !current.model) return;
+      history.replaceState(null, "", `/${current.model}/`);   // no such map (any more): the page itself
+      routedPath = location.pathname + location.search;
+    }).catch(failed);
+  }
+  return (p.length ? renderModel(p[0], p.length >= 3 ? { id: p[1], slug: p[2] } : null) : renderHome()).then(toHash).catch(failed);
+}
+// An address with a # part (/ncaaf_recruiting/#maps): the tables drawn above it moved it, and drawing
+// scrolled to the top, so go to it now.
+function toHash() {
+  let target = null;
+  try { target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (e) { /* not a name */ }
+  if (target && app.contains(target)) target.scrollIntoView();
 }
 
 // Links to pages this script draws are followed without reloading; the rest (games, text pages,
@@ -1066,6 +1086,238 @@ document.addEventListener("keydown", (e) => {
     if (d.contains(document.activeElement)) d.querySelector("summary")?.focus();
   }
 });
+
+// ── map cards (web/site/ncaaf_recruiting/index.html): a card's picture and button (a.map-open, links
+// to the map's own page) open that page over this one: a layer with a bar (the card's title, Save
+// image, Copy link or Share, Close) and the map in an iframe, made the first time and kept, so a map
+// reopens as the visitor left it. An open map has its own address, /<page>/map/<slug>/ (slug = the
+// card's id without "map-"; the build writes a page there with the map's picture as its link
+// preview, pages.map_pages), so a shared link opens the map and Back closes it.
+// The map pages are this site's own files, so the layer can add to them: map-full.css (on a wide
+// screen: the map on the right, the rest in a column on the left) and Escape to close.
+const MAP_CSS = "/static/map-full.css" + (document.currentScript ? new URL(document.currentScript.src, location.href).search : "");
+const mapLayers = new Map();   // card id -> its layer
+let headUnderMap = null;
+const mapSlug = (path) => { const p = parts(path); return p.length === 3 && p[1] === "map" ? p[2] : null; };
+const mapCard = (slug) => { const c = slug && document.getElementById(`map-${slug}`); return c && c.querySelector("a.map-open") ? c : null; };
+const mapTitle = (card) => (card.querySelector(".ss-band")?.textContent || "Map").trim();
+const mapAddress = (card) => `/${app.dataset.page}/map/${card.id.replace(/^map-/, "")}/`;
+function mapLayer(card, state) {
+  if (mapLayers.has(card.id)) return mapLayers.get(card.id);
+  const title = mapTitle(card);
+  // a shared link's choices (?sel-a=Texas&sel-b=Oklahoma) go to the map page after "#" (its lib/state.js)
+  const inner = el("iframe", { src: card.querySelector("a.map-open").getAttribute("href") + (state ? `#${state}` : ""), title: `${title} (interactive map)` });
+  const loading = el("p", { class: "map-loading", role: "status" }, "Loading the map…");
+  inner.addEventListener("load", () => {
+    loading.remove();
+    try {
+      const d = inner.contentDocument;
+      d.head.append(Object.assign(d.createElement("link"), { rel: "stylesheet", href: MAP_CSS }));
+      // the map's shape (width / height), which map-full.css fits to the window
+      for (const cv of d.querySelectorAll("body > [data-embed] .cv-wrap canvas")) cv.style.setProperty("--shape", String(cv.width / cv.height));
+      d.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMap(); });
+    } catch (err) { console.error(err); }
+  });
+  // the address of the map as it is now: the map's own address + what was chosen on it
+  const url = () => location.origin + mapAddress(card) + mapState(inner);
+  // a phone's own share sheet where there is one; elsewhere the link is copied
+  const sheet = !!navigator.share && matchMedia("(pointer: coarse)").matches;
+  const layer = el("div", { class: "map-full", role: "dialog", "aria-modal": "true", "aria-label": title, hidden: "" },
+    el("div", { class: "map-bar" }, el("b", { class: "map-name" }, title),
+      el("button", { class: "ss-btn", type: "button", onclick: () => saveMapImage(card, inner).catch(mapFailed) }, "Save image"),
+      sheet ? el("button", { class: "ss-btn", type: "button", onclick: () => shareMap(card, inner, url()).catch(mapFailed) }, "Share")
+        : el("button", { class: "ss-btn", type: "button", onclick: () => copyMapLink(url()) }, "Copy link"),
+      el("button", { class: "ss-btn map-close", type: "button", onclick: () => closeMap() }, "Close ✕")),
+    loading, inner);
+  document.body.append(layer);
+  mapLayers.set(card.id, layer);
+  return layer;
+}
+// "?sel-a=Texas&..." for what is chosen on a map (its page keeps that after "#"; "" = as it opens)
+function mapState(inner) {
+  try { const h = inner.contentWindow.location.hash; return h.length > 1 ? `?${h.slice(1)}` : ""; } catch (e) { return ""; }
+}
+function openMap(card, push) {
+  hideMaps(false);
+  const layer = mapLayer(card, push ? "" : location.search.slice(1));
+  layer.hidden = false;
+  document.documentElement.classList.add("map-open");
+  // the page under the map is out of reach of Tab and screen readers while it is open
+  for (const n of document.body.children) if (n !== layer && !n.classList.contains("ss-toasts") && n.tagName !== "SCRIPT") n.inert = true;
+  if (push) {
+    // the head of the address being left, put back when Back returns to it
+    headUnderMap = { path: location.pathname, title: document.title.replace(/ · Ball Monitor$/, ""), description: metaDescription(document) };
+    history.replaceState({ ...(history.state || {}), scroll: window.scrollY, picks: shownPicks() }, "");
+    history.pushState({ bmMap: card.id }, "", mapAddress(card) + mapState(layer.querySelector("iframe")));   // a map opened before is as it was left
+  }
+  setHead(`${mapTitle(card)}: ${current.title || ""}`, card.querySelector("p")?.textContent.replace(/\s+/g, " ").trim(), location.pathname);
+  // search engines keep the page, not this copy of it with a map open (as in the built page, pages.shell)
+  document.querySelector('link[rel="canonical"]')?.setAttribute("href", `${location.origin}/${app.dataset.page}/`);
+  layer.querySelector(".map-close").focus();
+}
+function hideMaps(focus) {
+  for (const [id, layer] of mapLayers) {
+    if (layer.hidden) continue;
+    layer.hidden = true;
+    if (focus) document.querySelector(`#${CSS.escape(id)} a.ss-btn.map-open`)?.focus({ preventScroll: true });
+  }
+  document.documentElement.classList.remove("map-open");
+  for (const n of document.body.children) n.inert = false;
+}
+// Close: step back over the entry opening made (popstate below hides the map); a map opened by its
+// address has no such entry, so the address becomes the page's own.
+function closeMap() {
+  if (history.state && history.state.bmMap) { history.back(); return; }
+  const card = mapCard(mapSlug(location.pathname));
+  hideMaps(true);
+  if (!card || !current.model) return;
+  history.replaceState(null, "", `/${current.model}/`);
+  routedPath = location.pathname + location.search;
+  setHead(current.title, current.summary, location.pathname);
+  card.scrollIntoView({ block: "center" });
+}
+// the address on screen is a map's (a shared link, Forward): open that map over the page just drawn
+function openMapHere() {
+  const card = mapCard(mapSlug(location.pathname));
+  if (card) openMap(card, false);
+  return !!card;
+}
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // a new tab gets the map's own page
+  const a = e.target.closest("a.map-open");
+  const card = a && a.closest(".map-card[id]");
+  if (!card) return;
+  e.preventDefault();
+  openMap(card, true);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.documentElement.classList.contains("map-open")) closeMap(); });
+// The open map says what is chosen on it (lib/state.js: {triplelogEmbedState, state}): the address
+// on screen follows, so copying it from the address bar gives the map as it is.
+window.addEventListener("message", (e) => {
+  const d = e.data;
+  if (e.origin !== location.origin || !d || typeof d !== "object" || !("triplelogEmbedState" in d) || typeof d.state !== "string") return;
+  const card = mapCard(mapSlug(location.pathname));
+  const layer = card && mapLayers.get(card.id);
+  if (!layer || layer.hidden || layer.querySelector("iframe").contentWindow !== e.source) return;
+  const to = mapAddress(card) + (d.state ? `?${d.state}` : "");
+  if (to !== location.pathname + location.search) history.replaceState(history.state, "", to);
+});
+// after the page's own popstate handler (which puts the page back as it was): the map follows the address
+window.addEventListener("popstate", () => setTimeout(() => {
+  if (openMapHere()) return;
+  const was = document.documentElement.classList.contains("map-open");
+  hideMaps(true);
+  if (was && headUnderMap && headUnderMap.path === location.pathname) setHead(headUnderMap.title, headUnderMap.description, location.pathname);
+}, 0));
+
+function mapFailed(e) {
+  if (e && e.name === "AbortError") return;   // the visitor closed the share sheet
+  console.error(e);
+  window.ssToast?.("That didn't work. Try again.", { error: true });
+}
+async function copyMapLink(url) {
+  try { await navigator.clipboard.writeText(url); window.ssToast?.("Link copied"); }
+  catch (e) { window.prompt("Copy this link:", url); }
+}
+async function saveMapImage(card, inner) {
+  const blob = await mapImageBlob(card, inner);
+  const a = el("a", { href: URL.createObjectURL(blob), download: `ballmonitor-${card.id.replace(/^map-/, "")}.png` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  window.ssToast?.("Image saved");
+}
+async function shareMap(card, inner, url) {
+  const data = { title: `${mapTitle(card)} · Ball Monitor`, url };
+  try {
+    const file = new File([await mapImageBlob(card, inner)], `ballmonitor-${card.id.replace(/^map-/, "")}.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+  } catch (e) { console.error(e); }   // the link alone is still worth sharing
+  await navigator.share(data);
+}
+
+// What the visitor chose on a map page, in the page's order: the program(s), the pressed buttons,
+// the sliders (e.g. "Alabama · Share of blue-chips"). For the picture's second line.
+function mapChoices(embed) {
+  const out = [];
+  const shown = (n) => n.getClientRects().length > 0;
+  for (const n of embed.querySelectorAll("select, input[type=text], input:not([type]), input[type=search], input[type=range], button[aria-pressed=true]")) {
+    if (n.closest(".cv-wrap") || !shown(n)) continue;
+    let text = "";
+    if (n.tagName === "SELECT") text = n.selectedOptions[0]?.textContent || "";
+    else if (n.type === "range") text = (n.id && embed.querySelector(`label[for="${CSS.escape(n.id)}"]`)?.textContent) || n.getAttribute("aria-valuetext") || "";
+    else if (n.tagName === "INPUT") text = n.value;
+    else if (/\b(t?chip)\b/.test(n.className) && !/^data-c?multi$/.test([...n.attributes].map((a) => a.name).find((k) => /multi/.test(k)) || "")) text = n.textContent;
+    text = text.replace(/\s+/g, " ").trim();
+    if (text && !out.includes(text)) out.push(text);
+  }
+  return out;
+}
+// A map page's legend (words and small colour squares) as pieces to draw: [{text} | {color}].
+function mapLegend(embed) {
+  const leg = [...embed.children].find((n) => /\b(legend-row|leg)\b/.test(n.className) && n.getClientRects().length);
+  const out = [];
+  const walk = (n) => {
+    if (n.nodeType === 3) { if (n.textContent.trim()) out.push({ text: n.textContent.replace(/\s+/g, " ") }); return; }
+    if (n.nodeType !== 1 || !n.getClientRects().length) return;
+    const st = n.ownerDocument.defaultView.getComputedStyle(n);
+    const r = n.getBoundingClientRect();
+    if (!n.textContent.trim() && r.width <= 40 && r.height <= 24 && st.backgroundColor !== "rgba(0, 0, 0, 0)") { out.push({ color: st.backgroundColor }); return; }
+    if (st.display !== "inline" && out.length) out.push({ gap: true });
+    for (const k of n.childNodes) walk(k);
+  };
+  if (leg) for (const k of leg.childNodes) walk(k);
+  return out;
+}
+// The picture "Save image" gives: the map as it is on screen now, under the card's title and the
+// visitor's choices, with its legend and where it is from. 1200 px wide, for posts and messages.
+async function mapImageBlob(card, inner) {
+  const embed = inner.contentDocument.querySelector("body > [data-embed]");
+  const map = embed && embed.querySelector(".cv-wrap canvas");
+  if (!map) throw new Error("the map hasn't loaded");
+  const W = 1200, PAD = 36, HEAD = '"Montserrat", sans-serif', TEXT = '"Open Sans", sans-serif';
+  await Promise.all([document.fonts.load(`700 34px ${HEAD}`), document.fonts.load(`20px ${TEXT}`)]).catch(() => {});
+  const mapW = W - 2 * PAD, mapH = Math.round(mapW * map.height / map.width);
+  const choices = mapChoices(embed).join("  ·  ");
+  const legend = mapLegend(embed);
+  // the legend flows in lines of 17px text; measured first, so the picture is as tall as it needs
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  const flow = (draw, top) => {
+    g.font = `17px ${TEXT}`; g.textBaseline = "middle";
+    let x = PAD, y = top + 12, used = false;
+    const line = () => { x = PAD; y += 26; };
+    for (const piece of legend) {
+      if (piece.gap) { if (x > PAD) x += 14; continue; }
+      if (piece.color) {
+        if (x + 22 > W - PAD) line();
+        if (draw) { g.fillStyle = piece.color; g.fillRect(x, y - 8, 16, 16); }
+        x += 22; used = true; continue;
+      }
+      for (const word of piece.text.split(/(?<=\s)/)) {
+        const w = g.measureText(word).width;
+        if (x + w > W - PAD && x > PAD) line();
+        if (draw) { g.fillStyle = "#444"; g.fillText(word, x, y); }
+        x += w; used = used || !!word.trim();
+      }
+    }
+    return used ? y + 14 - top : 0;
+  };
+  const top = PAD + 40 + (choices ? 34 : 0) + 14;
+  const legendH = Math.min(flow(false, 0), 26 * 5);
+  c.width = W; c.height = top + mapH + (legendH ? 14 + legendH : 0) + 58;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.textBaseline = "alphabetic"; g.fillStyle = "#111"; g.font = `700 34px ${HEAD}`;
+  g.fillText(mapTitle(card), PAD, PAD + 30, mapW);
+  if (choices) { g.fillStyle = "#444"; g.font = `20px ${TEXT}`; g.fillText(choices, PAD, PAD + 66, mapW); }
+  g.imageSmoothingQuality = "high";
+  g.drawImage(map, PAD, top, mapW, mapH);
+  g.strokeStyle = "#d0d7de"; g.strokeRect(PAD + 0.5, top + 0.5, mapW - 1, mapH - 1);
+  if (legendH) { g.save(); g.beginPath(); g.rect(0, top + mapH + 14, W, legendH); g.clip(); flow(true, top + mapH + 14); g.restore(); }
+  g.textBaseline = "alphabetic"; g.fillStyle = "#111"; g.font = `700 20px ${HEAD}`;
+  g.fillText("Ball Monitor", PAD, c.height - 24);
+  g.fillStyle = "#444"; g.font = `17px ${TEXT}`; g.textAlign = "right";
+  g.fillText(`${location.host}${mapAddress(card)}`.replace(/\/$/, ""), W - PAD, c.height - 24);
+  return new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/png"));
+}
 
 // After in-site navigation, move keyboard and screen-reader focus to the new page's heading
 // (a picker link focuses the picker instead, which the page scrolls to).

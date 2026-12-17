@@ -35,7 +35,7 @@ ballmonitor = "ballmonitor.cli:main"
 include = ["ballmonitor*"]
 
 [tool.setuptools.package-data]
-"*" = ["*.toml", "*.md", "*.csv", "*.html", "*.js", "*.css", "*.woff2", "*.png"]
+"*" = ["*.toml", "*.md", "*.csv", "*.html", "*.js", "*.css", "*.woff2", "*.png", "*.webp", "*.jpg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "ballmonitor/models"]
