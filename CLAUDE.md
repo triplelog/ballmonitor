@@ -278,6 +278,11 @@ pytest ballmonitor/models/race_time                # one model
   after `#` in the map page's address and reports them to the framing page, so the address on screen becomes
   `/<page>/map/<slug>/?sel-a=Texas&sel-b=Oklahoma` and a copied link opens the map as it was. While a map is open the page
   under it is `inert`, and a "Loading the map…" line shows until its page has loaded.
+  Since 2026-12-16 the maps of the third post (`where-college-football-recruits-come-from/`) live only here: the embeds'
+  build writes them straight into `recruiting-maps/` and the blog post frames them from
+  `https://ballmonitor.com/static/recruiting-maps/<post>/<map>.html`, with `recruiting-maps/lib/post.js` (sizes the frames
+  on the blog) loaded from this site too, so **those addresses must keep working**. The sync script copies only the second
+  post's maps (still on triplelog.com) and the helpers.
 - **A page's home card can hold several links**: a `<ul data-home-links hidden>` list in the page file (one
   `<li><a href><b>name</b><span>sentence</span></a></li>` per link, claude-ui markers inside; `pages.home_links`, sent as
   `links` in data/site.json) replaces the single summary link, e.g. the recruiting page's "Class rankings" and "Recruiting

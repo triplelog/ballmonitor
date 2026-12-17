@@ -122,7 +122,7 @@
       if (b.dataset.z === "reset") v.reset(); else v.zoomAt(W / 2, H / 2, b.dataset.z === "in" ? 1.6 : 1 / 1.6);
     });
     const hint = document.createElement("div"); hint.className = "zoom-hint";
-    hint.textContent = "Click the map, then scroll to zoom (or Ctrl/⌘ + scroll) · drag to pan";
+    hint.textContent = "Click map, then scroll to zoom · drag to pan";
     wrap.appendChild(hint);
     let hintT = 0;
     canvas.addEventListener("wheel", e => {
@@ -275,7 +275,7 @@
       const names = st ? sts.map(stName) : [...new Set(cells.map(city))];
       let html = !many ? (st ? o.stateText(sts[0]) : o.cellText(cells[0]))
         : `<strong>${st ? sts.length + (sts.length === 1 ? " state" : " states") : cells.length + (cells.length === 1 ? " cell" : " cells")} selected</strong> (${names.slice(0, 3).join("; ")}${names.length > 3 ? "…" : ""}) · ` + (st ? o.statesText(sts) : o.poolText(cells));
-      if (pin && !many) html += ' <span style="color:#57606a">(pinned: click again or press Escape to unpin)</span>';
+      if (pin && !many) html += ' <span class="pin-badge" title="Click again or press Escape to unpin">Pinned</span>';
       ro.innerHTML = html; selUI();
       if (o.table) document.getElementById(o.table).innerHTML = st ? o.stateTable(sts) : o.tableHtml(cells);
     }
@@ -286,7 +286,7 @@
     let mb = null, cb = null;
     if (o.multi) {
       const ui = document.createElement("div"); ui.className = "sel-ui";
-      ui.innerHTML = '<button type="button" data-multi aria-pressed="false" title="Tap or click several cells to add them up (or shift-click)">Select several</button><button type="button" data-clear hidden title="Clear the selection (Escape)">Clear</button>';
+      ui.innerHTML = '<button type="button" data-multi aria-pressed="false" title="Tap or click several cells to add them up (or shift-click)">Multi-select</button><button type="button" data-clear hidden title="Clear the selection (Escape)">Clear</button>';
       cv.parentElement.appendChild(ui); mb = ui.querySelector("[data-multi]"); cb = ui.querySelector("[data-clear]");
       const hint = document.createElement("div"); hint.className = "sel-hint"; hint.hidden = true;
       hint.textContent = "Drag to paint"; ui.appendChild(hint);
@@ -362,7 +362,7 @@
   const tbl = (head, rows) => `<thead><tr>${head.map((h, k) => `<th${k ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, k) => k ? `<td class="num">${c}</td>` : `<th>${c}</th>`).join("")}</tr>`).join("")}</tbody>`;
   const how = (i, rk, bk, what) => {
     const t = DATA.cellTalent[i], rule = t[rk], bw = t[bk];
-    return rule === 1 ? `from the ${what} living here alone` : `estimated from ${what} within ${bw} mi in ${stName(stOf(i))}${rule === 3 ? " and nearby states" : ""}`;
+    return rule === 1 ? "local sample" : `smoothed, ${bw} mi${rule === 3 ? " incl. nearby states" : ` in ${stName(stOf(i))}`}`;
   };
 
   // ---- MAP 1: talent
@@ -395,8 +395,8 @@
       return shiftColor(t[7]); },
     stateText: st => { const s = DATA.stateStats[st];
       if (!s) return `<strong>${stName(st)}</strong> · no FBS recruits in the 2012–26 classes`;
-      return `<strong>${stName(st)}</strong> (${s.pop.toFixed(1)}M people) · <strong>${s.blue_pc.toFixed(2)}</strong> 4–5★ blue-chips per million residents a year (#${stRank(st, "blue_pc")} of ${NST}) and <strong>${s.fbs_pc.toFixed(1)}</strong> FBS recruits (#${stRank(st, "fbs_pc")}) · ${fmt(s.blue / NY)} blue-chips and ${fmt(s.fbs / NY)} FBS recruits a year`; },
-    statesText: sts => { const p = statePool(sts); return `<strong>${p.bpc.toFixed(2)}</strong> 4–5★ blue-chips and <strong>${p.fpc.toFixed(1)}</strong> FBS recruits per million residents a year (${fmt(p.b / NY)} and ${fmt(p.f / NY)} a year)`; },
+      return `<strong>${stName(st)}</strong> (${s.pop.toFixed(1)}M) · <strong>${s.blue_pc.toFixed(2)}</strong> 4–5★/M/yr (#${stRank(st, "blue_pc")} of ${NST}) · <strong>${s.fbs_pc.toFixed(1)}</strong> FBS/M/yr (#${stRank(st, "fbs_pc")}) · ${fmt(s.blue / NY)} 4–5★, ${fmt(s.fbs / NY)} FBS/yr`; },
+    statesText: sts => { const p = statePool(sts); return `<strong>${p.bpc.toFixed(2)}</strong> 4–5★ and <strong>${p.fpc.toFixed(1)}</strong> FBS per million/yr (${fmt(p.b / NY)} and ${fmt(p.f / NY)}/yr)`; },
     stateTable: sts => { const p = statePool(sts), n = statePool(Object.keys(DATA.stateStats)), one = sts.length === 1, x = v => `${v.toFixed(2)}×`;
       const rk = k => one && DATA.stateStats[sts[0]] ? ` (#${stRank(sts[0], k)} of ${NST})` : "";
       return tbl(["2012–26", one ? stName(sts[0]) : "Selected states", "Nation"], [["Residents", `${p.pop.toFixed(1)}M`, `${n.pop.toFixed(1)}M`],
@@ -407,11 +407,11 @@
         ["Blue-chips 2012–16 → 2022–26", `${p.e} → ${p.l}`, `${DATA.nat.blueE} → ${DATA.nat.blueL}`],
         ["Change in share of the nation's", `${p.sh >= 0 ? "+" : ""}${Math.round(p.sh)}%`, "0%"]]); },
     cellText: i => { const t = DATA.cellTalent[i];
-      const base = `<strong>${city(i)}</strong> · <strong>${fmt(t[1] / NY)}</strong> 4–5★ blue-chips and <strong>${fmt(t[0] / NY)}</strong> FBS recruits a year live here`;
-      if (hotMode.startsWith("pos_")) return base + ` · ${hotMode === "pos_ol" ? `OL/TE ${(t[5] / 100).toFixed(2)}×` : `skill positions ${(t[4] / 100).toFixed(2)}×`} the national share <span style="color:#57606a">(${how(i, 10, 11, "the recruits")})</span>`;
-      if (hotMode === "shift") return base + ` · share of the nation's blue-chips, 2022–26 vs. 2012–16: <strong>${t[7] >= 0 ? "+" : ""}${t[7]}%</strong> <span style="color:#57606a">(${t[8]} → ${t[9]} living here; ${how(i, 12, 13, "the blue-chips")})</span>`;
+      const base = `<strong>${city(i)}</strong> · <strong>${fmt(t[1] / NY)}</strong> blue-chips and <strong>${fmt(t[0] / NY)}</strong> FBS recruits/yr`;
+      if (hotMode.startsWith("pos_")) return base + ` · ${hotMode === "pos_ol" ? `OL/TE ${(t[5] / 100).toFixed(2)}×` : `Skill ${(t[4] / 100).toFixed(2)}×`} US avg <span style="color:#57606a">(${how(i, 10, 11, "recruits")})</span>`;
+      if (hotMode === "shift") return base + ` · 10-yr share shift: <strong>${t[7] >= 0 ? "+" : ""}${t[7]}%</strong> <span style="color:#57606a">(${t[8]} → ${t[9]}; ${how(i, 12, 13, "blue-chips")})</span>`;
       return base; },
-    poolText: cells => { const p = talentPool(cells); return `<strong>${fmt(p.b / NY)}</strong> 4–5★ blue-chips and <strong>${fmt(p.f / NY)}</strong> FBS recruits a year live here`; },
+    poolText: cells => { const p = talentPool(cells); return `<strong>${fmt(p.b / NY)}</strong> blue-chips and <strong>${fmt(p.f / NY)}</strong> FBS recruits/yr`; },
     tableHtml: cells => { const p = talentPool(cells), x = v => `${v.toFixed(2)}×`;
       return tbl(["2012–26", "Here", "Nation"], [["Blue-chips a year", fmt(p.b / NY), fmt(NATB / NY)], ["FBS recruits a year", fmt(p.f / NY), fmt(NATF / NY)],
         ["Share that are 4–5★", `${p.rate.toFixed(1)}%`, `${(100 * NATB / NATF).toFixed(1)}%`], ["QB vs. national share", x(p.qb), "1.00×"], ["Skill positions", x(p.sk), "1.00×"],
@@ -419,11 +419,11 @@
         ["Change in share of the nation's", `${p.sh >= 0 ? "+" : ""}${Math.round(p.sh)}%`, "0%"]]); } });
   function hotLegend() {
     const leg = document.getElementById("leg-hotbeds");
-    leg.innerHTML = hotMode === "st_blue_pc" ? `<span><strong>4–5★ blue-chips per million residents per year</strong> (state)</span>`
-      : hotMode === "st_fbs_pc" ? `<span><strong>FBS recruits per million residents per year</strong> (state)</span>`
-      : hotMode === "metro_blue" ? `<span><strong>Blue-chips a year living in each cell (2012–26):</strong> pale = few → <strong style="color:#d73027">dark red = 16+</strong></span>`
-      : hotMode.startsWith("pos_") ? `<span><strong>Position share vs. national share</strong> (smoothed within the state where a cell has few recruits): <span style="color:#313695">blue &lt;0.85×</span> · cream ~1.0× · <strong style="color:#b2182b">red 1.35×+</strong></span>`
-      : `<span><strong>Change in the area's share of the nation's blue-chips, 2022–26 vs. 2012–16:</strong> <strong style="color:#762a83">purple = fell</strong> · <strong style="color:#1b7837">green = rose</strong> (stars switch from Rivals to On3 in 2022, so shares, not counts)</span>`;
+    leg.innerHTML = hotMode === "st_blue_pc" ? `<span><strong>4–5★ recruits per million residents/yr</strong> (by state)</span>`
+      : hotMode === "st_fbs_pc" ? `<span><strong>FBS recruits per million residents/yr</strong> (by state)</span>`
+      : hotMode === "metro_blue" ? `<span><strong>Blue-chips/yr (2012–26):</strong> pale = few → <strong style="color:#d73027">dark red = 16+</strong></span>`
+      : hotMode.startsWith("pos_") ? `<span><strong>Position share vs. US average:</strong> <span style="color:#313695">blue &lt;0.85×</span> · cream ~1.0× · <strong style="color:#b2182b">red 1.35×+</strong></span>`
+      : `<span><strong>Change in US blue-chip share (2022–26 vs. 2012–16):</strong> <strong style="color:#762a83">purple = fell</strong> · <strong style="color:#1b7837">green = rose</strong></span>`;
   }
   document.querySelectorAll("#p3-map1-card button[data-m]").forEach(b => b.addEventListener("click", () => {
     hotMode = b.dataset.m; document.querySelectorAll("#p3-map1-card button[data-m]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); hotLegend(); M1.draw();
@@ -444,15 +444,15 @@
   function monoLegend() {
     const sw = c => `<span style="display:inline-block;width:11px;height:11px;background:${c};vertical-align:-1px;border-radius:2px"></span>`;
     const labs = ["&lt;25", "25–50", "50–100", "100–200", "200–400", "400–800", "800–1,600", "1,600+"];
-    document.getElementById("leg-mono").innerHTML = `<span><strong>Local talent radius (${pLab(monoP)} signing rate, ${kLab(monoK)} class):</strong></span>` + MONO_COLS.map((c, k) => `<span>${sw(c)} ${labs[k]} mi</span>`).join("");
-    document.getElementById("mono-title").textContent = `${pLab(monoP)} Signing Rate, ${kLab(monoK)}`;
+    document.getElementById("leg-mono").innerHTML = `<span><strong>Radius (miles):</strong></span>` + MONO_COLS.map((c, k) => `<span>${sw(c)} ${labs[k]}</span>`).join("");
+    document.getElementById("mono-title").textContent = `${pLab(monoP)} signing rate, ${kLab(monoK)}`;
     document.getElementById("mono-p-val").textContent = pLab(monoP); document.getElementById("mono-k-val").textContent = kLab(monoK);
     const ip = document.getElementById("mono-p"), ik = document.getElementById("mono-k");
     ip.value = monoP; ik.value = monoK; ip.setAttribute("aria-valuetext", pLab(monoP)); ik.setAttribute("aria-valuetext", kLab(monoK));
   }
   const M2 = cellMap({ card: "p3-map2-card", canvas: "cv-mono", readout: "ro-mono", table: "t3-mono",
     color: i => monoColor(monoR(i, monoP, monoK)),
-    cellText: i => `<strong>${city(i)}</strong> · signing ${pLab(monoP)} of the recruits inside a circle around the cell's recruit-weighted centre, a ${kLab(monoK)} class takes <strong>${miTxt(monoR(i, monoP, monoK))}</strong>`,
+    cellText: i => `<strong>${city(i)}</strong> · ${kLab(monoK)} class at ${pLab(monoP)} local signing rate: <strong>${miTxt(monoR(i, monoP, monoK))}</strong>`,
     poolText: () => "",
     tableHtml: cells => { const c = cells[0], pis = [monoP + 1, monoP, monoP - 1].filter(x => x >= 0 && x < MGP), kis = [monoK - 1, monoK, monoK + 1].filter(x => x >= 0 && x < MGK);
       return `<thead><tr><th>Signing rate</th>${kis.map(k => `<th class="num">${kLab(k)}</th>`).join("")}</tr></thead><tbody>` + pis.map(pi => `<tr><th>${pLab(pi)}</th>${kis.map(k => `<td class="num"${pi === monoP && k === monoK ? ' style="font-weight:700;background:#fff8c5"' : ""}>${miTxt(monoR(c, pi, k))}</td>`).join("")}</tr>`).join("") + "</tbody>"; } });
@@ -556,8 +556,8 @@
   const M3 = cellMap({ card: "p3-map3-card", canvas: "cv-where", readout: "ro-where", table: "t3-where", multi: true,
     color: wColor,
     extra: ctx => { if (typeof M3 !== "undefined") drawRingsStar(ctx, M3.view); },
-    cellText: i => `<strong>${city(i)}</strong> · <strong>${fmt(NBY[i])}</strong> 4–5★ blue-chips a year live here, ${Math.round(WD[wS][i]).toLocaleString()} mi from ${wName(wS)} · expected for ${wName(wS)}: <strong>${f2(expB(wS, i))}</strong> a year with rivals, ${f2(expA(wS, i))} on distance only · actual: <strong>${f2(ACTY[wS][i])}</strong> a year`,
-    poolText: cells => { const p = wPool(cells); return `<strong>${fmt(p.n)}</strong> 4–5★ blue-chips a year live here · expected for ${wName(wS)}: <strong>${f2(p.b)}</strong> a year with rivals, ${f2(p.a)} on distance only · actual: <strong>${f2(p.act)}</strong> a year`; },
+    cellText: i => `<strong>${city(i)}</strong> (${Math.round(WD[wS][i]).toLocaleString()} mi) · <strong>${fmt(NBY[i])}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(expB(wS, i))}</strong> expected, <strong>${f2(ACTY[wS][i])}</strong> actual (${f2(expA(wS, i))} distance-only)`,
+    poolText: cells => { const p = wPool(cells); return `<strong>${fmt(p.n)}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(p.b)}</strong> expected, <strong>${f2(p.act)}</strong> actual (${f2(p.a)} distance-only)`; },
     tableHtml: cells => {
       if (cells.length === 1) {
         const c = cells[0], top = WH.schools.map((_, k) => k).filter(k => WH.in69[k]).sort((x, y) => WH.P[y] * WF[y][c] - WH.P[x] * WF[x][c]).slice(0, 5);
@@ -571,12 +571,13 @@
   function wLegend() {
     const sw = c => `<span style="display:inline-block;width:11px;height:11px;background:${c};vertical-align:-1px;border-radius:2px"></span>`;
     const steps = [0.03, 0.12, 0.3, 0.6, 1].map(t => [t * wMax, seqColor(Math.pow(t, 0.55))]);
-    document.getElementById("leg-where").innerHTML = `<span><strong>Expected 4–5★ blue-chips a year for ${wName(wS)} (with rivals):</strong></span>`
-      + steps.map(([v, c]) => `<span>${sw(c)} ${f2(v)}</span>`).join("") + `<span>· ★ campus · rings 100 / 200 / 400 / 800 mi</span>`;
+    document.getElementById("leg-where").innerHTML = `<span><strong>Expected 4–5★/yr for ${wName(wS)}:</strong></span>`
+      + steps.map(([v, c]) => `<span>${sw(c)} ${f2(v)}</span>`).join("") + `<span>· ★ campus · rings: 100–800 mi</span>`;
   }
   function wHead() {
-    document.getElementById("where-head").innerHTML = `<strong>${WH.schools[wS]}</strong> · Expected: <strong>${totB(wS).toFixed(1)}</strong> blue-chips a year from its 2016–21 standing (distance only: ${totA(wS).toFixed(1)}), actual 2022–26: <strong>${totAct(wS).toFixed(1)}</strong> a year (${(totAct(wS) / totB(wS)).toFixed(2)}×)`;
-    document.getElementById("where-method").innerHTML = `Each area's blue-chips are split among the 69 schools by their 2016–21 share of blue-chips and distance${WH.in69[wS] ? "" : ` (${WH.schools[wS]} is added as a 70th rival)`}. <strong>Distance only</strong> (the reachable pool) counts every area's blue-chips, discounted by distance from campus: f(d) = (${Math.round(WH.f.d0)} / (d + ${Math.round(WH.f.d0)}))<sup>${WH.f.beta.toFixed(2)}</sup>.`;
+    const diffW = totAct(wS) - totB(wS);
+    document.getElementById("where-head").innerHTML = `<strong>${WH.schools[wS]}</strong> · Expected: <strong>${totB(wS).toFixed(1)}</strong>/yr · Actual (2022–26): <strong>${totAct(wS).toFixed(1)}</strong>/yr (<strong>${diffW >= 0 ? "+" : ""}${diffW.toFixed(1)}</strong>, ${(totAct(wS) / totB(wS)).toFixed(2)}×) · Reachable pool: ${totA(wS).toFixed(1)}/yr`;
+    document.getElementById("where-method").innerHTML = `Splits each cell's 2022–26 blue-chips among the 69 programs by 2016–21 blue-chip share and distance${WH.in69[wS] ? "" : ` (${WH.schools[wS]} added as a 70th program)`}; reachable pool discounts by distance alone.`;
   }
   // cumulative chart: expected with rivals, the reachable pool (distance only) and actual within r miles, log x from 25 to
   // 3,200 mi; areas closer than 25 mi count at the left edge, farther than 3,200 mi at the right edge
@@ -592,7 +593,7 @@
   const atR = (pts, d, k) => { let v = 0; for (const p of pts) { if (p[0] <= d) v = p[k]; else break; } return v; };
   function wChart() {
     const pts = wCurves = wCurve(), svg = document.getElementById("where-cdf");
-    const lines = [[1, "#d7301f", "Expected with rivals"], [3, "#8c959f", "Distance only (reachable pool)"], [2, "#1f6feb", "Actual signings"]];
+    const lines = [[1, "#d7301f", "Expected (with rivals)"], [2, "#1f6feb", "Actual (2022–26)"], [3, "#8c959f", "Reachable pool (distance only)"]];
     const ymax = Math.max(1, ...lines.map(([k]) => pts[pts.length - 1][k])) * 1.06;
     const cy3 = v => CT3 + (CYW - CT3 - CB3) * (1 - v / ymax);
     const step = k => { let dPath = `M${cx3(DMIN)},${cy3(0)}`; let prev = 0; for (const p of pts) { const x = cx3(p[0]); dPath += `L${x},${cy3(prev)}L${x},${cy3(p[k])}`; prev = p[k]; } return dPath + `L${cx3(DMAX)},${cy3(prev)}`; };
@@ -600,27 +601,30 @@
     svg.innerHTML = `<rect x="${CL3}" y="${CT3}" width="${CXW - CL3 - CR3}" height="${CYW - CT3 - CB3}" fill="#fff" stroke="#d0d7de"/>`
       + [25, 50, 100, 200, 400, 800, 1600, 3200].map(d => `<line x1="${cx3(d)}" x2="${cx3(d)}" y1="${CT3}" y2="${CYW - CB3}" stroke="#eef0f2"/><text x="${cx3(d)}" y="${CYW - CB3 + 14}" font-size="10" text-anchor="middle" fill="#57606a">${d.toLocaleString()}</text>`).join("")
       + yt.map(v => `<line x1="${CL3}" x2="${CXW - CR3}" y1="${cy3(v)}" y2="${cy3(v)}" stroke="#eef0f2"/><text x="${CL3 - 5}" y="${cy3(v) + 3}" font-size="10" text-anchor="end" fill="#57606a">${v}</text>`).join("")
-      + `<text x="${(CXW + CL3) / 2}" y="${CYW - 4}" font-size="10.5" text-anchor="middle" fill="#57606a">miles from campus (log scale; under 25 mi counted at 25, beyond 3,200 at 3,200)</text>`
-      + `<text x="12" y="${(CYW - CB3 + CT3) / 2}" font-size="10.5" text-anchor="middle" fill="#57606a" transform="rotate(-90 12 ${(CYW - CB3 + CT3) / 2})">blue-chips a year within</text>`
+      + `<text x="${(CXW + CL3) / 2}" y="${CYW - 4}" font-size="10.5" text-anchor="middle" fill="#57606a">miles from campus (log scale)</text>`
+      + `<text x="12" y="${(CYW - CB3 + CT3) / 2}" font-size="10.5" text-anchor="middle" fill="#57606a" transform="rotate(-90 12 ${(CYW - CB3 + CT3) / 2})">blue-chips / yr</text>`
       + lines.map(([k, col]) => `<path d="${step(k)}" fill="none" stroke="${col}" stroke-width="2"${k === 3 ? ' stroke-dasharray="5 3"' : ""}/>`).join("")
       + `<line id="where-cdf-x" x1="0" x2="0" y1="${CT3}" y2="${CYW - CB3}" stroke="#57606a" stroke-dasharray="3 3" visibility="hidden"/>`
       + `<rect x="${CL3}" y="${CT3}" width="${CXW - CL3 - CR3}" height="${CYW - CT3 - CB3}" fill="transparent" id="where-cdf-hit"/>`;
     document.getElementById("where-cdf-key").innerHTML = lines.map(([, col, lab]) => `<span><span style="display:inline-block;width:14px;height:3px;background:${col};vertical-align:3px"></span> ${lab}</span>`).join("");
     const ro = document.getElementById("where-cdf-ro");
-    const show = d => { const L = wCurves, dd = Math.min(DMAX, Math.max(DMIN, d)), all = dd >= DMAX * 0.995; ro.innerHTML = `${all ? "All areas" : `Within <strong>${Math.round(dd).toLocaleString()} mi</strong>`} of ${wName(wS)}: expected with rivals <strong>${f2(atR(L, all ? Infinity : dd, 1))}</strong> a year · distance only (reachable pool) <strong>${f2(atR(L, all ? Infinity : dd, 3))}</strong> · actual <strong>${f2(atR(L, all ? Infinity : dd, 2))}</strong>`; };
+    const show = d => { const L = wCurves, dd = Math.min(DMAX, Math.max(DMIN, d)), all = dd >= DMAX * 0.995; ro.innerHTML = `${all ? `Nationwide total for <strong>${wName(wS)}</strong>` : `Within <strong>${Math.round(dd).toLocaleString()} mi</strong> of ${wName(wS)}`}: <strong>${f2(atR(L, all ? Infinity : dd, 1))}</strong> expected · <strong>${f2(atR(L, all ? Infinity : dd, 2))}</strong> actual · ${f2(atR(L, all ? Infinity : dd, 3))} reachable pool`; };
     const hit = document.getElementById("where-cdf-hit"), xl = document.getElementById("where-cdf-x");
     hit.addEventListener("pointermove", e => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) * CXW / b.width;
       const d = Math.exp(X0 + (x - CL3) / (CXW - CL3 - CR3) * (X1 - X0)); xl.setAttribute("x1", x); xl.setAttribute("x2", x); xl.setAttribute("visibility", "visible"); show(d); });
     show(400);
   }
   function wPerf() {
-    const rows = WH.schools.map((n, k) => k).filter(k => WH.in69[k]).map(k => [k, totAct(k), totB(k)]).sort((x, y) => y[1] / y[2] - x[1] / x[2]);
-    document.getElementById("t3-perf").innerHTML = `<thead><tr><th>Program</th><th class="num">Actual / yr</th><th class="num">Expected / yr (2016–21 standing)</th><th class="num">Actual ÷ expected</th></tr></thead><tbody>`
-      + rows.map(([k, a, e]) => `<tr${k === wS ? ' class="sel"' : ""}><th><button type="button" class="linkish" data-ws="${WH.schools[k]}">${WH.schools[k]}</button></th><td class="num">${a.toFixed(1)}</td><td class="num">${e.toFixed(1)}</td><td class="num ${a / e >= 1 ? "pos" : "neg"}">${(a / e).toFixed(2)}×</td></tr>`).join("") + "</tbody>";
+    const rows = WH.schools.map((n, k) => k).filter(k => WH.in69[k]).map(k => [k, totAct(k), totB(k), totA(k)]).sort((x, y) => (y[1] - y[2]) - (x[1] - x[2]));
+    document.getElementById("t3-perf").innerHTML = `<thead><tr><th>Program</th><th class="num">Actual / yr</th><th class="num">Expected / yr</th><th class="num">Diff / yr</th><th class="num">Actual ÷ exp.</th><th class="num">Reachable pool</th></tr></thead><tbody>`
+      + rows.map(([k, a, e, pool]) => { const df = a - e; return `<tr${k === wS ? ' class="sel"' : ""}><th><button type="button" class="linkish" data-ws="${WH.schools[k]}">${WH.schools[k]}</button></th><td class="num">${a.toFixed(1)}</td><td class="num">${e.toFixed(1)}</td><td class="num ${df >= 0 ? "pos" : "neg"}">${df >= 0 ? "+" : ""}${df.toFixed(1)}</td><td class="num">${(a / e).toFixed(2)}×</td><td class="num">${pool.toFixed(1)}</td></tr>`; }).join("") + "</tbody>";
+  }
+  function syncQuickWhere() {
+    document.querySelectorAll("#quick-where button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.q === WH.schools[wS])));
   }
   function wAll() {
     wMax = Math.max(1e-9, ...[...Array(WNC).keys()].map(c => wExp(wS, c)));
-    wLegend(); wHead(); M3.draw(); wChart();
+    wLegend(); wHead(); M3.draw(); wChart(); syncQuickWhere();
     document.querySelectorAll("#t3-perf tr.sel").forEach(r => r.classList.remove("sel"));
     const btn = document.querySelector(`#t3-perf button[data-ws="${CSS.escape(WH.schools[wS])}"]`); if (btn) btn.closest("tr").classList.add("sel");
   }
@@ -629,6 +633,7 @@
   const pickW = () => { wS = WSI[selW.value]; wAll(); };
   selW.addEventListener("change", pickW);
   attachPicker(selW, pickW);
+  document.querySelectorAll("#quick-where button").forEach(b => b.addEventListener("click", () => { selW.value = b.dataset.q; selW.dispatchEvent(new Event("change")); }));
   document.getElementById("t3-perf").addEventListener("click", e => { const b = e.target.closest("button[data-ws]"); if (!b) return; selW.value = b.dataset.ws; selW.dispatchEvent(new Event("change")); });
   wPerf(); wMax = Math.max(1e-9, ...[...Array(WNC).keys()].map(c => wExp(wS, c))); wLegend(); wHead(); wChart(); M3.start(defaultCell);
   { const btn = document.querySelector(`#t3-perf button[data-ws="Georgia"]`); if (btn) btn.closest("tr").classList.add("sel"); }
@@ -655,7 +660,7 @@
       return oeColor((draftMode === "oe_stars" ? h[1] : h[2]) / 100); },
     stateText: st => { const s = DATA.draft.state[st];
       if (!s) return `<strong>${stName(st)}</strong> · no recruits from the 2012–20 classes`;
-      return `<strong>${stName(st)}</strong> · <strong>${s[0]}</strong> NFL picks (${s[4]} in round 1), <strong>${(s[1] / 100).toFixed(2)}</strong> per million residents per class (#${dRank(st)} of ${NST}) · ${(s[6] / 100).toFixed(1)}% of all picks vs. ${(s[5] / 100).toFixed(1)}% of the blue-chips · picks ÷ expected from stars <strong>${(s[2] / 100).toFixed(2)}×</strong>`; },
+      return `<strong>${stName(st)}</strong> · <strong>${s[0]}</strong> picks (${s[4]} Rd 1), <strong>${(s[1] / 100).toFixed(2)}</strong>/M/class (#${dRank(st)} of ${NST}) · ${(s[6] / 100).toFixed(1)}% of picks vs. ${(s[5] / 100).toFixed(1)}% of 4–5★ · vs. stars: <strong>${(s[2] / 100).toFixed(2)}×</strong>`; },
     statesText: sts => { const p = dState(sts); return `<strong>${p.p}</strong> NFL picks (${p.r1} in round 1), <strong>${p.pc.toFixed(2)}</strong> per million residents per class · picks ÷ expected from stars <strong>${p.oe.toFixed(2)}×</strong>`; },
     stateTable: sts => { const p = dState(sts), n = dState(Object.keys(DATA.draft.state)), one = sts.length === 1;
       return tbl(["2012–20 classes", one ? stName(sts[0]) : "Selected states", "Nation"], [["NFL picks (2015–26 drafts)", p.p, n.p], ["Round-1 picks", p.r1, n.r1],
@@ -665,18 +670,18 @@
         ["Picks expected from stars", p.e.toFixed(1), n.e.toFixed(1)], ["Picks ÷ expected (stars)", `${p.oe.toFixed(2)}×`, `${n.oe.toFixed(2)}×`],
         ["Picks ÷ expected (offer scores)", `${p.oeo.toFixed(2)}×`, `${n.oeo.toFixed(2)}×`]]); },
     cellText: i => { const h = DATA.draft.cell[i];
-      const ruleTxt = h[5] === 1 ? "from the players who grew up here alone" : `estimated from players within ${h[6]} mi in ${stName(stOf(i))}${h[5] === 3 ? " and nearby states" : ""}`;
-      return `<strong>${city(i)}</strong> · <strong>${h[0]}</strong> NFL picks grew up here (2012–20 classes), from <strong>${h[3]}</strong> blue-chips · picks ÷ expected from stars <strong>${(h[1] / 100).toFixed(2)}×</strong>, from offer scores ${(h[2] / 100).toFixed(2)}× <span style="color:#57606a">(${ruleTxt})</span>`; },
+      const ruleTxt = h[5] === 1 ? "local sample" : `smoothed, ${h[6]} mi${h[5] === 3 ? " incl. nearby states" : ` in ${stName(stOf(i))}`}`;
+      return `<strong>${city(i)}</strong> · <strong>${h[0]}</strong> NFL picks from <strong>${h[3]}</strong> blue-chips · vs. stars: <strong>${(h[1] / 100).toFixed(2)}×</strong>, vs. offers: ${(h[2] / 100).toFixed(2)}× <span style="color:#57606a">(${ruleTxt})</span>`; },
     poolText: cells => { const p = draftPool(cells); return `<strong>${p.p}</strong> NFL picks grew up here, from <strong>${p.b}</strong> blue-chips; <strong>${p.e.toFixed(1)}</strong> expected from their stars (${p.oe.toFixed(2)}×)`; },
     tableHtml: cells => { const p = draftPool(cells);
       return tbl(["2012–20 classes", "Here"], [["NFL picks who grew up here", p.p], ["Picks per class year", (p.p / NYD).toFixed(1)], ["4–5★ recruits", p.b], ["Picks expected from stars", p.e.toFixed(1)],
         ["Picks ÷ expected (stars)", `${p.oe.toFixed(2)}×${cells.length === 1 ? " (smoothed)" : ""}`]].concat(p.oeo != null ? [["Picks ÷ expected (offer scores, smoothed)", `${p.oeo.toFixed(2)}×`]] : [])); } });
   function draftLegend() {
     const leg = document.getElementById("leg-draft");
-    leg.innerHTML = draftMode === "pc" ? `<span><strong>NFL picks per million residents per class</strong> (state)</span>`
-      : draftMode === "share" ? `<span><strong>State's picks ÷ picks expected from its recruits' stars:</strong> <span style="color:#8c510a;font-weight:600">brown: fewer</span> · cream 1.00× · <span style="color:#01665e;font-weight:600">teal: more</span></span>`
-      : draftMode === "picks" ? `<span><strong>NFL picks who grew up in each cell</strong> (2012–20 classes, 2015–26 drafts): pale = few → <strong style="color:#d73027">dark red = 6+ a class</strong></span>`
-      : `<span><strong>Picks ÷ picks expected from the recruits' ${draftMode === "oe_stars" ? "stars" : "offer scores"}</strong> (a cell's own players where it expects 15+ picks, else smoothed within the state): <span style="color:#8c510a;font-weight:600">brown 0.75× (fewer)</span> · cream 1.00× · <span style="color:#01665e;font-weight:600">teal 1.35× (more)</span></span>`;
+    leg.innerHTML = draftMode === "pc" ? `<span><strong>NFL picks per million residents per class</strong> (by state)</span>`
+      : draftMode === "share" ? `<span><strong>State picks ÷ expected from stars:</strong> <span style="color:#8c510a;font-weight:600">brown = fewer</span> · cream 1.00× · <span style="color:#01665e;font-weight:600">teal = more</span></span>`
+      : draftMode === "picks" ? `<span><strong>NFL picks by hometown (2012–20 classes):</strong> pale = few → <strong style="color:#d73027">dark red = 6+/class</strong></span>`
+      : `<span><strong>Picks ÷ expected from ${draftMode === "oe_stars" ? "stars" : "offer scores"}:</strong> <span style="color:#8c510a;font-weight:600">brown 0.75× (fewer)</span> · cream 1.00× · <span style="color:#01665e;font-weight:600">teal 1.35× (more)</span></span>`;
   }
   document.querySelectorAll("#p3-draft-card button[data-dm]").forEach(b => b.addEventListener("click", () => { draftMode = b.dataset.dm; document.querySelectorAll("#p3-draft-card button[data-dm]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); draftLegend(); M5.draw(); }));
   draftLegend(); M5.start(defaultCell);

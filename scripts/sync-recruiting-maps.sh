@@ -22,8 +22,12 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=${TRIPLELOG:-$here/../triplelog}/site/embeds
 out=$here/ballmonitor/web/static/recruiting-maps
-posts="college-football-recruiting-geography-maps where-college-football-recruits-come-from"
-libs="sortable.js frame.js hidpi.js state.js"   # what the map pages load from ../lib/
+# Only the posts whose maps are still served from triplelog.com are copied. The maps of
+# where-college-football-recruits-come-from live here: the embeds' build (extract.py) writes them
+# straight into this folder, and the blog post frames them from ballmonitor.com.
+posts="college-football-recruiting-geography-maps"
+libs="sortable.js frame.js hidpi.js state.js post.js"   # what the map pages load from ../lib/; post.js is for
+                                                         # the blog post that frames maps from this site
 for p in $posts; do
   [ -f "$src/$p/maps.js" ] || { echo "no maps at $src/$p (set TRIPLELOG)" >&2; exit 1; }
 done
@@ -43,7 +47,8 @@ if [ "${1:-}" = "--check" ]; then
   [ $bad -eq 0 ] && echo "recruiting maps: the copies match $src" || echo "run scripts/sync-recruiting-maps.sh" >&2
   exit $bad
 fi
-rm -rf "$out"
+rm -rf "$out/lib"
+for p in $posts; do rm -rf "$out/$p"; done
 mkdir -p "$out/lib"
 for f in $libs; do cp "$src/lib/$f" "$out/lib/"; done
 for p in $posts; do
