@@ -22,10 +22,10 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=${TRIPLELOG:-$here/../triplelog}/site/embeds
 out=$here/ballmonitor/web/static/recruiting-maps
-# Only the posts whose maps are still served from triplelog.com are copied. The maps of
-# where-college-football-recruits-come-from live here: the embeds' build (extract.py) writes them
-# straight into this folder, and the blog post frames them from ballmonitor.com.
-posts="college-football-recruiting-geography-maps"
+# No post's maps are copied any more: the embeds' build (extract.py) writes both map posts' pages
+# straight into this folder, and the blog posts frame them from ballmonitor.com. What is left here:
+# the helper scripts (copied from the triplelog site's embeds/lib/) and the cards' pictures.
+posts=""
 libs="sortable.js frame.js hidpi.js state.js post.js"   # what the map pages load from ../lib/; post.js is for
                                                          # the blog post that frames maps from this site
 for p in $posts; do

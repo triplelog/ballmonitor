@@ -269,8 +269,7 @@ pytest ballmonitor/models/race_time                # one model
   the posts'). `tests/test_recruiting_maps.py` checks the cards, pictures and layout against the copied files. The copies
   follow triplelog: the embeds' build (`~/Desktop/portfolio/marketing/bench/embeds/extract.py`) runs the sync script each
   time, and `sync-recruiting-maps.sh --check` (run by that test where the triplelog folder is, so not in CI) fails while
-  they differ. Commit the refreshed copies and pictures. The third post isn't published yet (2026-12-15): link it from
-  `maps-source` when it is.
+  they differ. Commit the refreshed copies and pictures. Both posts are linked from `maps-source`.
   More on the maps: a map address's canonical is the page itself and it stays out of the sitemap (link previews still use
   the map address). The map pages load two helpers from `recruiting-maps/lib/` (sources in
   `~/Desktop/portfolio/marketing/bench/embeds/lib/`): `hidpi.js` draws the shown canvas at twice its size without changes to
@@ -281,8 +280,9 @@ pytest ballmonitor/models/race_time                # one model
   Since 2026-12-16 the maps of the third post (`where-college-football-recruits-come-from/`) live only here: the embeds'
   build writes them straight into `recruiting-maps/` and the blog post frames them from
   `https://ballmonitor.com/static/recruiting-maps/<post>/<map>.html`, with `recruiting-maps/lib/post.js` (sizes the frames
-  on the blog) loaded from this site too, so **those addresses must keep working**. The sync script copies only the second
-  post's maps (still on triplelog.com) and the helpers.
+  on the blog) loaded from this site too, so **those addresses must keep working**. Since 2026-12-17 the same goes for the second post's maps
+  (`college-football-recruiting-geography-maps/`): the sync script now copies only the helper scripts and redraws the cards'
+  pictures.
 - **A page's home card can hold several links**: a `<ul data-home-links hidden>` list in the page file (one
   `<li><a href><b>name</b><span>sentence</span></a></li>` per link, claude-ui markers inside; `pages.home_links`, sent as
   `links` in data/site.json) replaces the single summary link, e.g. the recruiting page's "Class rankings" and "Recruiting
