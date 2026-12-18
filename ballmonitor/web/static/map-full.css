@@ -20,3 +20,5 @@ body > [data-embed] > table { display: block; overflow-x: auto; }
   body > [data-embed] > .cv-wrap canvas { height: auto !important;
     width: min(100%, calc((100vh - 2 * var(--edge) - 2px) * var(--shape, 1.64))) !important; }
 }
+/* the blog's "Make an image of this map" link (lib/share.js): here the bar above has Save image */
+.bm-image-row { display: none !important; }

@@ -269,7 +269,10 @@ pytest ballmonitor/models/race_time                # one model
   of what it last drew (`recruiting-maps/lib/hidpi.js` keeps each frame's drawing calls; `window.BMMapFrame` in the map's
   page lists its texts and colours and replays it at any size with those changes), so pictures are sharp and edits exact;
   a group `save()…restore()` holding one text and only boxes counts as a name tag and is left out whole, with any short
-  leader line ending in it. The choices are kept per map while the page is open and **Copy link** (on a phone: **Share**, the system share sheet with the link and the picture). Because the map pages are this site's own files, the layer adds
+  leader line ending in it. A map address ending in `#image` opens the editor at once: the blog's maps end with a
+  "Make an image of this map" link (`recruiting-maps/lib/share.js`, its page -> card list checked by the tests) to
+  `/ncaaf_recruiting/map/<card>/?<the reader's choices>#image`, in a new tab; Ball Monitor's own full-page view hides that
+  link (`map-full.css`). The choices are kept per map while the page is open and **Copy link** (on a phone: **Share**, the system share sheet with the link and the picture). Because the map pages are this site's own files, the layer adds
   `static/map-full.css` to them: on a wide screen the map is fixed on the right, as large as the window allows, and the
   buttons, legend and tables are a column on the left; narrower, the page is as the blog shows it. Change that layout in
   `map-full.css`, never in the map pages. The rankings post's stars-vs-offers table is plain HTML in the page file, in a

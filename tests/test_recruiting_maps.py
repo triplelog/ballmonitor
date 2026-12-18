@@ -98,3 +98,17 @@ def test_home_card_links_to_the_rankings_and_the_maps():
     card = pages.home_page(site)["models"]
     assert card.count('class="model-link"') == 2 and 'href="/ncaaf_recruiting/#maps"' in card and "Recruiting maps" in card
     assert pages.home_links("mltt") == []   # a page without the list keeps its one-link card
+
+
+def test_image_links_point_at_real_cards():
+    """Every map page ends with lib/share.js ("Make an image of this map"), loaded after state.js, and its
+    list of map pages -> cards on this page covers every map page and only cards that exist."""
+    share = (MAPS / "lib" / "share.js").read_text(encoding="utf-8")
+    cards_js = dict(re.findall(r'"([a-z-]+)": "([a-z-]+)"', re.search(r"var CARDS = \{(.*?)\};", share, re.S).group(1)))
+    slugs = {re.search(r'id="map-([a-z0-9-]+)"', c).group(1) for c in cards()}
+    pages_ = {p.stem for p in MAPS.glob("*/*.html")}
+    assert set(cards_js) == pages_ and set(cards_js.values()) == slugs
+    for page in MAPS.glob("*/*.html"):
+        scripts = re.findall(r'<script src="([^"]+)"', page.read_text(encoding="utf-8"))
+        assert scripts.index("../lib/state.js") < scripts.index("../lib/share.js"), page.name
+    assert ".bm-image-row" in (builder.STATIC_DIR / "map-full.css").read_text(encoding="utf-8")

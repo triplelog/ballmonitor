@@ -1192,11 +1192,30 @@ function closeMap() {
   setHead(current.title, current.summary, location.pathname);
   card.scrollIntoView({ block: "center" });
 }
-// the address on screen is a map's (a shared link, Forward): open that map over the page just drawn
+// the address on screen is a map's (a shared link, Forward): open that map over the page just drawn.
+// "#image" at the end (the blog's "Make an image of this map" link, lib/share.js) opens its image editor too.
 function openMapHere() {
   const card = mapCard(mapSlug(location.pathname));
-  if (card) openMap(card, false);
-  return !!card;
+  if (!card) return false;
+  openMap(card, false);
+  if (location.hash === "#image") {
+    history.replaceState(history.state, "", location.pathname + location.search);   // once, not on every Back
+    const layer = mapLayers.get(card.id), inner = layer.querySelector("iframe");
+    mapReady(inner).then(() => { if (!layer.hidden) openImageEditor(card, inner, layer); }).catch(mapFailed);
+  }
+  return true;
+}
+// a map page loaded and drawn with the choices from the address (its first frame recorded)
+function mapReady(inner) {
+  return new Promise((done) => {
+    const drawn = () => {
+      const live = mapFrame(inner);
+      if (live && live.frame && live.frame.state) setTimeout(done, 150);   // the choices from the address redraw it once more
+      else setTimeout(drawn, 100);
+    };
+    if (inner.contentDocument && inner.contentDocument.readyState === "complete" && inner.contentWindow.BMMapFrame) drawn();
+    else inner.addEventListener("load", drawn, { once: true });
+  });
 }
 document.addEventListener("click", (e) => {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // a new tab gets the map's own page
