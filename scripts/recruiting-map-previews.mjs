@@ -3,7 +3,7 @@
 // and each map's link-preview picture, <map>-share.jpg (1200 x 630, for /ncaaf_recruiting/map/<slug>/).
 // Each page is opened in headless Chrome (from the file, no server) and its own canvas, as first
 // drawn, is saved at 640 px wide: so a picture is exactly what the map shows when it opens.
-// scripts/sync-recruiting-maps.sh runs this after copying the maps. Needs node 22+ and Google Chrome
+// The blog's embed build (~/Desktop/portfolio/marketing/bench/embeds/extract.py) runs this after writing the maps. Needs node 22+ and Google Chrome
 // (CHROME overrides the path). No dependencies.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

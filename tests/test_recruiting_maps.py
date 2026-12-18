@@ -1,13 +1,9 @@
 """The map cards on /ncaaf_recruiting/ (web/site/ncaaf_recruiting/index.html): every card opens a
-map page that is in static/recruiting-maps/ (scripts/sync-recruiting-maps.sh) with the files it
+map page that is in static/recruiting-maps/ (written there by the blog's embed build) with the files it
 loads, has its picture, words and button, and the maps load nothing from another site."""
 
-import os
 import re
-import subprocess
 from pathlib import Path
-
-import pytest
 
 from ballmonitor.web import builder, pages
 
@@ -65,16 +61,6 @@ def test_map_pages_are_self_contained():
     for f in MAPS.rglob("*"):
         if f.suffix in (".html", ".js"):
             assert not re.search(r"""(?:src|href)=["']https?://|fetch\(|XMLHttpRequest|@import""", f.read_text(encoding="utf-8")), f.name
-
-
-def test_copies_match_triplelog():
-    """Where the triplelog site folder is (this machine, not CI), the copies are the maps it has now."""
-    root = Path(__file__).resolve().parent.parent
-    site = Path(os.environ.get("TRIPLELOG", root.parent / "triplelog"))
-    if not (site / "site" / "embeds").is_dir():
-        pytest.skip("no triplelog site folder here")
-    r = subprocess.run(["sh", str(root / "scripts" / "sync-recruiting-maps.sh"), "--check"], capture_output=True, text=True)
-    assert r.returncode == 0, "the recruiting maps changed on triplelog: run scripts/sync-recruiting-maps.sh\n" + r.stdout + r.stderr
 
 
 def test_each_map_has_an_address_with_its_own_link_preview():

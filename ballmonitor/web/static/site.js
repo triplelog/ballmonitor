@@ -240,11 +240,26 @@ async function renderModel(name, pick) {
     page.updated ? el("span", { class: "ss-chip" }, page.updated) : null,
     jumpBar(page.views));
   fillSlot("views", ...page.views.map((v) => renderView(v, cls, false)));
+  moveExtras();
   renderNav(name);
   if (pick && current.pickers[pick.id]) current.pickers[pick.id].go(pick.slug, { scroll: true, remember: true });
   else window.scrollTo(0, 0);
 }
 let pending = null;
+
+// A part of a page file that belongs inside one of the drawn views (e.g. a closed table at the bottom of
+// the class rankings card): <section data-into="v-<view id>"> has its contents moved to the end of that
+// view's card once it is drawn: a copy goes there and the section itself is hidden, so the views can be
+// drawn again (the same page reopened) and get it again. Without the view (or the script) the section stays
+// where it is, a card of its own.
+function moveExtras() {
+  for (const box of app.querySelectorAll("[data-into]")) {
+    const target = document.getElementById(box.dataset.into);
+    if (!target || !app.contains(target)) continue;
+    target.append(...[...box.childNodes].map((n) => n.cloneNode(true)));
+    box.hidden = true;
+  }
+}
 
 // Back/Forward between addresses of the page on screen (/ncaaf_bowls/ ⇄ /ncaaf_bowls/team/georgia/):
 // switch the pickers back instead of drawing the page again, so searches, sorting and the scroll
@@ -1115,7 +1130,7 @@ function mapLayer(card, state) {
       d.head.append(Object.assign(d.createElement("link"), { rel: "stylesheet", href: MAP_CSS }));
       // the map's shape (width / height), which map-full.css fits to the window
       for (const cv of d.querySelectorAll("body > [data-embed] .cv-wrap canvas")) cv.style.setProperty("--shape", String(cv.width / cv.height));
-      d.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMap(); });
+      d.addEventListener("keydown", (e) => { if (e.key === "Escape" && !closeImageEditor(layer)) closeMap(); });
     } catch (err) { console.error(err); }
   });
   // the address of the map as it is now: the map's own address + what was chosen on it
@@ -1124,7 +1139,7 @@ function mapLayer(card, state) {
   const sheet = !!navigator.share && matchMedia("(pointer: coarse)").matches;
   const layer = el("div", { class: "map-full", role: "dialog", "aria-modal": "true", "aria-label": title, hidden: "" },
     el("div", { class: "map-bar" }, el("b", { class: "map-name" }, title),
-      el("button", { class: "ss-btn", type: "button", onclick: () => saveMapImage(card, inner).catch(mapFailed) }, "Save image"),
+      el("button", { class: "ss-btn map-image", type: "button", onclick: () => openImageEditor(card, inner, layer) }, "Save image"),
       sheet ? el("button", { class: "ss-btn", type: "button", onclick: () => shareMap(card, inner, url()).catch(mapFailed) }, "Share")
         : el("button", { class: "ss-btn", type: "button", onclick: () => copyMapLink(url()) }, "Copy link"),
       el("button", { class: "ss-btn map-close", type: "button", onclick: () => closeMap() }, "Close ✕")),
@@ -1158,6 +1173,7 @@ function openMap(card, push) {
 function hideMaps(focus) {
   for (const [id, layer] of mapLayers) {
     if (layer.hidden) continue;
+    layer.querySelector(".img-editor")?.remove();
     layer.hidden = true;
     if (focus) document.querySelector(`#${CSS.escape(id)} a.ss-btn.map-open`)?.focus({ preventScroll: true });
   }
@@ -1190,7 +1206,12 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   openMap(card, true);
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.documentElement.classList.contains("map-open")) closeMap(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !document.documentElement.classList.contains("map-open")) return;
+  const layer = document.querySelector(".map-full:not([hidden])");
+  if (layer && closeImageEditor(layer)) return;   // the image editor first, then the map
+  closeMap();
+});
 // The open map says what is chosen on it (lib/state.js: {triplelogEmbedState, state}): the address
 // on screen follows, so copying it from the address bar gives the map as it is.
 window.addEventListener("message", (e) => {
@@ -1219,17 +1240,11 @@ async function copyMapLink(url) {
   try { await navigator.clipboard.writeText(url); window.ssToast?.("Link copied"); }
   catch (e) { window.prompt("Copy this link:", url); }
 }
-async function saveMapImage(card, inner) {
-  const blob = await mapImageBlob(card, inner);
-  const a = el("a", { href: URL.createObjectURL(blob), download: `ballmonitor-${card.id.replace(/^map-/, "")}.png` });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  window.ssToast?.("Image saved");
-}
+// "Share" on a phone: the system share sheet with the link and the picture as last set in the image editor
 async function shareMap(card, inner, url) {
   const data = { title: `${mapTitle(card)} · Ball Monitor`, url };
   try {
-    const file = new File([await mapImageBlob(card, inner)], `ballmonitor-${card.id.replace(/^map-/, "")}.png`, { type: "image/png" });
+    const file = new File([await mapImageBlob(card, inner, imageOptions(card, inner))], `ballmonitor-${card.id.replace(/^map-/, "")}.png`, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
   } catch (e) { console.error(e); }   // the link alone is still worth sharing
   await navigator.share(data);
@@ -1268,19 +1283,169 @@ function mapLegend(embed) {
   if (leg) for (const k of leg.childNodes) walk(k);
   return out;
 }
-// The picture "Save image" gives: the map as it is on screen now, under the card's title and the
-// visitor's choices, with its legend and where it is from. 1200 px wide, for posts and messages.
-async function mapImageBlob(card, inner) {
+// ── the image editor ("Save image") ───────────────────────────────────────────
+// A panel over the open map: the picture on one side, what goes in it on the other (size, title, a line
+// under it, a note, legend, credit, each label on the map shown, hidden or renamed, colours swapped,
+// background). The map is drawn again from what it last drew (recruiting-maps/lib/hidpi.js,
+// window.BMMapFrame in the map's page), so it is sharp at any size and every change is exact. The
+// choices are kept per map while the page is open (labels by their text, so they survive a new view).
+const IMAGE_SIZES = { fit: ["Fit the map (1200 wide)", 1200, 0], wide: ["Wide 1200 × 675", 1200, 675],
+  square: ["Square 1080 × 1080", 1080, 1080], tall: ["Tall 1080 × 1350", 1080, 1350] };
+const imageChoices = new Map();   // card id -> the editor's choices
+function imageOptions(card, inner) {
+  let o = imageChoices.get(card.id);
+  if (!o) {
+    o = { size: "fit", showTitle: true, title: mapTitle(card), showSub: true, sub: null, note: "", legend: true, credit: true,
+      labels: true, hide: {}, rename: {}, colors: {}, bg: "#ffffff" };
+    imageChoices.set(card.id, o);
+  }
+  const embed = inner.contentDocument?.querySelector("body > [data-embed]");
+  o.autoSub = embed ? mapChoices(embed).join("  ·  ") : "";   // follows the map's choices until typed over
+  return o;
+}
+function mapFrame(inner) {
+  const w = inner.contentWindow, cv = inner.contentDocument?.querySelector("body > [data-embed] .cv-wrap canvas");
+  return w && w.BMMapFrame && cv ? { api: w.BMMapFrame, frame: w.BMMapFrame.frame(cv), canvas: cv, doc: inner.contentDocument } : null;
+}
+function openImageEditor(card, inner, layer) {
+  const o = imageOptions(card, inner);
+  const live = mapFrame(inner);
+  const frame = live && live.frame && live.frame.state ? live : null;   // null: the map as a picture, no label or colour changes
+  layer.querySelector(".img-editor")?.remove();
+  const preview = el("canvas", { class: "img-preview", role: "img", "aria-label": "The picture as it will be saved" });
+  let queued = false;
+  const redraw = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(async () => {
+      queued = false;
+      try {
+        const c = await composeMapImage(card, inner, o, frame);
+        preview.width = c.width; preview.height = c.height;
+        preview.getContext("2d").drawImage(c, 0, 0);
+      } catch (e) { console.error(e); }
+    });
+  };
+  const field = (label, ...kids) => el("label", { class: "img-field" }, el("span", {}, label), ...kids);
+  const check = (key, label) => el("label", { class: "img-check" },
+    el("input", { type: "checkbox", ...(o[key] ? { checked: "" } : {}), onchange: (e) => { o[key] = e.target.checked; redraw(); } }), label);
+  const text = (key, placeholder, multi) => el(multi ? "textarea" : "input", { ...(multi ? { rows: 2 } : { type: "text" }), placeholder,
+    value: o[key] ?? "", oninput: (e) => { o[key] = e.target.value; redraw(); } });
+  const size = el("select", { onchange: (e) => { o.size = e.target.value; redraw(); } },
+    Object.entries(IMAGE_SIZES).map(([k, [name]]) => el("option", { value: k, ...(k === o.size ? { selected: "" } : {}) }, name)));
+  const sub = el("input", { type: "text", value: o.sub ?? o.autoSub, oninput: (e) => { o.sub = e.target.value; redraw(); } });
+  for (const n of [size]) n.value = o.size;
+  const groups = [
+    el("fieldset", {}, el("legend", {}, "Picture"),
+      field("Size", size),
+      field("Background", el("input", { type: "color", value: o.bg, oninput: (e) => { o.bg = e.target.value; redraw(); } }))),
+    el("fieldset", {}, el("legend", {}, "Words"),
+      check("showTitle", "Title"), text("title", "Title"),
+      check("showSub", "Line under it (what the map shows)"), sub,
+      field("Note (optional)", text("note", "A sentence of your own", true)),
+      check("legend", "Legend"),
+      check("credit", "Ball Monitor and the map's address")),
+  ];
+  if (frame) {
+    const texts = frame.api.texts(frame.frame);
+    const labelRows = texts.map((t) => el("div", { class: "img-label" },
+      el("input", { type: "checkbox", "aria-label": `Show ${t.text}`, ...(o.hide[t.text] ? {} : { checked: "" }),
+        onchange: (e) => { if (e.target.checked) delete o.hide[t.text]; else o.hide[t.text] = true; redraw(); } }),
+      el("input", { type: "text", value: o.rename[t.text] ?? t.text, "aria-label": `Text for ${t.text}`,
+        oninput: (e) => { if (e.target.value === t.text) delete o.rename[t.text]; else o.rename[t.text] = e.target.value; redraw(); } })));
+    if (texts.length) {
+      groups.push(el("fieldset", {}, el("legend", {}, "Labels on the map"),
+        check("labels", "Show labels"),
+        el("p", { class: "img-hint" }, "Untick one to leave it out, or type over its words."),
+        el("div", { class: "img-labels" }, labelRows)));
+    }
+    const colors = frame.api.colors(frame.frame).slice(0, 16);
+    const swatches = colors.map((c) => el("input", { type: "color", value: o.colors[c.color] || c.color, title: c.color,
+      "aria-label": `Colour ${c.color}`, oninput: (e) => { o.colors[c.color] = e.target.value; redraw(); } }));
+    groups.push(el("fieldset", {}, el("legend", {}, "Colours"),
+      el("p", { class: "img-hint" }, "The map's most used colours. Pick one to change it everywhere it appears, legend included."),
+      el("div", { class: "img-swatches" }, swatches),
+      el("button", { type: "button", class: "ss-btn small", onclick: () => {
+        o.colors = {}; colors.forEach((c, k) => { swatches[k].value = c.color; }); redraw();
+      } }, "Reset colours")));
+  }
+  const fileName = `ballmonitor-${card.id.replace(/^map-/, "")}.png`;
+  const blob = () => mapImageBlob(card, inner, o, frame);
+  const canCopy = !!(navigator.clipboard && window.ClipboardItem);
+  const canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] }));
+  const editor = el("div", { class: "img-editor", role: "group", "aria-label": "Save the map as a picture" },
+    el("div", { class: "map-bar" }, el("b", { class: "map-name" }, `Picture: ${mapTitle(card)}`),
+      el("button", { class: "ss-btn", type: "button", onclick: async () => {
+        try {
+          const b = await blob();
+          const a = el("a", { href: URL.createObjectURL(b), download: fileName });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+          window.ssToast?.("Image saved");
+        } catch (e) { mapFailed(e); }
+      } }, "Download"),
+      canCopy ? el("button", { class: "ss-btn", type: "button", onclick: async () => {
+        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob() })]); window.ssToast?.("Image copied"); }
+        catch (e) { mapFailed(e); }
+      } }, "Copy image") : null,
+      canShare ? el("button", { class: "ss-btn", type: "button", onclick: async () => {
+        try { await navigator.share({ title: `${mapTitle(card)} · Ball Monitor`, files: [new File([await blob()], fileName, { type: "image/png" })] }); }
+        catch (e) { mapFailed(e); }
+      } }, "Share") : null,
+      el("button", { class: "ss-btn img-close", type: "button", onclick: () => closeImageEditor(layer) }, "Back to the map")),
+    el("div", { class: "img-body" },
+      el("form", { class: "img-controls", onsubmit: (e) => e.preventDefault() }, groups),
+      el("div", { class: "img-stage" }, preview)));
+  layer.append(editor);
+  editor.querySelector(".img-close").focus();
+  redraw();
+}
+function closeImageEditor(layer) {
+  const ed = layer.querySelector(".img-editor");
+  if (!ed) return false;
+  ed.remove();
+  layer.querySelector(".map-image")?.focus();
+  return true;
+}
+
+// The picture: the map under its title, the line under it and a note, then its legend and the credit.
+// `frame` (from mapFrame): the map drawn again with the label and colour changes, at the picture's own
+// size; without it, the map's canvas as it is on screen. Sizes other than "fit" fix the picture's
+// width and height and fit the map into what the words leave.
+async function composeMapImage(card, inner, o, frame) {
   const embed = inner.contentDocument.querySelector("body > [data-embed]");
   const map = embed && embed.querySelector(".cv-wrap canvas");
   if (!map) throw new Error("the map hasn't loaded");
-  const W = 1200, PAD = 36, HEAD = '"Montserrat", sans-serif', TEXT = '"Open Sans", sans-serif';
+  const [, W, fixedH] = IMAGE_SIZES[o.size] || IMAGE_SIZES.fit;
+  const PAD = Math.round(W * 0.03), HEAD = '"Montserrat", sans-serif', TEXT = '"Open Sans", sans-serif';
   await Promise.all([document.fonts.load(`700 34px ${HEAD}`), document.fonts.load(`20px ${TEXT}`)]).catch(() => {});
-  const mapW = W - 2 * PAD, mapH = Math.round(mapW * map.height / map.width);
-  const choices = mapChoices(embed).join("  ·  ");
-  const legend = mapLegend(embed);
-  // the legend flows in lines of 17px text; measured first, so the picture is as tall as it needs
+  const hexOf = frame ? frame.api.hex : (c) => c;
+  const swap = (c) => { const h = hexOf(c); return (h && o.colors[h]) || c; };
+  // text colour from the background: dark on light, light on dark
+  const bgRGB = [1, 3, 5].map((k) => parseInt((o.bg || "#ffffff").slice(k, k + 2), 16) / 255);
+  const dark = 0.2126 * bgRGB[0] + 0.7152 * bgRGB[1] + 0.0722 * bgRGB[2] < 0.5;
+  const ink = dark ? "#f4f4f4" : "#111", soft = dark ? "#cfcfcf" : "#444";
   const c = document.createElement("canvas"), g = c.getContext("2d");
+  const wrap = (str, font, width) => {   // lines of `str` that fit `width` in `font`
+    g.font = font;
+    const out = [];
+    for (const para of String(str).split(/\n/)) {
+      let line = "";
+      for (const word of para.split(/\s+/).filter(Boolean)) {
+        const t = line ? `${line} ${word}` : word;
+        if (g.measureText(t).width > width && line) { out.push(line); line = word; } else line = t;
+      }
+      if (line) out.push(line);
+    }
+    return out;
+  };
+  const inner_w = W - 2 * PAD;
+  const titleLines = o.showTitle && o.title.trim() ? wrap(o.title, `700 34px ${HEAD}`, inner_w) : [];
+  const subText = o.sub ?? o.autoSub;
+  const subLines = o.showSub && subText.trim() ? wrap(subText, `20px ${TEXT}`, inner_w) : [];
+  const noteLines = o.note.trim() ? wrap(o.note, `italic 19px ${TEXT}`, inner_w) : [];
+  const legend = o.legend ? mapLegend(embed) : [];
+  // the legend flows in lines of 17px text; measured first, so the picture is as tall as it needs
   const flow = (draw, top) => {
     g.font = `17px ${TEXT}`; g.textBaseline = "middle";
     let x = PAD, y = top + 12, used = false;
@@ -1289,33 +1454,64 @@ async function mapImageBlob(card, inner) {
       if (piece.gap) { if (x > PAD) x += 14; continue; }
       if (piece.color) {
         if (x + 22 > W - PAD) line();
-        if (draw) { g.fillStyle = piece.color; g.fillRect(x, y - 8, 16, 16); }
+        if (draw) { g.fillStyle = swap(piece.color); g.fillRect(x, y - 8, 16, 16); }
         x += 22; used = true; continue;
       }
       for (const word of piece.text.split(/(?<=\s)/)) {
         const w = g.measureText(word).width;
         if (x + w > W - PAD && x > PAD) line();
-        if (draw) { g.fillStyle = "#444"; g.fillText(word, x, y); }
+        if (draw) { g.fillStyle = soft; g.fillText(word, x, y); }
         x += w; used = used || !!word.trim();
       }
     }
     return used ? y + 14 - top : 0;
   };
-  const top = PAD + 40 + (choices ? 34 : 0) + 14;
+  const top = PAD + titleLines.length * 42 + subLines.length * 28 + noteLines.length * 26 + (titleLines.length + subLines.length + noteLines.length ? 14 : 0);
   const legendH = Math.min(flow(false, 0), 26 * 5);
-  c.width = W; c.height = top + mapH + (legendH ? 14 + legendH : 0) + 58;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.textBaseline = "alphabetic"; g.fillStyle = "#111"; g.font = `700 34px ${HEAD}`;
-  g.fillText(mapTitle(card), PAD, PAD + 30, mapW);
-  if (choices) { g.fillStyle = "#444"; g.font = `20px ${TEXT}`; g.fillText(choices, PAD, PAD + 66, mapW); }
-  g.imageSmoothingQuality = "high";
-  g.drawImage(map, PAD, top, mapW, mapH);
-  g.strokeStyle = "#d0d7de"; g.strokeRect(PAD + 0.5, top + 0.5, mapW - 1, mapH - 1);
-  if (legendH) { g.save(); g.beginPath(); g.rect(0, top + mapH + 14, W, legendH); g.clip(); flow(true, top + mapH + 14); g.restore(); }
-  g.textBaseline = "alphabetic"; g.fillStyle = "#111"; g.font = `700 20px ${HEAD}`;
-  g.fillText("Ball Monitor", PAD, c.height - 24);
-  g.fillStyle = "#444"; g.font = `17px ${TEXT}`; g.textAlign = "right";
-  g.fillText(`${location.host}${mapAddress(card)}`.replace(/\/$/, ""), W - PAD, c.height - 24);
+  const foot = o.credit ? 58 : PAD;
+  const fw = frame ? frame.frame.width : map.width, fh = frame ? frame.frame.height : map.height;
+  let mapW = inner_w, mapH = Math.round(mapW * fh / fw);
+  const H = fixedH || top + mapH + (legendH ? 14 + legendH : 0) + foot;
+  if (fixedH) {   // fit the map into the room the words leave
+    const room = Math.max(80, H - top - (legendH ? 14 + legendH : 0) - foot);
+    if (mapH > room) { mapH = room; mapW = Math.round(mapH * fw / fh); }
+  }
+  const mapX = Math.round((W - mapW) / 2);
+  // a fixed size with room to spare: the map and its legend in the middle of it
+  const mapTop = top + (fixedH ? Math.max(0, Math.floor((H - top - mapH - (legendH ? 14 + legendH : 0) - foot) / 2)) : 0);
+  c.width = W; c.height = H;
+  g.fillStyle = o.bg || "#ffffff"; g.fillRect(0, 0, W, H);
+  g.textBaseline = "alphabetic";
+  let y = PAD;
+  g.fillStyle = ink; g.font = `700 34px ${HEAD}`;
+  for (const l of titleLines) { y += 36; g.fillText(l, PAD, y); y += 6; }
+  g.fillStyle = soft; g.font = `20px ${TEXT}`;
+  for (const l of subLines) { y += 24; g.fillText(l, PAD, y); y += 4; }
+  g.font = `italic 19px ${TEXT}`;
+  for (const l of noteLines) { y += 22; g.fillText(l, PAD, y); y += 4; }
+  // the map: drawn again at the picture's size (in the map page's own window), or its canvas as it is
+  if (frame) {
+    const m = frame.doc.createElement("canvas");
+    m.width = mapW; m.height = mapH;
+    frame.api.replay(frame.frame, m.getContext("2d"), mapW / fw, { hide: o.hide, rename: o.rename, colors: o.colors, noText: !o.labels });
+    g.drawImage(m, mapX, mapTop);
+  } else {
+    g.imageSmoothingQuality = "high";
+    g.drawImage(map, mapX, mapTop, mapW, mapH);
+  }
+  if (legendH) { g.save(); g.beginPath(); g.rect(0, mapTop + mapH + 14, W, legendH); g.clip(); flow(true, mapTop + mapH + 14); g.restore(); }
+  if (o.credit) {
+    g.textBaseline = "alphabetic"; g.fillStyle = ink; g.font = `700 20px ${HEAD}`; g.textAlign = "left";
+    g.fillText("Ball Monitor", PAD, H - 24);
+    g.fillStyle = soft; g.font = `17px ${TEXT}`; g.textAlign = "right";
+    g.fillText(`${location.host}${mapAddress(card)}`.replace(/\/$/, ""), W - PAD, H - 24);
+    g.textAlign = "left";
+  }
+  return c;
+}
+async function mapImageBlob(card, inner, o, frame = null) {
+  if (frame === null) { const live = mapFrame(inner); frame = live && live.frame && live.frame.state ? live : null; }
+  const c = await composeMapImage(card, inner, o, frame);
   return new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/png"));
 }
 

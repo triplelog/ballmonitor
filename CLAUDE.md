@@ -250,26 +250,31 @@ pytest ballmonitor/models/race_time                # one model
   buttons at `/charts/<id>/`; checked by `tests/test_chart_pages.py`; on Claude UI's Content page. MathZetta's home links this page (mathzetta-sites'
   registry, `external`).
 - **Recruiting maps** (cards on `/ncaaf_recruiting/`, under the tables): the interactive maps of the two recruiting
-  map posts on blog.triplelog.com, one page per map, copied into `web/static/recruiting-maps/` by
-  `scripts/sync-recruiting-maps.sh` from the triplelog site's `site/embeds/` (committed; never edit them here; triplelog.com
-  only lets its own blog frame them, hence the copies). Each card in the page file (`.map-grid`, side by side where there
+  map posts on blog.triplelog.com, one page per map, in `web/static/recruiting-maps/` (committed; never edit them here).
+  This site is their only home (since 2026-12-17): the blog's embed build (`~/Desktop/portfolio/marketing/bench/embeds/extract.py`)
+  writes the pages and their helpers (`lib/`) straight into that folder, and the blog posts frame
+  `https://ballmonitor.com/static/recruiting-maps/<post>/<map>.html` and load `lib/post.js` (sizes the frames on the blog),
+  so **those addresses must keep working**. After a run of that build, commit and deploy what changed here. Each card in the page file (`.map-grid`, side by side where there
   is room) is a title, a picture of the map (`web/static/map-previews/<map>.webp`, drawn from each map's own canvas by
-  `scripts/recruiting-map-previews.mjs`, which the sync script runs; needs node + Chrome), two or three sentences (what it
+  `scripts/recruiting-map-previews.mjs`, which that build runs; needs node + Chrome), two or three sentences (what it
   shows, how to use it) and a button. The picture and the button (`a.map-open`, links to the map's page) open the map over
   the whole page: `site.js` (`openMap`) makes a layer with the title, Close and the map in an iframe, loaded only then and
   kept; Back, Escape or Close closes it. An open map has its own address, `/<page>/map/<slug>/` (slug = the card's id
   without `map-`): `pages.map_pages` reads the cards from the page file and the build writes the page there with the card's
   title and words and the map's picture (`map-previews/<map>-share.jpg`, 1200×630, same script) as its link preview, so a
-  shared link shows the map and opens it. The layer's bar has **Save image** (`mapImageBlob`: the map as it is on screen
-  under the card's title, the visitor's choices and the legend, with the site's name and the map's address; a PNG made in
-  the browser) and **Copy link** (on a phone: **Share**, the system share sheet with the link and the picture). Because the map pages are this site's own files, the layer adds
+  shared link shows the map and opens it. The layer's bar has **Save image**, which opens an image editor over the map
+  (`openImageEditor` / `composeMapImage`): size (fit, wide, square, tall), background, title, the line under it (the
+  visitor's choices), a note, legend and credit on or off, every label on the map shown, hidden or renamed, and the map's
+  most used colours swapped (legend too); Download, Copy image, Share. The map is drawn again for the picture from a record
+  of what it last drew (`recruiting-maps/lib/hidpi.js` keeps each frame's drawing calls; `window.BMMapFrame` in the map's
+  page lists its texts and colours and replays it at any size with those changes), so pictures are sharp and edits exact;
+  a group `save()…restore()` holding one text and only boxes counts as a name tag and is left out whole, with any short
+  leader line ending in it. The choices are kept per map while the page is open and **Copy link** (on a phone: **Share**, the system share sheet with the link and the picture). Because the map pages are this site's own files, the layer adds
   `static/map-full.css` to them: on a wide screen the map is fixed on the right, as large as the window allows, and the
   buttons, legend and tables are a column on the left; narrower, the page is as the blog shows it. Change that layout in
-  `map-full.css`, never in the copies. The posts' tables follow as plain HTML tables in the page file (their numbers are
-  the posts'). `tests/test_recruiting_maps.py` checks the cards, pictures and layout against the copied files. The copies
-  follow triplelog: the embeds' build (`~/Desktop/portfolio/marketing/bench/embeds/extract.py`) runs the sync script each
-  time, and `sync-recruiting-maps.sh --check` (run by that test where the triplelog folder is, so not in CI) fails while
-  they differ. Commit the refreshed copies and pictures. Both posts are linked from `maps-source`.
+  `map-full.css`, never in the map pages. The rankings post's stars-vs-offers table is plain HTML in the page file, in a
+  `<section data-into="v-by_year">`: `site.js` (`moveExtras`) puts a copy, a closed `<details>`, at the bottom of the class
+  rankings card (the conference-territory table was dropped 2026-12-18). `tests/test_recruiting_maps.py` checks the cards, pictures and layout against those files. Both posts are linked from `maps-source`.
   More on the maps: a map address's canonical is the page itself and it stays out of the sitemap (link previews still use
   the map address). The map pages load two helpers from `recruiting-maps/lib/` (sources in
   `~/Desktop/portfolio/marketing/bench/embeds/lib/`): `hidpi.js` draws the shown canvas at twice its size without changes to
@@ -277,12 +282,6 @@ pytest ballmonitor/models/race_time                # one model
   after `#` in the map page's address and reports them to the framing page, so the address on screen becomes
   `/<page>/map/<slug>/?sel-a=Texas&sel-b=Oklahoma` and a copied link opens the map as it was. While a map is open the page
   under it is `inert`, and a "Loading the map…" line shows until its page has loaded.
-  Since 2026-12-16 the maps of the third post (`where-college-football-recruits-come-from/`) live only here: the embeds'
-  build writes them straight into `recruiting-maps/` and the blog post frames them from
-  `https://ballmonitor.com/static/recruiting-maps/<post>/<map>.html`, with `recruiting-maps/lib/post.js` (sizes the frames
-  on the blog) loaded from this site too, so **those addresses must keep working**. Since 2026-12-17 the same goes for the second post's maps
-  (`college-football-recruiting-geography-maps/`): the sync script now copies only the helper scripts and redraws the cards'
-  pictures.
 - **A page's home card can hold several links**: a `<ul data-home-links hidden>` list in the page file (one
   `<li><a href><b>name</b><span>sentence</span></a></li>` per link, claude-ui markers inside; `pages.home_links`, sent as
   `links` in data/site.json) replaces the single summary link, e.g. the recruiting page's "Class rankings" and "Recruiting

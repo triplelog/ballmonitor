@@ -406,7 +406,7 @@ def build_static_site(out_dir: Path | str = "dist", models: list[str] | None = N
         shutil.copy2(STATIC_DIR / name, static_dest / name)
     shutil.copytree(STATIC_DIR / "fonts", static_dest / "fonts", dirs_exist_ok=True)
     shutil.copytree(STATIC_DIR / "apps", static_dest / "apps", dirs_exist_ok=True)   # views.app tools
-    # the recruiting maps (scripts/sync-recruiting-maps.sh), opened from the cards on /ncaaf_recruiting/
+    # the recruiting maps (written here by the blog's embed build), opened from the cards on /ncaaf_recruiting/
     if (static_dest / "recruiting-maps").exists():
         shutil.rmtree(static_dest / "recruiting-maps")
     shutil.copytree(STATIC_DIR / "recruiting-maps", static_dest / "recruiting-maps")
