@@ -68,6 +68,9 @@
     .cfb-t-card .where-head{font-size:.86rem;margin:0 0 .5rem;padding:.42rem .65rem;background:#fff;border:1px solid #d0d7de;border-radius:8px;font-variant-numeric:tabular-nums}
     .cfb-t-card .where-box{margin-top:.65rem;background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:.55rem .75rem;max-width:660px}
     .cfb-t-card .where-chart-t{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem .6rem;font-size:.82rem;margin-bottom:.3rem}
+    .cfb-t-card .where-p{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:.45rem .7rem;font-size:.82rem;margin:0 0 .5rem}
+    .cfb-t-card .where-p input[type=range]{flex:1 1 160px;min-width:140px}
+    .cfb-t-card .where-p #where-p-val{font-variant-numeric:tabular-nums;display:inline-block;min-width:3.4em}
     .cfb-t-card .where-method{font-size:.75rem;color:#57606a;margin:.35rem 0 0;line-height:1.35}
     .cfb-t-card .where-box svg{width:100%;height:auto;display:block;touch-action:pan-y}
     .cfb-t-card .where-perf-t{margin-top:.75rem;font-size:.83rem}
@@ -127,6 +130,16 @@
       <button type="button" class="tchip" data-q="Clemson" aria-pressed="false">Clemson</button>
       <button type="button" class="tchip" data-q="Georgia Tech" aria-pressed="false">Georgia Tech</button>
     </div>
+  </div>
+  <div class="where-p" role="group" aria-label="Prestige of the program">
+    <label for="where-p"><strong>Prestige:</strong> <span id="where-p-val">1.00×</span></label>
+    <input type="range" id="where-p" min="-3" max="3" step="0.05" value="0" aria-valuetext="1.00 times the median program">
+    <span class="t-btns" id="where-p-quick">
+      <button type="button" class="tchip" data-wp="own" aria-pressed="true">Its own (2016–21)</button>
+      <button type="button" class="tchip" data-wp="top10" aria-pressed="false">Top-10 level</button>
+      <button type="button" class="tchip" data-wp="top25" aria-pressed="false">Top-25 level</button>
+      <button type="button" class="tchip" data-wp="median" aria-pressed="false">Median (1×)</button>
+    </span>
   </div>
   <div class="where-head" id="where-head" aria-live="polite"></div>
   <div class="cv-wrap">

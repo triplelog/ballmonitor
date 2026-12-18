@@ -285,6 +285,11 @@ pytest ballmonitor/models/race_time                # one model
   after `#` in the map page's address and reports them to the framing page, so the address on screen becomes
   `/<page>/map/<slug>/?sel-a=Texas&sel-b=Oklahoma` and a copied link opens the map as it was. While a map is open the page
   under it is `inert`, and a "Loading the map…" line shows until its page has loaded.
+  The maps' own options (2026-12-18, in the map pages, so on the blog too): "Who leads each area" has a Schools picker (the
+  published view by default; the top 25 by blue-chips signed 2017–2026, Power 4 + ND, all FBS, one 2026 conference, or the
+  reader's pick); the single-school and head-to-head maps list every FBS school with a small-sample note; "Where a program
+  should find its blue-chips" has a prestige slider, reference lines and the implied prestige. Their data and code live in
+  `~/Desktop/portfolio/marketing/bench/recruiting/` (geo/part2.py, embed_p2_sets.py, embed_p3_prestige.py).
 - **A page's home card can hold several links**: a `<ul data-home-links hidden>` list in the page file (one
   `<li><a href><b>name</b><span>sentence</span></a></li>` per link, claude-ui markers inside; `pages.home_links`, sent as
   `links` in data/site.json) replaces the single summary link, e.g. the recruiting page's "Class rankings" and "Recruiting

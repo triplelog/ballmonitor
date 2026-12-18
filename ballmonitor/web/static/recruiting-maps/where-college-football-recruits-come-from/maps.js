@@ -511,7 +511,25 @@
   const totA = s => NBY.reduce((t, _, c) => t + expA(s, c), 0), totB = s => NBY.reduce((t, _, c) => t + expB(s, c), 0), totAct = s => ACTY[s].reduce((t, v) => t + v, 0);
   window.__where = { expA, expB, totA, totB, totAct, WSI };             // for tests
   let wS = WSI["Georgia"];
-  const wExp = expB;                                                      // the map shows the with-rivals version
+  // The selected program's prestige: its 2016-21 standing unless the reader picks another (slider / quick choices). The
+  // rivals keep theirs (and the outside pull O), so its share of cell c = p f / (everyone else's pull + p f).
+  const P69 = WH.P.filter((_, k) => WH.in69[k]).sort((a, b) => b - a);
+  const P_LEVELS = { median: 1, top25: P69[24], top10: P69[9] };        // 1x = the median of the 69
+  let wP = null;                                                          // null: the program's own
+  const curP = () => wP ?? WH.P[wS];
+  const rivals = (s, c) => WDEN[c] - (WH.in69[s] ? WH.P[s] * WF[s][c] : 0);
+  const expP = (s, c, p) => NBY[c] * p * WF[s][c] / (rivals(s, c) + p * WF[s][c]);
+  const totP = (s, p) => NBY.reduce((t, _, c) => t + expP(s, c, p), 0);
+  const wExp = (s, c) => s === wS ? expP(s, c, curP()) : expB(s, c);      // the map shows the with-rivals version
+  function impliedP(s) {                                                  // the prestige at which s's location yields what it signed
+    const want = totAct(s); let lo = Math.log(0.01), hi = Math.log(100);
+    if (totP(s, Math.exp(hi)) < want) return Infinity;
+    if (totP(s, Math.exp(lo)) > want) return 0;
+    for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (totP(s, Math.exp(m)) < want) lo = m; else hi = m; }
+    return Math.exp((lo + hi) / 2);
+  }
+  const xP = p => `${p >= 10 ? p.toFixed(0) : p.toFixed(2)}×`;
+  window.__where.expP = expP; window.__where.impliedP = impliedP; window.__where.P_LEVELS = P_LEVELS;
   const f2 = x => x >= 10 ? x.toFixed(1) : x >= 1 ? x.toFixed(1) : x.toFixed(2);
   const wName = s => WH.schools[s] === "Miami (FL)" ? "Miami" : WH.schools[s];
   let wMax = 1;
@@ -551,18 +569,20 @@
     ctx.restore();
   }
   function wPool(cells) {
-    return { n: cells.reduce((t, c) => t + NBY[c], 0), a: cells.reduce((t, c) => t + expA(wS, c), 0), b: cells.reduce((t, c) => t + expB(wS, c), 0), act: cells.reduce((t, c) => t + ACTY[wS][c], 0) };
+    return { n: cells.reduce((t, c) => t + NBY[c], 0), a: cells.reduce((t, c) => t + expA(wS, c), 0), b: cells.reduce((t, c) => t + wExp(wS, c), 0), act: cells.reduce((t, c) => t + ACTY[wS][c], 0) };
   }
   const M3 = cellMap({ card: "p3-map3-card", canvas: "cv-where", readout: "ro-where", table: "t3-where", multi: true,
     color: wColor,
     extra: ctx => { if (typeof M3 !== "undefined") drawRingsStar(ctx, M3.view); },
-    cellText: i => `<strong>${city(i)}</strong> (${Math.round(WD[wS][i]).toLocaleString()} mi) · <strong>${fmt(NBY[i])}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(expB(wS, i))}</strong> expected, <strong>${f2(ACTY[wS][i])}</strong> actual (${f2(expA(wS, i))} distance-only)`,
+    cellText: i => `<strong>${city(i)}</strong> (${Math.round(WD[wS][i]).toLocaleString()} mi) · <strong>${fmt(NBY[i])}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(wExp(wS, i))}</strong> expected, <strong>${f2(ACTY[wS][i])}</strong> actual (${f2(expA(wS, i))} distance-only)`,
     poolText: cells => { const p = wPool(cells); return `<strong>${fmt(p.n)}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(p.b)}</strong> expected, <strong>${f2(p.act)}</strong> actual (${f2(p.a)} distance-only)`; },
     tableHtml: cells => {
       if (cells.length === 1) {
-        const c = cells[0], top = WH.schools.map((_, k) => k).filter(k => WH.in69[k]).sort((x, y) => WH.P[y] * WF[y][c] - WH.P[x] * WF[x][c]).slice(0, 5);
+        const c = cells[0], den = rivals(wS, c) + curP() * WF[wS][c];
+        const pull = k => (k === wS ? curP() : WH.P[k]) * WF[k][c];
+        const top = WH.schools.map((_, k) => k).filter(k => WH.in69[k] || k === wS).sort((x, y) => pull(y) - pull(x)).slice(0, 5);
         if (!top.includes(wS)) top.push(wS);
-        return tbl(["Top schools here (expected)", "Share", "Expected / yr", "Actual / yr"], top.map(k => [(k === wS ? "▸ " : "") + wName(k), `${(100 * expB(k, c) / Math.max(1e-12, NBY[c])).toFixed(1)}%`, f2(expB(k, c)), f2(ACTY[k][c])]));
+        return tbl(["Top schools here (expected)", "Share", "Expected / yr", "Actual / yr"], top.map(k => [(k === wS ? "▸ " : "") + wName(k), `${(100 * pull(k) / den).toFixed(1)}%`, f2(NBY[c] * pull(k) / den), f2(ACTY[k][c])]));
       }
       const p = wPool(cells);
       return tbl(["2022–26, a year", cells.length === 1 ? city(cells[0]) : `${cells.length} cells`], [["4–5★ blue-chips living here", fmt(p.n)],
@@ -575,9 +595,11 @@
       + steps.map(([v, c]) => `<span>${sw(c)} ${f2(v)}</span>`).join("") + `<span>· ★ campus · rings: 100–800 mi</span>`;
   }
   function wHead() {
-    const diffW = totAct(wS) - totB(wS);
-    document.getElementById("where-head").innerHTML = `<strong>${WH.schools[wS]}</strong> · Expected: <strong>${totB(wS).toFixed(1)}</strong>/yr · Actual (2022–26): <strong>${totAct(wS).toFixed(1)}</strong>/yr (<strong>${diffW >= 0 ? "+" : ""}${diffW.toFixed(1)}</strong>, ${(totAct(wS) / totB(wS)).toFixed(2)}×) · Reachable pool: ${totA(wS).toFixed(1)}/yr`;
-    document.getElementById("where-method").innerHTML = `Splits each cell's 2022–26 blue-chips among the 69 programs by 2016–21 blue-chip share and distance${WH.in69[wS] ? "" : ` (${WH.schools[wS]} added as a 70th program)`}; reachable pool discounts by distance alone.`;
+    const e = totP(wS, curP()), diffW = totAct(wS) - e, imp = impliedP(wS);
+    const at = wP === null ? `its 2016–21 prestige, ${xP(WH.P[wS])}` : `prestige ${xP(wP)} (its own: ${xP(WH.P[wS])})`;
+    const like = imp === Infinity ? "more than any prestige level explains" : imp === 0 ? "less than any prestige level explains" : `like a <strong>${xP(imp)}</strong> program`;
+    document.getElementById("where-head").innerHTML = `<strong>${WH.schools[wS]}</strong> at ${at} · Expected: <strong>${e.toFixed(1)}</strong>/yr · Actual (2022–26): <strong>${totAct(wS).toFixed(1)}</strong>/yr (<strong>${diffW >= 0 ? "+" : ""}${diffW.toFixed(1)}</strong>, ${(totAct(wS) / e).toFixed(2)}×) · Signed ${like} · Reachable pool: ${totA(wS).toFixed(1)}/yr`;
+    document.getElementById("where-method").innerHTML = `Splits each cell's 2022–26 blue-chips among the 69 programs by 2016–21 blue-chip share and distance${WH.in69[wS] ? "" : ` (${WH.schools[wS]} added as a 70th program)`}; reachable pool discounts by distance alone. Prestige: 1× = the median of the 69 programs' 2016–21 share of blue-chips; changing it moves only ${wName(wS)}, the rivals keep theirs; "signed like" = the prestige at which this location yields its 2022–26 signings.`;
   }
   // cumulative chart: expected with rivals, the reachable pool (distance only) and actual within r miles, log x from 25 to
   // 3,200 mi; areas closer than 25 mi count at the left edge, farther than 3,200 mi at the right edge
@@ -586,14 +608,27 @@
   let wCurves = null;
   function wCurve() {
     const order = [...Array(WNC).keys()].sort((x, y) => WD[wS][x] - WD[wS][y]);
-    let e = 0, a = 0, r = 0; const pts = [[DMIN, 0, 0, 0]];
-    for (const c of order) { e += expB(wS, c); r += expA(wS, c); a += ACTY[wS][c]; pts.push([WD[wS][c], e, a, r]); }
+    const refs = wRefs(), acc = refs.map(() => 0);
+    let e = 0, a = 0, r = 0; const pts = [[DMIN, 0, 0, 0, ...acc]];
+    for (const c of order) {
+      e += wExp(wS, c); r += expA(wS, c); a += ACTY[wS][c];
+      refs.forEach(([p], k) => { acc[k] += expP(wS, c, p); });
+      pts.push([WD[wS][c], e, a, r, ...acc]);
+    }
     return pts;
+  }
+  // reference lines: this campus at the median, top-25 and top-10 levels (and at its own level when another is picked)
+  function wRefs() {
+    const out = [[P_LEVELS.median, "#9a6fb0", `Median program (1×)`], [P_LEVELS.top25, "#d08b2c", `Top-25 level (${xP(P_LEVELS.top25)})`],
+      [P_LEVELS.top10, "#2f8f6b", `Top-10 level (${xP(P_LEVELS.top10)})`]];
+    if (wP !== null) out.push([WH.P[wS], "#6e7781", `Its own 2016–21 level (${xP(WH.P[wS])})`]);
+    return out.filter(([p]) => Math.abs(p - curP()) > 1e-6);
   }
   const atR = (pts, d, k) => { let v = 0; for (const p of pts) { if (p[0] <= d) v = p[k]; else break; } return v; };
   function wChart() {
     const pts = wCurves = wCurve(), svg = document.getElementById("where-cdf");
-    const lines = [[1, "#d7301f", "Expected (with rivals)"], [2, "#1f6feb", "Actual (2022–26)"], [3, "#8c959f", "Reachable pool (distance only)"]];
+    const lines = [[1, "#d7301f", `Expected at ${xP(curP())}`], [2, "#1f6feb", "Actual (2022–26)"], [3, "#8c959f", "Reachable pool (distance only)"],
+      ...wRefs().map(([, col, lab], k) => [4 + k, col, lab, true])];
     const ymax = Math.max(1, ...lines.map(([k]) => pts[pts.length - 1][k])) * 1.06;
     const cy3 = v => CT3 + (CYW - CT3 - CB3) * (1 - v / ymax);
     const step = k => { let dPath = `M${cx3(DMIN)},${cy3(0)}`; let prev = 0; for (const p of pts) { const x = cx3(p[0]); dPath += `L${x},${cy3(prev)}L${x},${cy3(p[k])}`; prev = p[k]; } return dPath + `L${cx3(DMAX)},${cy3(prev)}`; };
@@ -603,10 +638,10 @@
       + yt.map(v => `<line x1="${CL3}" x2="${CXW - CR3}" y1="${cy3(v)}" y2="${cy3(v)}" stroke="#eef0f2"/><text x="${CL3 - 5}" y="${cy3(v) + 3}" font-size="10" text-anchor="end" fill="#57606a">${v}</text>`).join("")
       + `<text x="${(CXW + CL3) / 2}" y="${CYW - 4}" font-size="10.5" text-anchor="middle" fill="#57606a">miles from campus (log scale)</text>`
       + `<text x="12" y="${(CYW - CB3 + CT3) / 2}" font-size="10.5" text-anchor="middle" fill="#57606a" transform="rotate(-90 12 ${(CYW - CB3 + CT3) / 2})">blue-chips / yr</text>`
-      + lines.map(([k, col]) => `<path d="${step(k)}" fill="none" stroke="${col}" stroke-width="2"${k === 3 ? ' stroke-dasharray="5 3"' : ""}/>`).join("")
+      + lines.map(([k, col, , ref]) => `<path d="${step(k)}" fill="none" stroke="${col}" stroke-width="${ref ? 1.4 : 2}"${k === 3 ? ' stroke-dasharray="5 3"' : ref ? ' stroke-dasharray="2 3"' : ""}/>`).join("")
       + `<line id="where-cdf-x" x1="0" x2="0" y1="${CT3}" y2="${CYW - CB3}" stroke="#57606a" stroke-dasharray="3 3" visibility="hidden"/>`
       + `<rect x="${CL3}" y="${CT3}" width="${CXW - CL3 - CR3}" height="${CYW - CT3 - CB3}" fill="transparent" id="where-cdf-hit"/>`;
-    document.getElementById("where-cdf-key").innerHTML = lines.map(([, col, lab]) => `<span><span style="display:inline-block;width:14px;height:3px;background:${col};vertical-align:3px"></span> ${lab}</span>`).join("");
+    document.getElementById("where-cdf-key").innerHTML = lines.map(([, col, lab, ref]) => `<span><span style="display:inline-block;width:14px;height:${ref ? 2 : 3}px;background:${col};vertical-align:3px${ref ? ";opacity:.85" : ""}"></span> ${lab}</span>`).join("");
     const ro = document.getElementById("where-cdf-ro");
     const show = d => { const L = wCurves, dd = Math.min(DMAX, Math.max(DMIN, d)), all = dd >= DMAX * 0.995; ro.innerHTML = `${all ? `Nationwide total for <strong>${wName(wS)}</strong>` : `Within <strong>${Math.round(dd).toLocaleString()} mi</strong> of ${wName(wS)}`}: <strong>${f2(atR(L, all ? Infinity : dd, 1))}</strong> expected · <strong>${f2(atR(L, all ? Infinity : dd, 2))}</strong> actual · ${f2(atR(L, all ? Infinity : dd, 3))} reachable pool`; };
     const hit = document.getElementById("where-cdf-hit"), xl = document.getElementById("where-cdf-x");
@@ -630,12 +665,29 @@
   }
   const selW = document.getElementById("sel-where");
   selW.innerHTML = WH.schools.map(n => `<option${n === "Georgia" ? " selected" : ""}>${n}</option>`).join("");
-  const pickW = () => { wS = WSI[selW.value]; wAll(); };
+  const rangeP = document.getElementById("where-p"), valP = document.getElementById("where-p-val");
+  function syncP() {                                                     // slider, its value and the quick choices follow curP()
+    const p = curP();
+    rangeP.value = String(Math.max(-3, Math.min(3, Math.log2(p))));
+    valP.textContent = xP(p);
+    rangeP.setAttribute("aria-valuetext", `${xP(p)} the median program`);
+    const which = wP === null ? "own" : Object.keys(P_LEVELS).find(k => Math.abs(P_LEVELS[k] - wP) < 1e-6);
+    document.querySelectorAll("#where-p-quick button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wp === which)));
+  }
+  rangeP.addEventListener("input", () => {
+    const p = Math.pow(2, +rangeP.value);
+    wP = Math.abs(Math.log2(p) - Math.log2(WH.P[wS])) < 0.025 ? null : p;    // a step from its own level counts as its own
+    syncP(); wAll();
+  });
+  document.querySelectorAll("#where-p-quick button").forEach(b => b.addEventListener("click", () => {
+    wP = b.dataset.wp === "own" ? null : P_LEVELS[b.dataset.wp]; syncP(); wAll();
+  }));
+  const pickW = () => { wS = WSI[selW.value]; wP = null; syncP(); wAll(); };
   selW.addEventListener("change", pickW);
   attachPicker(selW, pickW);
   document.querySelectorAll("#quick-where button").forEach(b => b.addEventListener("click", () => { selW.value = b.dataset.q; selW.dispatchEvent(new Event("change")); }));
   document.getElementById("t3-perf").addEventListener("click", e => { const b = e.target.closest("button[data-ws]"); if (!b) return; selW.value = b.dataset.ws; selW.dispatchEvent(new Event("change")); });
-  wPerf(); wMax = Math.max(1e-9, ...[...Array(WNC).keys()].map(c => wExp(wS, c))); wLegend(); wHead(); wChart(); M3.start(defaultCell);
+  wPerf(); syncP(); wMax = Math.max(1e-9, ...[...Array(WNC).keys()].map(c => wExp(wS, c))); wLegend(); wHead(); wChart(); M3.start(defaultCell);
   { const btn = document.querySelector(`#t3-perf button[data-ws="Georgia"]`); if (btn) btn.closest("tr").classList.add("sel"); }
 
   // ---- MAP 5: NFL draft

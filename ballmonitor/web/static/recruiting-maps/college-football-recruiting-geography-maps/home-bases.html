@@ -17,6 +17,15 @@
     .cfb-map-card button.chip{border:1px solid #d0d7de;background:#fff;color:#1b1f23;padding:.3rem .62rem;border-radius:6px;font-size:.82rem;cursor:pointer}
     .cfb-map-card button.chip[aria-pressed="true"]{background:#0969da;color:#fff;border-color:#0969da;font-weight:600}
     .cfb-map-card .cv-wrap{background:#ffffff;border:1px solid #d0d7de;border-radius:8px;overflow:hidden;position:relative}
+    .cfb-map-card .sets-bar{justify-content:flex-start}
+    .cfb-map-card .sets-bar select{font:inherit;font-size:.85rem;padding:.2rem .35rem;border:1px solid #d0d7de;border-radius:6px;background:#fff;max-width:100%}
+    .cfb-map-card .sets-note{color:#57606a;font-size:.8rem}
+    .cfb-map-card .sets-pick{margin:-.25rem 0 .65rem;background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:.45rem .7rem;font-size:.82rem}
+    .cfb-map-card .sets-pick summary{cursor:pointer;font-weight:600}
+    .cfb-map-card .sets-pick-tools{margin:.45rem 0;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+    .cfb-map-card .sets-pick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.1rem .6rem;max-height:14rem;overflow-y:auto}
+    .cfb-map-card .sets-pick-list label{display:flex;gap:.3rem;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cfb-map-card .m-note{font-size:.8rem;color:#6a4b00;background:#fff8e1;border:1px solid #f0d68a;border-radius:6px;padding:.3rem .55rem;margin:0 0 .55rem}
     .cfb-map-card canvas{width:100%;height:auto;display:block;cursor:crosshair}
     .cfb-map-card .readout{font-size:.85rem;color:#1b1f23;margin:.55rem 0 0;min-height:1.35em;font-variant-numeric:tabular-nums}
     .cfb-map-card .top5-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:.65rem;margin-top:.65rem}
@@ -136,6 +145,15 @@
       <button type="button" class="chip" data-def="off" aria-pressed="false">Offers (each class's top 500)</button>
     </div>
   </div>
+  <div class="m-bar sets-bar">
+    <label for="sel-schools-home"><span style="color:#57606a">Schools:</span> <select id="sel-schools-home"></select></label>
+    <span class="sets-note" id="sets-note-home"></span>
+  </div>
+  <details class="sets-pick" id="sets-pick-home" hidden>
+    <summary>Pick the schools (<span id="sets-pick-n">0</span> chosen)</summary>
+    <div class="sets-pick-tools"><button type="button" class="chip" data-pickall="">Clear</button> <span style="color:#57606a">Tick the schools to compare; the map shows which of them leads each area.</span></div>
+    <div class="sets-pick-list" id="sets-pick-list"></div>
+  </details>
   <div class="cv-wrap">
     <canvas id="cv-home" width="980" height="575" role="img" aria-label="US map of college football recruiting home bases, labelled by leading school"></canvas>
   </div>
@@ -167,6 +185,7 @@
       <button type="button" class="chip" data-s="Texas">Texas</button>
     </div>
   </div>
+  <div class="m-note" id="note-single" hidden></div>
   <div class="cv-wrap">
     <canvas id="cv-single" width="820" height="500" role="img" aria-label="One school's share of the blue-chips and of all recruits, by area"></canvas>
   </div>
@@ -196,6 +215,7 @@
       <button type="button" class="chip" data-a="USC" data-b="Oregon">USC vs. Oregon</button>
     </div>
   </div>
+  <div class="m-note" id="note-vs" hidden></div>
   <div class="cv-wrap">
     <canvas id="cv-vs" width="820" height="500" role="img" aria-label="Two-school head-to-head map: share of the blue-chips and of all recruits"></canvas>
   </div>
@@ -207,7 +227,7 @@
     <div class="top5-box"><h4 id="sim-h-a"></h4><table class="simtab" id="sim-a"></table></div>
     <div class="top5-box"><h4 id="sim-h-b"></h4><table class="simtab" id="sim-b"></table></div>
   </div>
-  <div class="t5cap">Footprint: how alike the two schools' recruits' hometowns are (each school's recruits spread over the map with an 80-mile radius; 1 = the same map). Competition: the share of the two schools' signees who also held an offer from the other (from offer lists). Combined: 1.00 = the school's closest match on both measures; each gap below its best match on footprint or competition (measured in that school's own spread, best minus median, so both count about equally) is subtracted, so the score can go below zero. Ranks are among the 85 other schools here. Click a school to compare it with the table's school.</div>
+  <div class="t5cap">Footprint: how alike the two schools' recruits' hometowns are (each school's recruits spread over the map with an 80-mile radius; 1 = the same map). Competition: the share of the two schools' signees who also held an offer from the other (from offer lists). Combined: 1.00 = the school's closest match on both measures; each gap below its best match on footprint or competition (measured in that school's own spread, best minus median, so both count about equally) is subtracted, so the score can go below zero. Ranks are among the other FBS schools here. Click a school to compare it with the table's school.</div>
 </div>
 <div hidden style="display:none" class="cfb-map-card" id="p2-map4-card">
   <div class="m-bar">
