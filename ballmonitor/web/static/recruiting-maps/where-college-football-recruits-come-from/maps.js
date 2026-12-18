@@ -256,13 +256,18 @@
     const byState = () => !!(o.stateFill && o.stateFill());
     const unit = i => byState() ? cellsOf(DATA.hexes[i][2]) : [i];
     const view = makeView(cv, () => draw());
+    // a custom colour scale (the image editor's, window.BMMapScale below): fn(value) -> colour, null = the map's own
+    let scaleFn = null;
+    const num = v => v === null || v === undefined || !isFinite(v) ? null : v;
+    const cellColor = i => { if (scaleFn && o.value) { const v = num(o.value(i)); if (v !== null) return scaleFn(v); } return o.color(i); };
+    const stateColor = sf => st => { if (scaleFn && o.stateValue) { const v = num(o.stateValue(st)); if (v !== null) return scaleFn(v); } return sf(st); };
     function draw(hover = []) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); view.apply(ctx);
-      const sf = byState() ? o.stateFill() : null;
+      const sf = byState() ? stateColor(o.stateFill()) : null;
       if (sf) { for (const [st, p] of statePaths) { ctx.fillStyle = sf(st); ctx.fill(p); } }
-      else fillCells(ctx, o.color);
+      else fillCells(ctx, cellColor);
       drawStateBorders(ctx, "rgba(30,35,42,0.55)", 1.1);
-      drawDCInset(ctx, sf ? sf("DC") : o.color(DCI));
+      drawDCInset(ctx, sf ? sf("DC") : cellColor(DCI));
       if (o.extra) o.extra(ctx);
       const cells = sel.size ? [...sel] : hover;
       if (cells.length) markShape(ctx, g => byState() ? maskStates(g, statesOf(cells)) : maskCells(g, cells));
@@ -280,6 +285,14 @@
       if (o.table) document.getElementById(o.table).innerHTML = st ? o.stateTable(sts) : o.tableHtml(cells);
     }
     const current = () => sel.size ? [...sel] : shown >= 0 ? unit(shown) : [];
+    if (card && card.hasAttribute("data-embed") && o.value) window.BMMapScale = {
+      info: () => {
+        const st = byState();
+        const values = (st ? statePaths.map(([k]) => num(o.stateValue ? o.stateValue(k) : null)) : DATA.hexes.map((_, i) => num(o.value(i)))).filter(v => v !== null);
+        return values.length > 2 ? { values, label: o.scaleLabel ? o.scaleLabel() : "", neutral: o.neutral ? o.neutral() : null } : null;
+      },
+      set: fn => { scaleFn = fn || null; draw(); },
+    };
     function clear() { sel.clear(); pin = pooled = false; draw(); show(current()); selUI(); }
     // "Select several" (a toggle) and "Clear" (only while something is selected): an overlay in the map's bottom-right corner,
     // fixed on screen while zooming or panning
@@ -393,6 +406,11 @@
       if (hotMode === "pos_ol") return posLiftColor(t[5] / 100);
       if (hotMode === "pos_skill") return posLiftColor(t[4] / 100);
       return shiftColor(t[7]); },
+    value: i => { const t = DATA.cellTalent[i]; return hotMode === "metro_blue" ? t[1] / NY : hotMode === "pos_ol" ? t[5] / 100 : hotMode === "pos_skill" ? t[4] / 100 : t[7]; },
+    stateValue: st => { const v = DATA.stateStats[st]; return v ? (hotMode === "st_blue_pc" ? v.blue_pc : v.fbs_pc) : null; },
+    scaleLabel: () => ({ metro_blue: "4–5★ recruits a year", pos_ol: "OL/TE share of recruits ÷ the national share", pos_skill: "Skill-position share ÷ the national share",
+      shift: "Change in the area's share of the nation's blue-chips (%)", st_blue_pc: "4–5★ recruits per million residents a year", st_fbs_pc: "FBS recruits per million residents a year" })[hotMode] || "",
+    neutral: () => hotMode.startsWith("pos_") ? 1 : hotMode === "shift" ? 0 : null,
     stateText: st => { const s = DATA.stateStats[st];
       if (!s) return `<strong>${stName(st)}</strong> · no FBS recruits in the 2012–26 classes`;
       return `<strong>${stName(st)}</strong> (${s.pop.toFixed(1)}M) · <strong>${s.blue_pc.toFixed(2)}</strong> 4–5★/M/yr (#${stRank(st, "blue_pc")} of ${NST}) · <strong>${s.fbs_pc.toFixed(1)}</strong> FBS/M/yr (#${stRank(st, "fbs_pc")}) · ${fmt(s.blue / NY)} 4–5★, ${fmt(s.fbs / NY)} FBS/yr`; },
@@ -452,6 +470,8 @@
   }
   const M2 = cellMap({ card: "p3-map2-card", canvas: "cv-mono", readout: "ro-mono", table: "t3-mono",
     color: i => monoColor(monoR(i, monoP, monoK)),
+    value: i => { const r = monoR(i, monoP, monoK); return r >= 4095 ? null : r; },
+    scaleLabel: () => `Miles needed for a ${kLab(monoK)} class at a ${pLab(monoP)} signing rate`,
     cellText: i => `<strong>${city(i)}</strong> · ${kLab(monoK)} class at ${pLab(monoP)} local signing rate: <strong>${miTxt(monoR(i, monoP, monoK))}</strong>`,
     poolText: () => "",
     tableHtml: cells => { const c = cells[0], pis = [monoP + 1, monoP, monoP - 1].filter(x => x >= 0 && x < MGP), kis = [monoK - 1, monoK, monoK + 1].filter(x => x >= 0 && x < MGK);
@@ -573,6 +593,8 @@
   }
   const M3 = cellMap({ card: "p3-map3-card", canvas: "cv-where", readout: "ro-where", table: "t3-where", multi: true,
     color: wColor,
+    value: i => wExp(wS, i),
+    scaleLabel: () => `Expected 4–5★ recruits a year for ${wName(wS)} at ${xP(curP())}`,
     extra: ctx => { if (typeof M3 !== "undefined") drawRingsStar(ctx, M3.view); },
     cellText: i => `<strong>${city(i)}</strong> (${Math.round(WD[wS][i]).toLocaleString()} mi) · <strong>${fmt(NBY[i])}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(wExp(wS, i))}</strong> expected, <strong>${f2(ACTY[wS][i])}</strong> actual (${f2(expA(wS, i))} distance-only)`,
     poolText: cells => { const p = wPool(cells); return `<strong>${fmt(p.n)}</strong> blue-chips/yr · ${wName(wS)}: <strong>${f2(p.b)}</strong> expected, <strong>${f2(p.act)}</strong> actual (${f2(p.a)} distance-only)`; },
@@ -710,6 +732,11 @@
     color: i => { const h = DATA.draft.cell[i];
       if (draftMode === "picks") return seqColor(Math.pow(Math.min(1, h[0] / NYD / 6), 0.5));
       return oeColor((draftMode === "oe_stars" ? h[1] : h[2]) / 100); },
+    value: i => { const h = DATA.draft.cell[i]; if (!h) return null; return draftMode === "picks" ? h[0] / NYD : (draftMode === "oe_stars" ? h[1] : h[2]) / 100; },
+    stateValue: st => { const v = DATA.draft.state[st]; if (!v) return null; return draftMode === "pc" ? v[1] / 100 : v[0] >= 10 ? v[2] / 100 : null; },
+    scaleLabel: () => ({ picks: "NFL draft picks per class", pc: "NFL picks per million residents per class", share: "State's picks ÷ expected from stars",
+      oe_stars: "Picks ÷ expected from stars", oe_offers: "Picks ÷ expected from offer scores" })[draftMode] || "",
+    neutral: () => draftMode === "share" || draftMode.startsWith("oe_") ? 1 : null,
     stateText: st => { const s = DATA.draft.state[st];
       if (!s) return `<strong>${stName(st)}</strong> · no recruits from the 2012–20 classes`;
       return `<strong>${stName(st)}</strong> · <strong>${s[0]}</strong> picks (${s[4]} Rd 1), <strong>${(s[1] / 100).toFixed(2)}</strong>/M/class (#${dRank(st)} of ${NST}) · ${(s[6] / 100).toFixed(1)}% of picks vs. ${(s[5] / 100).toFixed(1)}% of 4–5★ · vs. stars: <strong>${(s[2] / 100).toFixed(2)}×</strong>`; },

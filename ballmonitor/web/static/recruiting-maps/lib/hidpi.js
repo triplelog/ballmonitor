@@ -125,14 +125,31 @@
 
   window.BMMapFrame = {
     frame: function (cv) { return cv && cv.__bmFrame ? cv.__bmFrame() : null; },
-    // the texts drawn, in order of first appearance: [{text, count}]
+    // the texts drawn, in order of first appearance: [{text, count, color}]. color: for a name tag, the colour of the
+    // little square in it (the colour of the area it names, e.g. a school's), as "#rrggbb"; null when it has none
     texts: function (f) {
-      var seen = {}, out = [];
+      var seen = {}, out = [], g = groups(f.calls), keyColor = {};
+      Object.keys(g).forEach(function (s0) {
+        var G = g[s0]; if (G.text === null || keyColor[G.text]) return;
+        var fill = null, textFill = null, cand = [];
+        for (var j = +s0 + 1; j < G.end; j++) {
+          var c = f.calls[j];
+          if (c[0] === "=" && c[1][0] === "fillStyle") fill = c[1][1];
+          if (c[0] === "fillRect" && typeof fill === "string") cand.push(fill);
+          if (TEXT[c[0]] && typeof fill === "string") textFill = hexOf(fill);
+        }
+        for (var k = 0; k < cand.length; k++) {
+          var h = hexOf(cand[k]); if (!h || h === textFill) continue;
+          var r = parseInt(h.slice(1, 3), 16), gg = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+          if (r > 225 && gg > 225 && b > 225) continue;   // a white backing, not a key
+          keyColor[G.text] = h; break;
+        }
+      });
       f.calls.forEach(function (c) {
         if (!TEXT[c[0]]) return;
         var t = String(c[1][0]);
         if (!t.trim()) return;
-        if (!seen[t]) { seen[t] = { text: t, count: 0 }; out.push(seen[t]); }
+        if (!seen[t]) { seen[t] = { text: t, count: 0, color: keyColor[t] || null }; out.push(seen[t]); }
         seen[t].count++;
       });
       return out;
@@ -152,10 +169,35 @@
       o = o || {};
       var hide = o.hide || {}, rename = o.rename || {}, colors = o.colors || {};
       var hidden = function (t) { return o.noText || hide[t]; };
+      // a colour swapped: that exact colour, and its lighter tints (the colour over white at some opacity, as the maps
+      // draw an area's share) become the same tints of the new colour
+      var swapped = Object.keys(colors).filter(function (h) { return colors[h] && colors[h] !== h; });
+      var rgb = function (h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; };
+      var memo = {};
+      var tint = function (h) {
+        if (h in memo) return memo[h];
+        var f = rgb(h), out = null;
+        for (var k = 0; k < swapped.length && !out; k++) {
+          var c = rgb(swapped[k]), a = null, ok = true;
+          for (var ch = 0; ch < 3 && ok; ch++) {
+            if (Math.abs(255 - c[ch]) < 24) { ok = Math.abs(f[ch] - 255) <= 3 || Math.abs(f[ch] - c[ch]) <= 3; continue; }
+            var x = (255 - f[ch]) / (255 - c[ch]);
+            if (a === null) a = x; else if (Math.abs(a - x) > 0.035) ok = false;
+          }
+          if (ok && a !== null && a > 0.04 && a <= 1.02) {
+            var n = rgb(colors[swapped[k]]);
+            out = "#" + n.map(function (v) { return Math.max(0, Math.min(255, Math.round(255 + (v - 255) * Math.min(1, a)))).toString(16).padStart(2, "0"); }).join("");
+          }
+        }
+        return (memo[h] = out);
+      };
       var color = function (v) {
         if (typeof v !== "string") return v;
         var h = hexOf(v);
-        return h && colors[h] && colors[h] !== h ? withHex(v, colors[h]) : v;
+        if (!h) return v;
+        if (colors[h] && colors[h] !== h) return withHex(v, colors[h]);
+        var t = swapped.length ? tint(h) : null;
+        return t ? withHex(v, t) : v;
       };
       var setT = function (t) { ctx.setTransform(t[0] * scale, t[1] * scale, t[2] * scale, t[3] * scale, t[4] * scale, t[5] * scale); };
       var calls = f.calls, g = groups(calls), skipBoxes = [];

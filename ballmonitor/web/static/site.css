@@ -76,7 +76,10 @@ html.map-open { overflow: hidden; }
 .img-check { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: 0.85rem; }
 .img-hint { margin: 0; color: #57606a; font-size: 0.8rem; }
 .img-labels { display: grid; gap: 0.25rem; max-height: 16rem; overflow-y: auto; padding-right: 0.2rem; }
-.img-label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.4rem; }
+.img-label { display: grid; grid-template-columns: auto 1fr 2.2rem; align-items: center; gap: 0.4rem; }
+.img-nocolor { width: 2.2rem; }
+.img-scale-colors { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; align-items: center; }
+.img-scale-colors .img-check { gap: 0.3rem; font-weight: 500; }
 .img-label input[type=text] { padding: 0.15rem 0.35rem; font-size: 0.85rem; }
 .img-swatches { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .img-swatches input[type=color], .img-controls input[type=color] { width: 2.2rem; height: 1.7rem; padding: 0; border: 1px solid #d0d7de; border-radius: 4px; background: #fff; cursor: pointer; }

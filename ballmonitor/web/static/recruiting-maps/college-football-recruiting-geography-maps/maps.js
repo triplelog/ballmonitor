@@ -941,6 +941,12 @@
     selSingle.appendChild(o);
   });
   let singleMode = "abs";
+  let singleScale = null;          // the image editor's colour scale (BMMapScale), null = the map's own
+  if (document.getElementById("p2-map2-card").hasAttribute("data-embed")) window.BMMapScale = {
+    info: () => { const sch = selSingle.value, values = DATA.hexes.map((_, i) => singleMode === "abs" ? getAbsPct(sch, i) : getFocusPct(sch, i)).filter(v => isFinite(v));
+      return { values, label: `${sch}: share of the area's ${singleMode === "abs" ? "4–5★ recruits" : "recruits"} (%)`, neutral: null }; },
+    set: fn => { singleScale = fn || null; renderSingle(); },
+  };
 
   function liftColor(lift) {
     if (lift < 0.45) return "#5c768d";
@@ -1027,7 +1033,8 @@
       ? `<span><strong>Share of the local blue-chips:</strong></span><span>&lt;1% (Minimal)</span><span>·</span><span style="color:#eb7828;font-weight:600">5–10% (Strong)</span><span>·</span><span style="color:#67001f;font-weight:700">20%+</span>`
       : `<span><strong>Share of all local recruits:</strong></span><span>&lt;1% (Minimal)</span><span>·</span><span style="color:#eb7828;font-weight:600">5–10% (Strong)</span><span>·</span><span style="color:#67001f;font-weight:700">20%+</span>`) + campNote + (singleMode === "abs" && PANEL.schools[sch] && PANEL.schools[sch].nb === 0 ? `<span style="color:#9a6700">· ${sch} signed no 4–5★ recruits in 2016–26; switch to Share of all recruits</span>` : "");
 
-    fillCells(ctxSingle, i => absColor(singleMode === "abs" ? getAbsPct(sch, i) : getFocusPct(sch, i)));
+    const vSingle_ = i => singleMode === "abs" ? getAbsPct(sch, i) : getFocusPct(sch, i);
+    fillCells(ctxSingle, i => singleScale ? singleScale(vSingle_(i)) : absColor(vSingle_(i)));
     drawStateBorders(ctxSingle, "rgba(30,35,42,0.55)", 1.1);
     if (hoverIdx >= 0) markCell(ctxSingle, hoverIdx);
     ctxSingle.setTransform(1, 0, 0, 1, 0, 0);
@@ -1367,6 +1374,13 @@
   const CONF_COL = { "SEC": "#b35806", "Big Ten": "#005ab5", "ACC": "#6a3d9a", "Big 12": "#1b7837" };
   const cvConf = document.getElementById("cv-conf"), ctxConf = cvConf.getContext("2d");
   let confMode = "abs";
+  let confScale = null;            // the image editor's colour scale (BMMapScale): one-conference views only
+  if (document.getElementById("p2-map4-card").hasAttribute("data-embed")) window.BMMapScale = {
+    info: () => { const k = CONFS.indexOf(confMode); if (k < 0) return null;
+      const values = (confGeo === "geo" ? DATA.confHex : DATA.cart.confHex).map(sh => sh[k] / 10);
+      return { values, label: `${confMode}: share of the area's 4–5★ recruits (%)`, neutral: null }; },
+    set: fn => { confScale = fn || null; renderConf(); },
+  };
 
   let confGeo = "geo";
   const CART_OX = 80, CART_OY = 38, CART_S = 0.95;   // the cartogram is laid out on Map 1's 980 x 575 canvas; shrunk 5% here
@@ -1386,6 +1400,7 @@
       return mixHex(CONF_COL[CONFS[bestK]], Math.min(0.92, Math.max(0.45, 0.25 + (v[bestK] / 1000) * 1.1)));
     }
     const k = CONFS.indexOf(confMode);
+    if (confScale) return confScale(sh[k] / 10);
     return mixHex(CONF_COL[confMode], Math.min(0.95, Math.max(0.06, (sh[k] / 10.0) / 68.0)));
   }
   // Map 4 table and selection (2026-12-14): a selection sums each cell's living-here counts (share x recruits living

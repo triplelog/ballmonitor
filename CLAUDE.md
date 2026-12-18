@@ -264,8 +264,11 @@ pytest ballmonitor/models/race_time                # one model
   title and words and the map's picture (`map-previews/<map>-share.jpg`, 1200×630, same script) as its link preview, so a
   shared link shows the map and opens it. The layer's bar has **Save image**, which opens an image editor over the map
   (`openImageEditor` / `composeMapImage`): size (fit, wide, square, tall), background, title, the line under it (the
-  visitor's choices), a note, legend and credit on or off, every label on the map shown, hidden or renamed, and the map's
-  most used colours swapped (legend too); Download, Copy image, Share. The map is drawn again for the picture from a record
+  visitor's choices), a note, legend and credit on or off, every label on the map shown, hidden, renamed or recoloured (a
+  name tag's colour picker sits beside it; changing it also recolours the lighter tints of that colour, i.e. the area it names),
+  the map's other most used colours swapped (legend too), and on a heatmap a custom colour scale (low / optional middle /
+  high colours; linear, log, quintiles or deciles; `makeColorScale`) drawn by the map itself through `window.BMMapScale`
+  in its page (`info()` -> its numbers, label and "no difference" value; `set(fn)`), with its own legend in the picture; Download, Copy image, Share. The map is drawn again for the picture from a record
   of what it last drew (`recruiting-maps/lib/hidpi.js` keeps each frame's drawing calls; `window.BMMapFrame` in the map's
   page lists its texts and colours and replays it at any size with those changes), so pictures are sharp and edits exact;
   a group `save()…restore()` holding one text and only boxes counts as a name tag and is left out whole, with any short

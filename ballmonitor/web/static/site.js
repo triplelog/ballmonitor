@@ -1173,7 +1173,7 @@ function openMap(card, push) {
 function hideMaps(focus) {
   for (const [id, layer] of mapLayers) {
     if (layer.hidden) continue;
-    layer.querySelector(".img-editor")?.remove();
+    closeImageEditor(layer);
     layer.hidden = true;
     if (focus) document.querySelector(`#${CSS.escape(id)} a.ss-btn.map-open`)?.focus({ preventScroll: true });
   }
@@ -1315,7 +1315,8 @@ function imageOptions(card, inner) {
   let o = imageChoices.get(card.id);
   if (!o) {
     o = { size: "fit", showTitle: true, title: mapTitle(card), showSub: true, sub: null, note: "", legend: true, credit: true,
-      labels: true, hide: {}, rename: {}, colors: {}, bg: "#ffffff" };
+      labels: true, hide: {}, rename: {}, colors: {}, bg: "#ffffff",
+      scale: { on: false, type: "linear", start: null, mid: null, end: null, useMid: null } };   // colours filled in from the map
     imageChoices.set(card.id, o);
   }
   const embed = inner.contentDocument?.querySelector("body > [data-embed]");
@@ -1324,8 +1325,40 @@ function imageOptions(card, inner) {
 }
 function mapFrame(inner) {
   const w = inner.contentWindow, cv = inner.contentDocument?.querySelector("body > [data-embed] .cv-wrap canvas");
-  return w && w.BMMapFrame && cv ? { api: w.BMMapFrame, frame: w.BMMapFrame.frame(cv), canvas: cv, doc: inner.contentDocument } : null;
+  return w && w.BMMapFrame && cv ? { api: w.BMMapFrame, frame: w.BMMapFrame.frame(cv), canvas: cv, doc: inner.contentDocument, scale: w.BMMapScale || null } : null;
 }
+
+// A custom colour scale for a heatmap's picture: the map (window.BMMapScale in its page) gives the number behind each
+// cell's colour; this turns numbers into colours. Types: linear, log (for numbers above 0; across 0, a signed log), or
+// equal-count bins (quintiles, deciles). With a middle colour, it sits at the map's "no difference" value (1 for a
+// ratio, 0 for a change) when the numbers span it, else halfway. fn.legend: what the picture's legend needs.
+const SCALE_TYPES = { linear: "Linear", log: "Logarithmic", q5: "Quintiles (5 equal groups)", q10: "Deciles (10 equal groups)" };
+function makeColorScale(info, sc) {
+  const vals = info.values.slice().sort((a, b) => a - b), n = vals.length, lo = vals[0], hi = vals[n - 1];
+  const rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const A = rgb(sc.start), M = rgb(sc.mid), B = rgb(sc.end);
+  const mix = (p, q, t) => `rgb(${p.map((c, k) => Math.round(c + (q[k] - c) * t)).join(",")})`;
+  const colorAt = (t) => { t = Math.max(0, Math.min(1, t)); return sc.useMid ? (t < 0.5 ? mix(A, M, t * 2) : mix(M, B, (t - 0.5) * 2)) : mix(A, B, t); };
+  const bins = sc.type === "q10" ? 10 : sc.type === "q5" ? 5 : 0;
+  let tOf, mid = null;
+  if (bins) {
+    const rank = (v) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (vals[m] < v) a = m + 1; else b = m; } return a; };
+    tOf = (v) => Math.min(bins - 1, Math.floor(bins * rank(v) / n)) / (bins - 1);
+  } else {
+    const T = sc.type === "log" ? (lo > 0 ? Math.log : (v) => Math.sign(v) * Math.log1p(Math.abs(v))) : (v) => v;
+    const tl = T(lo), th = T(hi);
+    mid = sc.useMid && info.neutral !== null && lo < info.neutral && info.neutral < hi ? info.neutral : null;
+    const tm = mid === null ? null : T(mid);
+    tOf = (v) => { const x = T(v);
+      if (tm !== null) return x < tm ? 0.5 * (x - tl) / (tm - tl) : 0.5 + 0.5 * (x - tm) / (th - tm);
+      return th > tl ? (x - tl) / (th - tl) : 0.5; };
+  }
+  const fn = (v) => colorAt(tOf(v));
+  fn.legend = { lo, hi, mid, bins, colorAt, tOf, edges: bins ? [...Array(bins + 1).keys()].map((k) => vals[Math.min(n - 1, Math.floor(k * n / bins))]) : null };
+  return fn;
+}
+const fmtNum = (v) => Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+let editorCleanup = null;           // undoes what the open image editor did to the map on screen
 function openImageEditor(card, inner, layer) {
   const o = imageOptions(card, inner);
   const live = mapFrame(inner);
@@ -1367,26 +1400,64 @@ function openImageEditor(card, inner, layer) {
   ];
   if (frame) {
     const texts = frame.api.texts(frame.frame);
+    const colorInputs = [];      // every colour picker, so one colour changed in one place shows everywhere
+    const colorInput = (hex, label) => {
+      const n = el("input", { type: "color", value: o.colors[hex] || hex, title: label, "aria-label": label,
+        oninput: (e) => { o.colors[hex] = e.target.value; colorInputs.forEach(([h, x]) => { if (h === hex && x !== e.target) x.value = e.target.value; }); redraw(); } });
+      colorInputs.push([hex, n]);
+      return n;
+    };
     const labelRows = texts.map((t) => el("div", { class: "img-label" },
       el("input", { type: "checkbox", "aria-label": `Show ${t.text}`, ...(o.hide[t.text] ? {} : { checked: "" }),
         onchange: (e) => { if (e.target.checked) delete o.hide[t.text]; else o.hide[t.text] = true; redraw(); } }),
       el("input", { type: "text", value: o.rename[t.text] ?? t.text, "aria-label": `Text for ${t.text}`,
-        oninput: (e) => { if (e.target.value === t.text) delete o.rename[t.text]; else o.rename[t.text] = e.target.value; redraw(); } })));
+        oninput: (e) => { if (e.target.value === t.text) delete o.rename[t.text]; else o.rename[t.text] = e.target.value; redraw(); } }),
+      t.color ? colorInput(t.color, `Colour of ${t.text}`) : el("span", { class: "img-nocolor" })));
     if (texts.length) {
       groups.push(el("fieldset", {}, el("legend", {}, "Labels on the map"),
         check("labels", "Show labels"),
-        el("p", { class: "img-hint" }, "Untick one to leave it out, or type over its words."),
+        el("p", { class: "img-hint" }, "Untick one to leave it out, type over its words, or change the colour of what it names."),
         el("div", { class: "img-labels" }, labelRows)));
     }
-    const colors = frame.api.colors(frame.frame).slice(0, 16);
-    const swatches = colors.map((c) => el("input", { type: "color", value: o.colors[c.color] || c.color, title: c.color,
-      "aria-label": `Colour ${c.color}`, oninput: (e) => { o.colors[c.color] = e.target.value; redraw(); } }));
-    groups.push(el("fieldset", {}, el("legend", {}, "Colours"),
-      el("p", { class: "img-hint" }, "The map's most used colours. Pick one to change it everywhere it appears, legend included."),
+    const named = new Set(texts.map((t) => t.color).filter(Boolean));
+    const colors = frame.api.colors(frame.frame).filter((c) => !named.has(c.color)).slice(0, 16);
+    const swatches = colors.map((c) => colorInput(c.color, `Colour ${c.color}`));
+    const colourSet = el("fieldset", {}, el("legend", {}, "Colours"),
+      el("p", { class: "img-hint" }, "The map's other most used colours. Pick one to change it everywhere it appears, legend included."),
       el("div", { class: "img-swatches" }, swatches),
       el("button", { type: "button", class: "ss-btn small", onclick: () => {
-        o.colors = {}; colors.forEach((c, k) => { swatches[k].value = c.color; }); redraw();
-      } }, "Reset colours")));
+        o.colors = {}; colorInputs.forEach(([h, x]) => { x.value = h; }); redraw();
+      } }, "Reset colours"));
+    groups.push(colourSet);
+    // a heatmap: its own colour scale (the map says which number each colour stands for)
+    const info = frame.scale && frame.scale.info();
+    if (info) {
+      const sc = o.scale, div = info.neutral !== null;
+      if (!sc.start) Object.assign(sc, div ? { start: "#8c510a", mid: "#f5f3ec", end: "#01665e", useMid: true } : { start: "#fff5eb", mid: "#fd8d3c", end: "#7f2704", useMid: false });
+      const apply = () => {
+        frame.scale.set(sc.on ? makeColorScale(frame.scale.info(), sc) : null);
+        frame.frame = frame.api.frame(frame.canvas);           // the map redrew: draw the picture from the new frame
+        colourSet.hidden = sc.on;
+        redraw();
+      };
+      const pickC = (key, label) => el("label", { class: "img-check" }, el("input", { type: "color", value: sc[key], "aria-label": label,
+        oninput: (e) => { sc[key] = e.target.value; if (sc.on) apply(); } }), label);
+      groups.push(el("fieldset", {}, el("legend", {}, "Colour scale"),
+        el("p", { class: "img-hint" }, `${info.label}: ${fmtNum(Math.min(...info.values))} to ${fmtNum(Math.max(...info.values))}.`),
+        el("label", { class: "img-check" }, el("input", { type: "checkbox", ...(sc.on ? { checked: "" } : {}),
+          onchange: (e) => { sc.on = e.target.checked; apply(); } }), "Use my own colour scale"),
+        el("div", { class: "img-scale-colors" }, pickC("start", "Low"),
+          el("label", { class: "img-check" }, el("input", { type: "checkbox", ...(sc.useMid ? { checked: "" } : {}), "aria-label": "Use a middle colour",
+            onchange: (e) => { sc.useMid = e.target.checked; if (sc.on) apply(); } }),
+            el("input", { type: "color", value: sc.mid, "aria-label": "Middle", oninput: (e) => { sc.mid = e.target.value; if (sc.on) apply(); } }), "Middle"),
+          pickC("end", "High")),
+        field("Spread the colours", el("select", { onchange: (e) => { sc.type = e.target.value; if (sc.on) apply(); } },
+          Object.entries(SCALE_TYPES).map(([k, name]) => el("option", { value: k, ...(k === sc.type ? { selected: "" } : {}) }, name)))),
+        el("p", { class: "img-hint" }, div ? `The middle colour sits at ${fmtNum(info.neutral)} (no difference) on the linear and log scales.`
+          : "Equal groups give each colour the same number of areas; linear and log follow the numbers.")));
+      if (sc.on) apply();
+      editorCleanup = () => frame.scale.set(null);           // the map on screen goes back to its own colours
+    }
   }
   const fileName = `ballmonitor-${card.id.replace(/^map-/, "")}.png`;
   const blob = () => mapImageBlob(card, inner, o, frame);
@@ -1422,6 +1493,7 @@ function openImageEditor(card, inner, layer) {
 function closeImageEditor(layer) {
   const ed = layer.querySelector(".img-editor");
   if (!ed) return false;
+  if (editorCleanup) { try { editorCleanup(); } catch (e) { console.error(e); } editorCleanup = null; }
   ed.remove();
   layer.querySelector(".map-image")?.focus();
   return true;
@@ -1463,7 +1535,8 @@ async function composeMapImage(card, inner, o, frame) {
   const subText = o.sub ?? o.autoSub;
   const subLines = o.showSub && subText.trim() ? wrap(subText, `20px ${TEXT}`, inner_w) : [];
   const noteLines = o.note.trim() ? wrap(o.note, `italic 19px ${TEXT}`, inner_w) : [];
-  const legend = o.legend ? mapLegend(embed) : [];
+  const scaleFn = frame && o.scale && o.scale.on && frame.scale ? makeColorScale(frame.scale.info(), o.scale) : null;
+  const legend = o.legend && !scaleFn ? mapLegend(embed) : [];
   // the legend flows in lines of 17px text; measured first, so the picture is as tall as it needs
   const flow = (draw, top) => {
     g.font = `17px ${TEXT}`; g.textBaseline = "middle";
@@ -1486,7 +1559,24 @@ async function composeMapImage(card, inner, o, frame) {
     return used ? y + 14 - top : 0;
   };
   const top = PAD + titleLines.length * 42 + subLines.length * 28 + noteLines.length * 26 + (titleLines.length + subLines.length + noteLines.length ? 14 : 0);
-  const legendH = Math.min(flow(false, 0), 26 * 5);
+  const legendH = o.legend && scaleFn ? 64 : Math.min(flow(false, 0), 26 * 5);
+  // the custom scale's legend: its name, a bar from low to high (or one block per group) and the numbers under it
+  const scaleLegend = (top) => {
+    const L = scaleFn.legend, barW = Math.min(inner_w, 620), y = top + 26, h = 16, label = frame.scale.info().label;
+    g.textBaseline = "alphabetic"; g.fillStyle = soft; g.font = `600 17px ${TEXT}`; g.fillText(label, PAD, top + 16, inner_w);
+    if (L.bins) for (let k = 0; k < L.bins; k++) { g.fillStyle = L.colorAt(k / (L.bins - 1)); g.fillRect(PAD + k * barW / L.bins, y, barW / L.bins + 0.5, h); }
+    else for (let k = 0; k < 240; k++) { g.fillStyle = L.colorAt(k / 239); g.fillRect(PAD + k * barW / 240, y, barW / 240 + 0.5, h); }
+    g.font = `15px ${TEXT}`; g.fillStyle = soft; g.textBaseline = "top";
+    const tick = (x, v, align) => { g.textAlign = align; g.fillText(fmtNum(v), x, y + h + 4); };
+    if (L.bins) L.edges.forEach((v, k) => { if (k % (L.bins === 10 ? 2 : 1) === 0 || k === L.bins) tick(PAD + k * barW / L.bins, v, k === 0 ? "left" : k === L.bins ? "right" : "center"); });
+    else {
+      tick(PAD, L.lo, "left"); tick(PAD + barW, L.hi, "right");
+      let a = L.lo, b = L.hi;            // the number halfway along the bar (the scale is monotone): bisection
+      for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (L.tOf(m) < 0.5) a = m; else b = m; }
+      tick(PAD + 0.5 * barW, L.mid !== null ? L.mid : (a + b) / 2, "center");
+    }
+    g.textAlign = "left"; g.textBaseline = "alphabetic";
+  };
   const foot = o.credit ? 58 : PAD;
   const fw = frame ? frame.frame.width : map.width, fh = frame ? frame.frame.height : map.height;
   let mapW = inner_w, mapH = Math.round(mapW * fh / fw);
@@ -1518,7 +1608,7 @@ async function composeMapImage(card, inner, o, frame) {
     g.imageSmoothingQuality = "high";
     g.drawImage(map, mapX, mapTop, mapW, mapH);
   }
-  if (legendH) { g.save(); g.beginPath(); g.rect(0, mapTop + mapH + 14, W, legendH); g.clip(); flow(true, mapTop + mapH + 14); g.restore(); }
+  if (legendH) { g.save(); g.beginPath(); g.rect(0, mapTop + mapH + 14, W, legendH); g.clip(); if (scaleFn) scaleLegend(mapTop + mapH + 14); else flow(true, mapTop + mapH + 14); g.restore(); }
   if (o.credit) {
     g.textBaseline = "alphabetic"; g.fillStyle = ink; g.font = `700 20px ${HEAD}`; g.textAlign = "left";
     g.fillText("Ball Monitor", PAD, H - 24);
@@ -1529,8 +1619,16 @@ async function composeMapImage(card, inner, o, frame) {
   return c;
 }
 async function mapImageBlob(card, inner, o, frame = null) {
-  if (frame === null) { const live = mapFrame(inner); frame = live && live.frame && live.frame.state ? live : null; }
-  const c = await composeMapImage(card, inner, o, frame);
+  let undo = null;
+  if (frame === null) {     // outside the editor (the phone's Share): the map redrawn with the editor's scale for the picture
+    const live = mapFrame(inner); frame = live && live.frame && live.frame.state ? live : null;
+    if (frame && frame.scale && o.scale && o.scale.on && frame.scale.info()) {
+      frame.scale.set(makeColorScale(frame.scale.info(), o.scale)); frame.frame = frame.api.frame(frame.canvas);
+      undo = () => frame.scale.set(null);
+    }
+  }
+  let c;
+  try { c = await composeMapImage(card, inner, o, frame); } finally { if (undo) undo(); }
   return new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/png"));
 }
 
