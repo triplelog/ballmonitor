@@ -12,7 +12,7 @@
   --accent-hover: #1d4ed8;
   --accent-light: #eff6ff;
   --accent-text: #ffffff;
-  --ok: #10b981;
+  --ok: #047857;   /* dark enough to read on --ok-bg */
   --ok-bg: #ecfdf5;
   --ok-border: #a7f3d0;
   --changed: #f59e0b;
@@ -2232,3 +2232,10 @@ dialog input {
 .rc-grid td.rc-up { background: var(--accent-light); color: var(--text); font-weight: 600; }
 .rc-grid td.rc-down { background: var(--changed-bg); color: var(--text); font-weight: 600; }
 .rc-grid td.rc-same { color: var(--muted); }
+
+/* phones: the top bar wraps instead of widening the page */
+@media (max-width: 860px) {
+  .topbar, .brand-wrap, .topbar-actions { flex-wrap: wrap; }
+  .topbar-model:empty { display: none; }
+  .quick-select { max-width: 100%; }
+}

@@ -41,9 +41,9 @@ function svg(tag, attrs = {}, ...kids) {
 async function getJSON(path) {
   if (!cache[path]) {
     cache[path] = fetch(path).then((r) => {
-      if (!r.ok) throw new Error(`${path}: ${r.status}`);
+      if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { status: r.status });
       return r.json();
-    });
+    }).catch((e) => { delete cache[path]; throw e; });   // not kept: the next try asks again
   }
   return cache[path];
 }
@@ -117,12 +117,17 @@ async function renderNav(active) {
 // ── the page's own HTML (web/site/<address>/index.html) ─────────────────────────
 // <main data-page="<key>"> says which page's words are on screen. Going to another page fetches
 // that address and swaps its <main> in (its words, its empty slots); then the slots are filled.
+// `drawing` counts the addresses drawn (route): a page still loading when the reader has already gone
+// on to another one stops there instead of drawing over it.
+let drawing = 0;
 async function ensurePage(key) {
   if (app.dataset.page === key) return true;
+  const mine = drawing;
   try {
     const r = await fetch(location.pathname);
     if (!r.ok) throw new Error(`${location.pathname}: ${r.status}`);
     const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+    if (mine !== drawing) return false;
     const main = doc.getElementById("app");
     if (!main) throw new Error(`${location.pathname}: no <main id="app">`);
     if (key === "") homeDescription = metaDescription(doc) || homeDescription;
@@ -132,7 +137,7 @@ async function ensurePage(key) {
     return true;
   } catch (e) {
     console.error(e);
-    location.reload();   // let the browser load it the ordinary way
+    if (mine === drawing) location.reload();   // let the browser load it the ordinary way
     return false;
   }
 }
@@ -163,8 +168,9 @@ function drawWhole(...kids) {
 // The headline, intro and games list are written in web/site/index.html; the forecast pages,
 // tables and charts come from data/site.json.
 async function renderHome() {
+  const mine = drawing;
   const site = await getJSON("/data/site.json");
-  if (!(await ensurePage(""))) return;
+  if (mine !== drawing || !(await ensurePage(""))) return;
   setHead("Ball Monitor", homeDescription, "/");
   // Sport cards before the Games card (web/site/index.html); the "More sports" pages and the
   // charts share one card after it (slot "more"), like pages.home_page.
@@ -177,14 +183,14 @@ async function renderHome() {
     m.updated ? el("span", { class: "ss-chip" }, m.updated) : null));
   fillSlot("models",
     (site.tables || []).length ? cell("ss-p4",
-      el("div", { class: "ss-band" }, "Data tables"),
+      el("h2", { class: "ss-band" }, "Data tables"),
       el("ul", { class: "model-list" }, site.tables.map((t) =>
         el("li", {}, el("a", { class: "model-link", href: `/tables/${t.id}/` },
           el("b", tableSrc(t, "title"), t.title), el("p", tableSrc(t, "summary"), t.summary)))))) : null,
     // a sport with one page is that page's own section: its title is the heading (as pages.home_page)
     ...Object.entries(groups).map(([sport, models]) => models.length === 1
       ? cell(cellClass(sport),
-        el("div", { class: "ss-band", ...pageSrc(models[0].name, "title") }, models[0].title),
+        el("h2", { class: "ss-band", ...pageSrc(models[0].name, "title") }, models[0].title),
         // the page's own list of links (its source file's data-home-links), else one link with its summary
         (models[0].links || []).length
           ? el("ul", { class: "model-list" }, models[0].links.map((k) => el("li", {}, el("a", { class: "model-link", href: k.href },
@@ -193,12 +199,12 @@ async function renderHome() {
             el("p", pageSrc(models[0].name, "summary"), models[0].summary),
             models[0].updated ? el("span", { class: "ss-chip" }, models[0].updated) : null))))
       : cell(cellClass(sport),
-        el("div", { class: "ss-band" }, sport),
+        el("h2", { class: "ss-band" }, sport),
         el("ul", { class: "model-list" }, models.map(modelItem)))),
   );
   const charts = (site.charts || []).length;
   fillSlot("more", more.length || charts ? cell("ss-p2",
-    el("div", { class: "ss-band" }, "More tables and charts"),
+    el("h2", { class: "ss-band" }, "More tables and charts"),
     el("ul", { class: "model-list" }, more.map(modelItem),
       charts ? el("li", {}, el("a", { class: "model-link", href: "/charts/" },
         el("b", pageSrc("charts", "title"), chartsTitle(site)),
@@ -213,10 +219,13 @@ async function renderModel(name, pick) {
     current.pickers[pick.id].go(pick.slug, { scroll: true, remember: true });
     return;
   }
+  const mine = drawing;
   let page;
   try {
     page = await getJSON(`/data/views/${name}.json`);
   } catch (e) {
+    if (mine !== drawing) return;
+    if (e.status !== 404) throw e;   // no connection, say: "didn't load", not "doesn't exist"
     // an old address (e.g. a page that was split in two): data/site.json maps it to the new one
     const redirects = (await getJSON("/data/site.json").catch(() => ({}))).redirects || {};
     const to = (pick && redirects[`${name}/${pick.id}/${pick.slug}`]) || redirects[name];
@@ -224,8 +233,9 @@ async function renderModel(name, pick) {
     notFound("That forecast doesn't exist.");
     return;
   }
-  if (!(await ensurePage(name))) return;
+  if (mine !== drawing || !(await ensurePage(name))) return;
   setHead(page.title, page.summary, `/${name}/`);
+  tableStates.clear();
   const cls = cellClass(page.sport);
   current = { model: name, title: page.title, summary: page.summary, pickers: {},
     // each picker's option slugs: a table cell or bracket name links only to an option that exists
@@ -242,10 +252,27 @@ async function renderModel(name, pick) {
   fillSlot("views", ...page.views.map((v) => renderView(v, cls, false)));
   moveExtras();
   renderNav(name);
-  if (pick && current.pickers[pick.id]) current.pickers[pick.id].go(pick.slug, { scroll: true, remember: true });
-  else window.scrollTo(0, 0);
+  if (pick && current.pickers[pick.id]) {
+    current.pickers[pick.id].go(pick.slug, { scroll: true, remember: true });
+    keepInView(document.getElementById(`v-${pick.id}`), Object.values(current.pickers).map((pk) => pk.ready()));
+  } else window.scrollTo(0, 0);
 }
 let pending = null;
+
+// An address that names a dropdown's option scrolls to that dropdown, but the tables above it are still
+// loading and push it down (Chrome holds the place by itself, Safari doesn't): scroll to it once more
+// when they are in, unless the reader has moved meanwhile.
+function keepInView(target, loads) {
+  const mine = drawing, stop = new AbortController();
+  let moved = false;
+  for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) {
+    window.addEventListener(type, () => { moved = true; stop.abort(); }, { passive: true, signal: stop.signal });
+  }
+  Promise.allSettled(loads).then(() => {
+    stop.abort();
+    if (!moved && mine === drawing) target?.scrollIntoView({ block: "start" });
+  });
+}
 
 // A part of a page file that belongs inside one of the drawn views (e.g. a closed table at the bottom of
 // the class rankings card): <section data-into="v-<view id>"> has its contents moved to the end of that
@@ -305,16 +332,17 @@ function viewShell(v, body, cls, nested) {
   // `show_title: false`: no heading (the title still labels the view for screen readers)
   const head = v.show_title === false ? null
     : nested ? el("h3", { class: "ss-section", ...viewSrc(`${v.id}.title`) }, v.title)
-      : el("div", { class: "ss-band", ...viewSrc(`${v.id}.title`) }, v.title);
+      : el("h2", { class: "ss-band", ...viewSrc(`${v.id}.title`) }, v.title);
   const kids = [head, body].filter(Boolean);
   const label = head ? null : v.title;
   return nested ? el("div", { class: `view view-${v.kind}`, id: `v-${v.id}`, role: label && "region", "aria-label": label }, ...kids)
     : el("section", { class: `ss-cell ${cls} view view-${v.kind}`, id: `v-${v.id}`, "aria-label": label }, ...kids);
 }
 
-function renderView(v, cls, nested) {
+// `family`: which table of a dropdown's options this is ("by_year/Class rankings"), the same for every option
+function renderView(v, cls, nested, family) {
   switch (v.kind) {
-    case "table": return viewShell(v, renderTable(v), cls, nested);
+    case "table": return viewShell(v, renderTable(v, family), cls, nested);
     case "bar": return viewShell(v, renderBars(v), cls, nested);
     case "line": return viewShell(v, renderLine(v), cls, nested);
     case "picker": return renderPicker(v, cls);
@@ -364,8 +392,15 @@ function linkedParts(c, val) {
   return out;
 }
 
-function renderTable(v) {
+// What the reader set on a table inside a dropdown (search, sort, quick filter), kept while the page is
+// open: going from the 2027 class to the 2026 one keeps "SEC", sorted as it was.
+const tableStates = new Map();
+function renderTable(v, family) {
+  const kept = (family && tableStates.get(family)) || {};
   const state = { q: "", sort: v.sort || null, desc: v.sort_desc !== false, all: !v.page_size, qf: null };
+  if (kept.q && v.search) state.q = kept.q;
+  if (kept.sort && v.columns.some((c) => c.key === kept.sort)) Object.assign(state, { sort: kept.sort, desc: kept.desc });
+  if (v.quick_filters && v.quick_filters.values.includes(kept.qf)) state.qf = kept.qf;
   const max = {};
   for (const c of v.columns) {
     if (c.bar) max[c.key] = Math.max(...v.rows.map((r) => (typeof r[c.key] === "number" ? Math.abs(r[c.key]) : 0)), 1e-9);
@@ -377,15 +412,16 @@ function renderTable(v) {
   // the first linked one (team names), else the first text column
   const stickKey = (v.columns.find((c) => c.sticky) || v.columns.find((c) => c.link) || v.columns.find((c) => !numeric(c)) || {}).key;
   const wrap = el("div", { class: "table-wrap" });
-  const search = v.search ? el("input", { class: "search", type: "search", placeholder: "Search…", "aria-label": `Search ${v.title}`,
+  const search = v.search ? el("input", { class: "search", type: "search", placeholder: "Search…", "aria-label": `Search ${v.title}`, value: kept.typed && state.q ? kept.typed : null,
     oninput: (e) => { state.q = e.target.value.trim().toLowerCase(); draw(); } }) : null;
   const more = el("button", { class: "ss-btn more", onclick: () => { state.all = true; draw(); } });
 
   // Columns menu: the reader picks which columns to show (remembered per table in this browser);
   // columns marked `hidden` start off. The name column that stays put can't be hidden.
-  const colsKey = `ballmonitor:cols:${current.model}:${v.id}`;
+  // (a table in a dropdown shares one choice between the options; it used to be one per option)
+  const colsKey = `ballmonitor:cols:${current.model}:${family || v.id}`;
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(colsKey) || "null"); } catch { /* private mode */ }
+  try { saved = JSON.parse(localStorage.getItem(colsKey) || localStorage.getItem(`ballmonitor:cols:${current.model}:${v.id}`) || "null"); } catch { /* private mode */ }
   state.hide = new Set(Array.isArray(saved) ? saved.filter((k) => k !== stickKey) : v.columns.filter((c) => c.hidden).map((c) => c.key));
   const shownCols = () => v.columns.filter((c) => !state.hide.has(c.key));
   const chooser = v.columns.length >= 4 ? el("details", { class: "col-chooser" },
@@ -401,7 +437,7 @@ function renderTable(v) {
   // Quick filters (views.table quick_filters): "All" and one button per value of one column.
   const qf = v.quick_filters;
   const qfButtons = qf ? [null, ...qf.values].map((value) => el("button", { type: "button", class: "ss-btn small",
-    "aria-pressed": value === null ? "true" : "false", "data-value": value ?? "",
+    "aria-pressed": String(value === state.qf), "data-value": value ?? "",
     onclick: (e) => {
       state.qf = value;
       for (const b of e.currentTarget.parentNode.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === e.currentTarget));
@@ -428,6 +464,7 @@ function renderTable(v) {
   }
 
   function draw() {
+    if (family) tableStates.set(family, { q: state.q, typed: search?.value, sort: state.sort, desc: state.desc, qf: state.qf });
     const rs = rows();
     const shown = state.all || state.q || state.qf !== null ? rs : rs.slice(0, v.page_size);
     // each header is a button (keyboard and screen readers can sort); aria-sort says which is sorted
@@ -467,7 +504,7 @@ function renderTable(v) {
     if ((state.q || state.qf !== null) && !rs.length) wrap.append(el("p", { class: "note" }, "No matches."));
   }
   draw();
-  return el("div", {}, quick, (search || chooser) ? el("div", { class: "table-tools" }, search, chooser) : null, wrap, more);
+  return el("div", {}, (quick || search || chooser) ? el("div", { class: "table-tools" }, quick, search, chooser) : null, wrap, more);
 }
 
 // ── apps: interactive tools (static/apps/<name>.js, views.app) ─────────────────
@@ -605,14 +642,23 @@ function renderPicker(v, cls) {
   let tabName = null;   // the tab last picked (options with `tabs`): kept when the option changes
   // An option with `tabs` shows one of its views at a time, picked with a row of tabs.
   function tabbed(o) {
-    const panel = el("div", { class: "tab-panel", role: "tabpanel" });
+    const panel = el("div", { class: "tab-panel", role: "tabpanel", id: `tabs-${v.id}` });
     const start = Math.max(0, o.tabs.indexOf(tabName));
     const buttons = o.tabs.map((name, k) => el("button", { type: "button", class: "ss-btn small", role: "tab",
-      "aria-selected": String(k === start), ...viewSrc(`${o.views[k].id}.tab`),
-      onclick: () => { tabName = name; pick(k); } }, name));
+      "aria-controls": `tabs-${v.id}`, ...viewSrc(`${o.views[k].id}.tab`),
+      onclick: () => { tabName = name; pick(k); },
+      // the usual keys of a row of tabs: Tab goes in and out of it, the arrows move along it
+      onkeydown: (e) => {
+        const to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: o.tabs.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        const b = buttons[(to + buttons.length) % buttons.length];
+        b.click(); b.focus();
+      } }, name));
     function pick(k) {
-      buttons.forEach((b, j) => b.setAttribute("aria-selected", String(j === k)));
-      panel.replaceChildren(renderView(o.views[k], cls, true));
+      buttons.forEach((b, j) => { b.setAttribute("aria-selected", String(j === k)); b.tabIndex = j === k ? 0 : -1; });
+      panel.setAttribute("aria-label", o.tabs[k]);
+      panel.replaceChildren(renderView(o.views[k], cls, true, `${v.id}/${o.tabs[k]}`));
     }
     pick(start);
     return [el("div", { class: "tabs", role: "tablist", "aria-label": v.title }, buttons), panel];
@@ -624,17 +670,24 @@ function renderPicker(v, cls) {
     if (findInput && document.activeElement !== findInput) findInput.value = "";
     const o = v.options[i];
     if (o.src && !o.views.length) {
-      body.replaceChildren(el("p", { class: "loading" }, "Loading…"));
+      // the option on screen stays, dimmed, until the next one is here (the page doesn't jump)
+      if (body.childElementCount && !body.querySelector(":scope > .loading")) body.setAttribute("aria-busy", "true");
+      else body.replaceChildren(el("p", { class: "loading" }, "Loading…"));
       try {
         o.views = (await getJSON(o.src)).views;
       } catch (e) {
-        body.replaceChildren(el("p", {}, "This part of the page didn't load. Try again in a moment."));
         console.error(e);
+        if (select.value !== String(i)) return;
+        body.removeAttribute("aria-busy");
+        body.replaceChildren(el("p", {}, "This part of the page didn't load. "),
+          el("button", { type: "button", class: "ss-btn small", onclick: () => { shown = show(i, remember); } }, "Try again"));
         return;
       }
       if (select.value !== String(i)) return;   // another option was picked meanwhile
     }
-    body.replaceChildren(...(o.tabs && o.tabs.length === o.views.length ? tabbed(o) : o.views.map((w) => renderView(w, cls, true))));
+    body.removeAttribute("aria-busy");
+    body.replaceChildren(...(o.tabs && o.tabs.length === o.views.length ? tabbed(o)
+      : o.views.map((w, k) => renderView(w, cls, true, `${v.id}/${k}`))));
     if (remember && current.model) {
       const path = `/${current.model}/${v.id}/${o.slug || slugify(o.label)}/`;
       history.replaceState(history.state, "", path);
@@ -642,15 +695,16 @@ function renderPicker(v, cls) {
     }
   }
   const fromAddress = pending && pending.id === v.id ? v.options.findIndex((o) => (o.slug || slugify(o.label)) === pending.slug) : -1;
-  show(fromAddress >= 0 ? fromAddress : v.default || 0);
+  let shown = show(fromAddress >= 0 ? fromAddress : v.default || 0);   // settled when that option is on screen
   const slugOf = (o) => o.slug || slugify(o.label);
   current.pickers[v.id] = {
     // show the option with this slug; `remember` puts it in the address bar, `scroll` brings the picker into view
     go(slug, { scroll = false, remember = false } = {}) {
       const i = v.options.findIndex((o) => slugOf(o) === slug);
-      if (i >= 0 && (remember || String(i) !== select.value)) show(i, remember);
+      if (i >= 0 && (remember || String(i) !== select.value)) shown = show(i, remember);
       if (scroll) document.getElementById(`v-${v.id}`)?.scrollIntoView({ block: "start" });
     },
+    ready: () => shown,
     option: () => v.options[+select.value],
     slug: () => slugOf(v.options[+select.value]),
   };
@@ -680,7 +734,7 @@ function renderPicker(v, cls) {
       el("datalist", { id: listId }, v.options.map((o) => el("option", { value: o.label }))));
   }
   return el("section", { class: `ss-cell ${cls} view view-picker`, id: `v-${v.id}` },
-    el("div", { class: "ss-band", ...viewSrc(`${v.id}.title`) }, v.title),
+    el("h2", { class: "ss-band", ...viewSrc(`${v.id}.title`) }, v.title),
     el("div", { class: "pick-row" }, el("label", { class: "pick" }, `${v.label}: `, select), find, copyLink(() => {
       const o = v.options[+select.value];
       return `${location.origin}/${current.model}/${v.id}/${o.slug || slugify(o.label)}/`;
@@ -728,7 +782,9 @@ function exampleExtras(x, t) {
 }
 
 async function renderDataTable(id) {
+  const mine = drawing;
   const site = await getJSON("/data/site.json");
+  if (mine !== drawing) return;
   // /tables/ alone (the template's own address, e.g. in Claude UI's Editor) shows the first table
   const t = (site.tables || []).find((x) => x.id === id) || (id ? null : (site.tables || [])[0]);
   current = { model: null, pickers: {} };
@@ -748,6 +804,13 @@ async function renderDataTable(id) {
       // embed ignores them).
       shownTable = Tabview.mount(host, { server: t.server, backend: t.backend, theme: "light", timing: false,
         hide: TABLE_HIDE, ...t.options, ...options });
+      // the "Loading" line holds the table's room (site.css) until its first rows are in
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (!host.shadowRoot?.querySelector("tbody tr") && ++tries < 50) return;
+        clearInterval(timer);
+        host.querySelector(":scope > .loading")?.remove();
+      }, 200);
     } catch (e) {
       host.replaceChildren(el("p", {}, "The table server isn't responding right now. Please try again in a bit."));
       console.error(e);
@@ -780,7 +843,7 @@ async function renderDataTable(id) {
       el("p", { class: "summary", ...tableSrc(t, "summary") }, t.summary),
       examples, key),
     cell(`${cls} live-cell`, host),
-    t.how ? cell(`${cls} how`, el("div", { class: "ss-band" }, "How this works"), el("p", tableSrc(t, "how"), t.how)) : null);
+    t.how ? cell(`${cls} how`, el("h2", { class: "ss-band" }, "How this works"), el("p", tableSrc(t, "how"), t.how)) : null);
   renderNav(`tables/${t.id}`);
   window.scrollTo(0, 0);
   show({});
@@ -931,6 +994,7 @@ function chartTools(host, t, resetFormulas, getMounted) {
   return { note, bar: el("div", { class: "chart-tools" }, reset, share, download) };
 }
 
+const chartPicture = (t) => el("img", { class: "chart-preview", src: t.preview, alt: t.title, width: 960, height: 720 });
 let chartNav = 0;
 // The charts come from web/charts.toml (data/site.json): a name, an intro and starting formulas for
 // one of the templates. An old address naming a template (/charts/scatter/) opens its first chart.
@@ -980,13 +1044,20 @@ async function renderCharts(slug) {
       console.error(e);
     }
   };
+  // The chart as a ready-made picture (scripts/chart-previews.mjs), on screen until Python has drawn the
+  // real one; not for a link that carries its own formulas, whose chart it isn't.
+  const picture = t.preview && !Object.keys(chartUrlFormulas()).length ? chartPicture(t) : null;
+  if (picture) {
+    const drawn = new MutationObserver(() => { if (host.querySelector(".pse-out img")) { picture.remove(); drawn.disconnect(); } });
+    drawn.observe(host, { childList: true, subtree: true });
+  }
   // readers in data-saver mode always press the button themselves
   const atOnce = (chartDrawn || drewBefore()) && !saveData;
   if (!atOnce) {
     tools.note.hidden = tools.bar.hidden = true;
     host.replaceChildren(el("div", { class: "chart-ask" },
-      el("button", { type: "button", class: "ss-btn", onclick: draw }, "Draw the chart"),
-      el("span", { class: "small" }, "Your first chart loads Python in your browser (a few seconds). After that, charts draw automatically.")));
+      el("button", { type: "button", class: "ss-btn", onclick: draw }, picture ? "Edit this chart" : "Draw the chart"),
+      el("span", { class: "small" }, `${picture ? "Change any of its formulas. " : ""}Your first chart loads Python in your browser (a few seconds). After that, charts draw automatically.`)));
   }
   fillSlot("chart-picks",
     ...Object.entries(groups).map(([g, xs]) => el("div", { class: "chart-group" },
@@ -994,9 +1065,9 @@ async function renderCharts(slug) {
       el("div", { class: "chart-group-buttons" }, ...xs.map((x) => el("a", { class: "ss-btn small", href: `/charts/${x.id}/`, ...chartSrc(x, "title"),
         ...(x === t ? { "aria-current": "page" } : {}) }, x.title))))));
   fillSlot("chart",
-    el("div", { class: "ss-band", ...chartSrc(t, "title") }, t.title),
+    el("h2", { class: "ss-band", ...chartSrc(t, "title") }, t.title),
     el("p", { class: "chart-intro", ...chartSrc(t, "intro") }, t.intro),
-    tools.note, host, tools.bar, columns);
+    tools.note, picture, host, tools.bar, columns);
   renderNav("charts");
   if (!wasCharts || !slug) window.scrollTo(0, 0);
   if (atOnce) await draw();
@@ -1021,12 +1092,12 @@ function setHead(title, description, path) {
 
 function notFound(message) {
   setHead("Page not found", null, location.pathname);
-  drawWhole(cell("ss-p2", el("div", { class: "ss-band" }, "Page not found"),
+  drawWhole(cell("ss-p2", el("h2", { class: "ss-band" }, "Page not found"),
     el("p", {}, `${message} `, el("a", { href: "/" }, "See everything"))));
 }
 
 function failed(e) {
-  drawWhole(cell("ss-p2", el("div", { class: "ss-band" }, "Something went wrong"),
+  drawWhole(cell("ss-p2", el("h2", { class: "ss-band" }, "Something went wrong"),
     el("p", {}, `This page didn't load (${e.message}). Try again in a moment, or `, el("a", { href: "/" }, "go to the home page"), ".")));
   console.error(e);
 }
@@ -1037,6 +1108,7 @@ const parts = (path) => path.split("/").filter(Boolean).map(decodeURIComponent);
 
 let routedPath = null;   // the address last drawn (a change of only the # part draws nothing)
 function route() {
+  const mine = ++drawing;
   routedPath = location.pathname + location.search;
   hideMaps(false);   // a map opened over the page doesn't stay over the next one
   const p = parts(location.pathname);
@@ -1048,7 +1120,7 @@ function route() {
   // /<page>/map/<slug>/: the page, with that map open over it (openMapHere)
   if (p.length === 3 && p[1] === "map") {
     return renderModel(p[0], null).then(() => {
-      if (openMapHere() || !current.model) return;
+      if (mine !== drawing || openMapHere() || !current.model) return;
       history.replaceState(null, "", `/${current.model}/`);   // no such map (any more): the page itself
       routedPath = location.pathname + location.search;
     }).catch(failed);
@@ -1139,7 +1211,9 @@ function mapLayer(card, state) {
   const sheet = !!navigator.share && matchMedia("(pointer: coarse)").matches;
   const layer = el("div", { class: "map-full", role: "dialog", "aria-modal": "true", "aria-label": title, hidden: "" },
     el("div", { class: "map-bar" }, el("b", { class: "map-name" }, title),
-      el("button", { class: "ss-btn map-image", type: "button", onclick: () => openImageEditor(card, inner, layer) }, "Save image"),
+      el("button", { class: "ss-btn map-image", type: "button", onclick: () =>
+        // (a map still loading has nothing to draw yet: the editor opens when it has)
+        mapReady(inner).then(() => { if (!layer.hidden && !layer.querySelector(".img-editor")) openImageEditor(card, inner, layer); }).catch(mapFailed) }, "Save image"),
       sheet ? el("button", { class: "ss-btn", type: "button", onclick: () => shareMap(card, inner, url()).catch(mapFailed) }, "Share")
         : el("button", { class: "ss-btn", type: "button", onclick: () => copyMapLink(url()) }, "Copy link"),
       el("button", { class: "ss-btn map-close", type: "button", onclick: () => closeMap() }, "Close ✕")),
@@ -1201,19 +1275,21 @@ function openMapHere() {
   if (location.hash === "#image") {
     history.replaceState(history.state, "", location.pathname + location.search);   // once, not on every Back
     const layer = mapLayers.get(card.id), inner = layer.querySelector("iframe");
-    mapReady(inner).then(() => { if (!layer.hidden) openImageEditor(card, inner, layer); }).catch(mapFailed);
+    mapReady(inner, 150).then(() => { if (!layer.hidden) openImageEditor(card, inner, layer); }).catch(mapFailed);
   }
   return true;
 }
 // a map page loaded and drawn with the choices from the address (its first frame recorded)
-function mapReady(inner) {
+function mapReady(inner, wait = 0) {
   return new Promise((done) => {
     const drawn = () => {
       const live = mapFrame(inner);
-      if (live && live.frame && live.frame.state) setTimeout(done, 150);   // the choices from the address redraw it once more
+      if (live && live.frame && live.frame.state) setTimeout(done, wait);   // the choices from the address redraw it once more
       else setTimeout(drawn, 100);
     };
-    if (inner.contentDocument && inner.contentDocument.readyState === "complete" && inner.contentWindow.BMMapFrame) drawn();
+    const here = inner.contentDocument;
+    if (here && here.readyState === "complete" && inner.contentWindow.BMMapFrame) drawn();
+    else if (here && here.readyState === "complete" && here.querySelector("[data-embed]")) done();   // a map page without lib/hidpi.js
     else inner.addEventListener("load", drawn, { once: true });
   });
 }
@@ -1278,6 +1354,7 @@ function mapChoices(embed) {
     if (n.closest(".cv-wrap") || !shown(n)) continue;
     let text = "";
     if (n.tagName === "SELECT") text = n.selectedOptions[0]?.textContent || "";
+    if (/\(published view\)/.test(text)) continue;   // "As the buttons say (published view)": means nothing under a picture
     else if (n.type === "range") text = (n.id && embed.querySelector(`label[for="${CSS.escape(n.id)}"]`)?.textContent) || n.getAttribute("aria-valuetext") || "";
     else if (n.tagName === "INPUT") text = n.value;
     else if (/\b(t?chip)\b/.test(n.className) && !/^data-c?multi$/.test([...n.attributes].map((a) => a.name).find((k) => /multi/.test(k)) || "")) text = n.textContent;
@@ -1381,8 +1458,12 @@ function openImageEditor(card, inner, layer) {
   const field = (label, ...kids) => el("label", { class: "img-field" }, el("span", {}, label), ...kids);
   const check = (key, label) => el("label", { class: "img-check" },
     el("input", { type: "checkbox", ...(o[key] ? { checked: "" } : {}), onchange: (e) => { o[key] = e.target.checked; redraw(); } }), label);
-  const text = (key, placeholder, multi) => el(multi ? "textarea" : "input", { ...(multi ? { rows: 2 } : { type: "text" }), placeholder,
-    value: o[key] ?? "", oninput: (e) => { o[key] = e.target.value; redraw(); } });
+  const text = (key, placeholder, multi) => {
+    const n = el(multi ? "textarea" : "input", { ...(multi ? { rows: 2 } : { type: "text" }), placeholder,
+      oninput: (e) => { o[key] = e.target.value; redraw(); } });
+    n.value = o[key] ?? "";   // the property: a <textarea> has no value attribute (its note came back empty)
+    return n;
+  };
   const size = el("select", { onchange: (e) => { o.size = e.target.value; redraw(); } },
     Object.entries(IMAGE_SIZES).map(([k, [name]]) => el("option", { value: k, ...(k === o.size ? { selected: "" } : {}) }, name)));
   const sub = el("input", { type: "text", value: o.sub ?? o.autoSub, oninput: (e) => { o.sub = e.target.value; redraw(); } });
@@ -1412,22 +1493,22 @@ function openImageEditor(card, inner, layer) {
         onchange: (e) => { if (e.target.checked) delete o.hide[t.text]; else o.hide[t.text] = true; redraw(); } }),
       el("input", { type: "text", value: o.rename[t.text] ?? t.text, "aria-label": `Text for ${t.text}`,
         oninput: (e) => { if (e.target.value === t.text) delete o.rename[t.text]; else o.rename[t.text] = e.target.value; redraw(); } }),
-      t.color ? colorInput(t.color, `Colour of ${t.text}`) : el("span", { class: "img-nocolor" })));
+      t.color ? colorInput(t.color, `Color of ${t.text}`) : el("span", { class: "img-nocolor" })));
     if (texts.length) {
       groups.push(el("fieldset", {}, el("legend", {}, "Labels on the map"),
         check("labels", "Show labels"),
-        el("p", { class: "img-hint" }, "Untick one to leave it out, type over its words, or change the colour of what it names."),
+        el("p", { class: "img-hint" }, "Untick one to leave it out, type over its words, or change the color of what it names."),
         el("div", { class: "img-labels" }, labelRows)));
     }
     const named = new Set(texts.map((t) => t.color).filter(Boolean));
     const colors = frame.api.colors(frame.frame).filter((c) => !named.has(c.color)).slice(0, 16);
-    const swatches = colors.map((c) => colorInput(c.color, `Colour ${c.color}`));
-    const colourSet = el("fieldset", {}, el("legend", {}, "Colours"),
-      el("p", { class: "img-hint" }, "The map's other most used colours. Pick one to change it everywhere it appears, legend included."),
+    const swatches = colors.map((c) => colorInput(c.color, `Color ${c.color}`));
+    const colourSet = el("fieldset", {}, el("legend", {}, "Colors"),
+      el("p", { class: "img-hint" }, "The map's other most used colors. Pick one to change it everywhere it appears, legend included."),
       el("div", { class: "img-swatches" }, swatches),
       el("button", { type: "button", class: "ss-btn small", onclick: () => {
         o.colors = {}; colorInputs.forEach(([h, x]) => { x.value = h; }); redraw();
-      } }, "Reset colours"));
+      } }, "Reset colors"));
     groups.push(colourSet);
     // a heatmap: its own colour scale (the map says which number each colour stands for)
     const info = frame.scale && frame.scale.info();
@@ -1442,19 +1523,19 @@ function openImageEditor(card, inner, layer) {
       };
       const pickC = (key, label) => el("label", { class: "img-check" }, el("input", { type: "color", value: sc[key], "aria-label": label,
         oninput: (e) => { sc[key] = e.target.value; if (sc.on) apply(); } }), label);
-      groups.push(el("fieldset", {}, el("legend", {}, "Colour scale"),
+      groups.push(el("fieldset", {}, el("legend", {}, "Color scale"),
         el("p", { class: "img-hint" }, `${info.label}: ${fmtNum(Math.min(...info.values))} to ${fmtNum(Math.max(...info.values))}.`),
         el("label", { class: "img-check" }, el("input", { type: "checkbox", ...(sc.on ? { checked: "" } : {}),
-          onchange: (e) => { sc.on = e.target.checked; apply(); } }), "Use my own colour scale"),
+          onchange: (e) => { sc.on = e.target.checked; apply(); } }), "Use my own color scale"),
         el("div", { class: "img-scale-colors" }, pickC("start", "Low"),
-          el("label", { class: "img-check" }, el("input", { type: "checkbox", ...(sc.useMid ? { checked: "" } : {}), "aria-label": "Use a middle colour",
+          el("label", { class: "img-check" }, el("input", { type: "checkbox", ...(sc.useMid ? { checked: "" } : {}), "aria-label": "Use a middle color",
             onchange: (e) => { sc.useMid = e.target.checked; if (sc.on) apply(); } }),
             el("input", { type: "color", value: sc.mid, "aria-label": "Middle", oninput: (e) => { sc.mid = e.target.value; if (sc.on) apply(); } }), "Middle"),
           pickC("end", "High")),
-        field("Spread the colours", el("select", { onchange: (e) => { sc.type = e.target.value; if (sc.on) apply(); } },
+        field("Spread the colors", el("select", { onchange: (e) => { sc.type = e.target.value; if (sc.on) apply(); } },
           Object.entries(SCALE_TYPES).map(([k, name]) => el("option", { value: k, ...(k === sc.type ? { selected: "" } : {}) }, name)))),
-        el("p", { class: "img-hint" }, div ? `The middle colour sits at ${fmtNum(info.neutral)} (no difference) on the linear and log scales.`
-          : "Equal groups give each colour the same number of areas; linear and log follow the numbers.")));
+        el("p", { class: "img-hint" }, div ? `The middle color sits at ${fmtNum(info.neutral)} (no difference) on the linear and log scales.`
+          : "Equal groups give each color the same number of areas; linear and log follow the numbers.")));
       if (sc.on) apply();
       editorCleanup = () => frame.scale.set(null);           // the map on screen goes back to its own colours
     }
@@ -1651,7 +1732,7 @@ window.addEventListener("popstate", (e) => {
   if (app.hasAttribute("data-static") || !drawnHere(new URL(location.href))) { location.reload(); return; }
   const p = parts(location.pathname);
   if (p[p.length - 1] === "index.html") p.pop();
-  if (samePage(p, e.state)) { routedPath = location.pathname + location.search; focusAfter(null, true); return; }
+  if (samePage(p, e.state)) { drawing++; routedPath = location.pathname + location.search; focusAfter(null, true); return; }
   const saved = e.state;
   focusAfter(Promise.resolve(route()).then(() => {
     if (saved && typeof saved.scroll === "number") window.scrollTo(0, saved.scroll);
@@ -1674,7 +1755,8 @@ const EDITOR = !!document.querySelector("[data-cui]");
 let siteData = null;
 const sitePromise = getJSON("/data/site.json").then((s) => { siteData = s; SPORT_CELL = s.cells || {}; return s; });
 getJSON("/data/manifest.json").then((m) => {
-  for (const n of document.querySelectorAll(".built")) n.textContent = `Updated ${m.build_date}.`;
+  const day = new Date(m.build_time).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  for (const n of document.querySelectorAll(".built")) { n.textContent = `Updated ${day}.`; n.title = m.build_date; }
 }).catch(() => {});
 if (fromHash() && app.hasAttribute("data-static")) location.reload();
 sitePromise.catch(() => {}).finally(route);

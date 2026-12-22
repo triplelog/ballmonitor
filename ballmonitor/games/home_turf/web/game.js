@@ -265,6 +265,8 @@
   function modal(kids, opts = {}) {
     dismissible = opts.dismiss !== false;
     $("#modal-box").replaceChildren(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
+    const title = $("#modal-box").querySelector("h2");
+    if (title) title.id = "modal-title";   // the dialog's name (aria-labelledby)
     $("#modal").classList.remove("hidden");
     const first = $("#modal-box").querySelector("button, input, select");
     if (first) first.focus();

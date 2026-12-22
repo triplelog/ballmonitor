@@ -17,6 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ball Monitor — sports numbers, charts, and games">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -39,7 +40,7 @@
     <!-- shell:sidebar -->
     <aside class="ss-sidebar">
       <section class="ss-cell ss-p1 ss-navcell">
-        <a class="ss-logo" href="/"><img src="/static/logo.png" alt="Ball Monitor" width="870" height="147"></a>
+        <a class="ss-logo" href="/"><img src="/static/logo.webp" alt="Ball Monitor" width="660" height="112"></a>
         <button class="ss-btn ss-menu-btn" type="button" aria-controls="site-nav">Menu</button>
         <nav class="ss-nav" id="site-nav" aria-label="Pages">
           <a href="/" data-route="">Home</a>
@@ -114,14 +115,13 @@
       </section>
       <!-- the tables, charts and dropdowns (from data/views/ncaaf_recruiting.json) -->
       <div class="slot" data-slot="views"><section class="ss-cell ss-p1"><p class="loading">Loading the numbers…</p></section></div>
-      <!-- The recruiting maps: the interactive maps of two blog posts (blog.triplelog.com), copied into
-           static/recruiting-maps/ by scripts/sync-recruiting-maps.sh (which also makes the preview images,
+      <!-- The recruiting maps: the interactive maps of two blog posts (blog.triplelog.com), written into
+           static/recruiting-maps/ by the blog's embed build (which also makes the preview images,
            static/map-previews/). One card per map: a title, a picture of the map, two or three sentences on
            what it shows and how to use it, and a button; the picture and the button open the map over the
-           whole page (site.js). Then the posts' tables. The words are yours; the numbers in the two tables
-           are the posts'. -->
+           whole page (site.js). The words are yours. -->
       <section class="ss-cell ss-p3 maps-intro" id="maps">
-        <div class="ss-band">Recruiting maps</div>
+        <h2 class="ss-band">Recruiting maps</h2>
         <p>
           <!-- claude-ui:begin maps-intro -->
           Eight maps of where college football players come from and where they sign, built from more than a decade of FBS commitments. Each one splits the United States into 171 cells. Open a map to explore it: hover over or tap an area to see its numbers, save it as an image, or copy a link that opens it just as you left it.
@@ -136,11 +136,11 @@
       <!-- the map cards: side by side where there is room (site.css .map-grid) -->
       <div class="map-grid">
       <section class="ss-cell ss-p4 map-card" id="map-home-bases">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-home-bases-title -->
           Who leads each area
           <!-- claude-ui:end map-home-bases-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/college-football-recruiting-geography-maps/home-bases.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/home-bases.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-home-bases -->
@@ -150,11 +150,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/college-football-recruiting-geography-maps/home-bases.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p4 map-card" id="map-single-school">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-single-school-title -->
           One program's territory
           <!-- claude-ui:end map-single-school-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/college-football-recruiting-geography-maps/single-school.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/single-school.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-single-school -->
@@ -164,11 +164,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/college-football-recruiting-geography-maps/single-school.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p4 map-card" id="map-head-to-head">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-head-to-head-title -->
           Head-to-head rivalries
           <!-- claude-ui:end map-head-to-head-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/college-football-recruiting-geography-maps/head-to-head.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/head-to-head.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-head-to-head -->
@@ -178,11 +178,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/college-football-recruiting-geography-maps/head-to-head.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p4 map-card" id="map-conferences">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-conferences-title -->
           Conference territory
           <!-- claude-ui:end map-conferences-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/college-football-recruiting-geography-maps/conferences.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/conferences.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-conferences -->
@@ -192,11 +192,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/college-football-recruiting-geography-maps/conferences.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p2 map-card" id="map-talent-hotbeds">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-talent-hotbeds-title -->
           Where the talent grows up
           <!-- claude-ui:end map-talent-hotbeds-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/where-college-football-recruits-come-from/talent-hotbeds.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/talent-hotbeds.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-talent-hotbeds -->
@@ -206,11 +206,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/where-college-football-recruits-come-from/talent-hotbeds.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p2 map-card" id="map-local-radius">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-local-radius-title -->
           How far a school has to reach
           <!-- claude-ui:end map-local-radius-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/where-college-football-recruits-come-from/monopoly-radius.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/monopoly-radius.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-local-radius -->
@@ -220,11 +220,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/where-college-football-recruits-come-from/monopoly-radius.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p2 map-card" id="map-expected-blue-chips">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-expected-blue-chips-title -->
           Where a program should find its blue-chips
           <!-- claude-ui:end map-expected-blue-chips-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/where-college-football-recruits-come-from/required-prestige.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/required-prestige.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-expected-blue-chips -->
@@ -234,11 +234,11 @@
         <a class="ss-btn map-open" href="/static/recruiting-maps/where-college-football-recruits-come-from/required-prestige.html">Open the map ⤢</a>
       </section>
       <section class="ss-cell ss-p2 map-card" id="map-draft-picks">
-        <div class="ss-band">
+        <h2 class="ss-band">
           <!-- claude-ui:begin map-draft-picks-title -->
           Where NFL draft picks grew up
           <!-- claude-ui:end map-draft-picks-title -->
-        </div>
+        </h2>
         <a class="map-open map-preview" href="/static/recruiting-maps/where-college-football-recruits-come-from/nfl-draft-origins.html" tabindex="-1" aria-hidden="true"><img src="/static/map-previews/nfl-draft-origins.webp" alt="" width="640" height="390" loading="lazy"></a>
         <p>
           <!-- claude-ui:begin map-draft-picks -->
@@ -285,7 +285,7 @@
         </details>
       </section>
       <section class="ss-cell ss-p1 how" hidden>
-        <div class="ss-band">How this works</div>
+        <h2 class="ss-band">How this works</h2>
         <p data-text="how">
           <!-- claude-ui:begin how -->
           Instead of relying on star ratings, we look at which coaches wanted each player. A recruit's score adds up the strength of the 10 strongest programs that offered him a scholarship and didn't land him, so a longer list of weaker offers adds nothing. Program strength is solved across every recruiting battle in the class at the same time. Offer lists come from On3 (and can be incomplete for lower-rated players). We show On3's consensus industry rank alongside ours for comparison. These cover high school recruiting classes only, not transfer portal additions.

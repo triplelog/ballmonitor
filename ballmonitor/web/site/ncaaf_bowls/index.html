@@ -17,6 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ball Monitor — sports numbers, charts, and games">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -39,7 +40,7 @@
     <!-- shell:sidebar -->
     <aside class="ss-sidebar">
       <section class="ss-cell ss-p1 ss-navcell">
-        <a class="ss-logo" href="/"><img src="/static/logo.png" alt="Ball Monitor" width="870" height="147"></a>
+        <a class="ss-logo" href="/"><img src="/static/logo.webp" alt="Ball Monitor" width="660" height="112"></a>
         <button class="ss-btn ss-menu-btn" type="button" aria-controls="site-nav">Menu</button>
         <nav class="ss-nav" id="site-nav" aria-label="Pages">
           <a href="/" data-route="">Home</a>
@@ -82,7 +83,7 @@
       <!-- the tables, charts and dropdowns (from data/views/ncaaf_bowls.json) -->
       <div class="slot" data-slot="views"><section class="ss-cell ss-p1"><p class="loading">Loading the numbers…</p></section></div>
       <section class="ss-cell ss-p1 how" hidden>
-        <div class="ss-band">How this works</div>
+        <h2 class="ss-band">How this works</h2>
         <p data-text="how">
           <!-- claude-ui:begin how -->
           We simulate the rest of the season thousands of times using ESPN's FPI team ratings and the remaining schedule. In each simulation, we crown the conference champions, pick the 12-team playoff the way the committee has in past seasons, and fill every bowl by its tie-ins. A team's odds are simply how often each outcome happens.

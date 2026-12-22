@@ -81,7 +81,9 @@ ballmonitor preview [--rebuild]                     # public site from its sourc
 python -m ballmonitor.web.pages sync                # copy index.html's sidebar/footer/head blocks to every page
 ballmonitor views ncaaf_bowls [--out x.json]       # build + check one model's public page
 ballmonitor tables [--check]                        # live data tables (web/tables.toml); --check asks their servers
-python -m ballmonitor.data_tables.build [--only nba]  # CSVs for the QB / NBA / WNBA data tables (raw/ + csv/ gitignored)
+python -m ballmonitor.data_tables.build [--only nfl_qb]  # CSVs for the QB / NBA / WNBA data tables (raw/ + csv/ gitignored; a season still being played is downloaded again)
+python -m ballmonitor.data_tables.update_qb [--dry-run | --rollback | --install]  # the live QB table: a macOS job runs it every Wednesday (data_tables/README.md)
+node scripts/chart-previews.mjs                     # the baseball charts' pictures: run after changing a chart, its template or its data
 ballmonitor update-and-build [--models ncaaf_bowls]  # fetch the models that are due ([fetch]), rebuild the whole site
 ballmonitor fetch mlb_bullpen [--offline]          # download/rebuild a model's data
 ballmonitor export-replay --game 401858275 --out x.mp4   # cfb_replay → vertical MP4 (needs `pip install -e '.[video]'` + ffmpeg)
@@ -199,13 +201,22 @@ pytest ballmonitor/models/race_time                # one model
 - **Page weight:** a page whose JSON is over 150 KB (`builder.SPLIT_BYTES`) has each top-level picker
   option's views written to `data/views/<address>/<picker>/<slug>.json` (`src` on the option); `site.js`
   fetches one when it's shown. `builder.load_page` reads a split page back whole (tests).
+- **Loading without jumps** (2026-12-21): each built page preloads the data files `site.js` asks for first
+  (`pages.first_data`: site.json, the page's JSON and the options its dropdowns open on); the cells written before
+  the script runs are `prewritten` and keep a screen's height (`site.css`), and a dropdown keeps the last option on
+  screen, dimmed, while the next one loads. A table inside a dropdown keeps its search, sort, quick filter and columns
+  from one option to the next (`tableStates`, by "<picker>/<tab>"). Card headings are `<h2 class="ss-band">`. Until the
+  web fonts arrive the text is in Arial scaled to their widths (`fonts.css`, the "Fallback" faces), so rows don't rewrap.
+  27K's `index.html` (source and `dist/`) holds the top of its menu, on screen while the game loads; preloading its ~50
+  modules was measured (2026-12-21) and only delayed that.
 - **Data files for an app:** a site.py may define `files(model) -> {relative path: bytes}`; the build writes them to
   `data/files/<model>/` and the page's app fetches only what it shows (e.g. `baseball_birthplaces`: one decade's grid PNGs
   and players JSON at a time).
 - **Head and assets:** every page shares `static/share.png` (1200×630; source `web/share-card.html`, render
   it with headless Chrome) as its link-preview image; the games' copied pages get the same tags at build
   time (`GAME_META`, their sources untouched). Logo and icons come from `~/Desktop/portfolio/branding/final/ballmonitor/`
-  (apply-branding skill; don't edit the copies): `static/logo.png` in the sidebar and 404, `favicon.ico`/`.svg` +
+  (apply-branding skill; don't edit the copies): `static/logo.webp` in the sidebar (a 660 px copy of `logo.png`, a quarter of its
+  size: make it again when `logo.png` changes, `tests/test_pages.py` checks they match), `static/logo.png` in the 404, `favicon.ico`/`.svg` +
   `apple-touch-icon.png` in `static/`, copied to the dist root (`ROOT_ICONS`) and added to Triple Play/Lineup at
   build time (27K keeps its own icon). Fonts are self-hosted (`static/fonts.css` + `static/fonts/`,
   Latin + Latin Extended, OFL), no Google Fonts. `/static/*.css|js` links in the built pages carry
@@ -246,7 +257,9 @@ pytest ballmonitor/models/race_time                # one model
   fill a matplotlib program that runs in their
   browser (Pyodide, from jsDelivr on the first run, a few seconds). `tests/test_charts.py` checks every
   listed template has its data and its title/axis slots. Which charts the page offers is `web/charts.toml` (`web/charts.py`): a
-  plain name, an intro and starting formulas per chart, so one template gives several charts; grouped
+  plain name, an intro and starting formulas per chart, so one template gives several charts; each has a ready-made picture
+  (`static/chart-previews/`, drawn by `scripts/chart-previews.mjs`; `charts.pictures` leaves out one that is out of date), on
+  screen until Python has drawn the real chart, and used as the chart's link preview; grouped
   buttons at `/charts/<id>/`; checked by `tests/test_chart_pages.py`; on Claude UI's Content page. MathZetta's home links this page (mathzetta-sites'
   registry, `external`).
 - **Recruiting maps** (cards on `/ncaaf_recruiting/`, under the tables): the interactive maps of the two recruiting

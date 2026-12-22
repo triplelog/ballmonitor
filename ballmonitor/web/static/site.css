@@ -10,6 +10,9 @@
   --c4: #5a2a7a;
   --c5: #7a5200;
   --c6: #333;
+  /* Shioh's font lists with the look-alikes of static/fonts.css second */
+  --ss-font-head: 'Montserrat', 'Montserrat Fallback', 'Open Sans', system-ui, sans-serif;
+  --ss-font-body: 'Open Sans', 'Open Sans Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 
 /* The raspberry cell is too dark for the muted grey (3.9:1) and the red kicker; use full ink there. */
@@ -136,6 +139,11 @@ html.map-open { overflow: hidden; }
 /* ---------- pickers ---------- */
 .pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
 .pick { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+/* on a phone the dropdown takes the room beside the button; where the row breaks doesn't depend on the font's widths */
+@media (max-width: 480px) {
+  .pick-row > .pick { flex: 1 1 14rem; min-width: 0; }
+  .pick-row > .pick > select { flex: 1 1 0; min-width: 0; }
+}
 .ss-cell select { max-width: 100%; }
 
 /* ---------- tables ---------- */
@@ -235,6 +243,7 @@ th.stick, td.stick {
 .column-key dd { margin: 0; }
 .live-cell { padding: 0.5rem; }
 .live-table { --tv-max-height: 75vh; min-height: 200px; }
+.live-table:has(> .loading) { min-height: 75vh; }   /* until the first rows are in (site.js takes the line away) */
 /* the baseball charts (/charts/): pyslots' form on a white surface (Shioh: editors go on white),
    the cell's band and intro replace the form's own heading and its developer description, and flex
    ordering puts the drawn chart at the top with its editable formulas underneath */
@@ -266,7 +275,7 @@ th.stick, td.stick {
 
 /* ---------- table tools: search + Columns menu ---------- */
 .table-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.8rem; margin: 0 0 0.7rem; }
-.table-tools .search { margin: 0; }
+.table-tools .search, .table-tools .quick-filters { margin: 0; }
 .col-chooser { position: relative; }
 .col-chooser summary { cursor: pointer; list-style: none; padding: 0.4rem 0.8rem; background: #fff; border: var(--ss-chip-border); border-radius: var(--ss-radius-sm); font-weight: 600; font-size: 0.9rem; }
 .col-chooser summary::-webkit-details-marker { display: none; }
@@ -387,6 +396,22 @@ h1[tabindex="-1"]:focus { outline: none; }
   .ss-shell { grid-template-columns: minmax(0, 1fr); }
 }
 .live-chart img { max-width: 100%; }
+
+/* ---------- a steady page while the numbers load (2026-12-21) ----------
+   The cells the build writes (web/pages.py `prewritten`) and a dropdown's "Loading…" keep a screen's height,
+   so the cards under them don't jump up and then down again; an option being fetched leaves the last one
+   on screen, dimmed. */
+.ss-js .prewritten:first-child, .picked > .loading { min-height: 100vh; }
+.picked[aria-busy="true"] { opacity: 0.5; transition: opacity 0.15s 0.1s; }
+/* the chart as a picture (static/chart-previews/) until Python has drawn it, framed like the drawn one */
+.chart-preview { display: block; box-sizing: border-box; width: 100%; height: auto; margin: 0 0 0.6rem; padding: 0.6rem 0.9rem;
+  background: #fff; border: 1px solid var(--ss-border); border-radius: var(--ss-radius-sm); }
+/* phones: the sidebar's description cell is hidden, but the home page's <h1> is in it: keep it for screen
+   readers and search engines (which read the phone page) */
+@media (max-width: 860px) {
+  .side-about:has(h1) { display: block; position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip-path: inset(50%); }
+}
 
 /* "On this page": a line of links to a long page's sections, under its headline */
 .jump-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; margin: 0.6rem 0 0; font-size: 0.9rem; }

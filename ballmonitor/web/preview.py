@@ -96,7 +96,8 @@ def handler(preview: Preview) -> type[SimpleHTTPRequestHandler]:
                 source = pages.source_file(path)
                 if source:
                     master = pages.address_file("").read_text(encoding="utf-8")
-                    text = pages.with_shared(source.read_text(encoding="utf-8"), master)
+                    text = pages.with_shared(source.read_text(encoding="utf-8"), master,
+                                             home=source == pages.address_file(""))
                     return self._file(source, body=text.encode("utf-8"))
             if not preview.built:
                 if not preview.building and not preview.error:

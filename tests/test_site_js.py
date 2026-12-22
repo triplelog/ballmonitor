@@ -114,3 +114,28 @@ console.log(JSON.stringify({ parsed: chartUrlFormulas(), url1 }));
     assert got["parsed"] == {"x": "BB"}
     assert got["url1"] == "https://ballmonitor.com/charts/power-average/?x=BB+%2F+AB"
 
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_failed_request_is_asked_again():
+    """getJSON kept a failed request for good, so "Try again in a moment" never could."""
+    js = "const cache = {};\n" + SITE_JS[SITE_JS.index("async function getJSON("):SITE_JS.index("// ── number formatting")] + """
+let n = 0;
+globalThis.fetch = async () => (++n === 1 ? { ok: false, status: 503 } : { ok: true, json: async () => ({ n }) });
+(async () => {
+  const first = await getJSON("/x.json").catch((e) => e.status);
+  console.log(JSON.stringify([first, await getJSON("/x.json"), await getJSON("/x.json"), n]));
+})();
+"""
+    got = json.loads(subprocess.run([NODE, "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert got == [503, {"n": 2}, {"n": 2}, 2]   # asked again after the failure, then kept
+
+
+def test_only_the_newest_page_draws_and_tables_keep_their_filter():
+    route = SITE_JS[SITE_JS.index("function route("):]
+    assert "const mine = ++drawing;" in route[:200]
+    for name in ("renderHome", "renderModel", "renderDataTable"):
+        body = SITE_JS[SITE_JS.index(f"async function {name}("):]
+        assert "const mine = drawing;" in body[:900] and "mine !== drawing" in body[:1200], name
+    # a table in a dropdown's options is one family across the options (2027's and 2026's class rankings)
+    assert "renderView(o.views[k], cls, true, `${v.id}/${o.tabs[k]}`)" in SITE_JS
+    assert 'el("div", { class: "ss-band"' not in SITE_JS   # card headings are <h2>

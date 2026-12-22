@@ -17,6 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ball Monitor — sports numbers, charts, and games">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -39,7 +40,7 @@
     <!-- shell:sidebar -->
     <aside class="ss-sidebar">
       <section class="ss-cell ss-p1 ss-navcell">
-        <a class="ss-logo" href="/"><img src="/static/logo.png" alt="Ball Monitor" width="870" height="147"></a>
+        <a class="ss-logo" href="/"><img src="/static/logo.webp" alt="Ball Monitor" width="660" height="112"></a>
         <button class="ss-btn ss-menu-btn" type="button" aria-controls="site-nav">Menu</button>
         <nav class="ss-nav" id="site-nav" aria-label="Pages">
           <a href="/" data-route="">Home</a>
@@ -81,7 +82,7 @@
       <!-- the tables, charts and dropdowns (from data/views/lichess_rating.json) -->
       <div class="slot" data-slot="views"><section class="ss-cell ss-p1"><p class="loading">Loading the numbers…</p></section></div>
       <section class="ss-cell ss-p1 how">
-        <div class="ss-band">How this works</div>
+        <h2 class="ss-band">How this works</h2>
         <p data-text="how">
           <!-- claude-ui:begin how -->
           A Lichess rating only changes when you play rated games, so the forecast has two parts: the chance you play again in that speed before the date, and how far your rating tends to move if you do. Both were learned from a sample of real players in the Lichess open database (blitz games, 2014-2016) and checked on other players' later games (2016-2017). Today's players, and the other speeds, may behave a little differently. Your log stays in this browser; the optional Lichess button asks lichess.org directly for your public ratings and games.

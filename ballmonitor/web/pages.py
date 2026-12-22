@@ -173,9 +173,11 @@ def head_description(text: str) -> str:
 
 def shell(template: str, *, site_url: str, path: str, title: str, description: str,
           slots: dict[str, str] | None = None, fill: dict | None = None, master: str | None = None,
-          image: tuple[str, str] | None = None, canonical: str | None = None) -> str:
+          image: tuple[str, str] | None = None, canonical: str | None = None, preload: list[str] | None = None) -> str:
     """A page source made into the page at `path`: its head tags for this address, its slots and
-    data-fill spans filled, and (given `master`, the home page source) the shared shell blocks."""
+    data-fill spans filled, and (given `master`, the home page source) the shared shell blocks.
+    `preload`: the data files site.js will ask for first, so the browser fetches them along with the
+    page instead of one after another once the script runs."""
     url = site_url + path
     full_title = title if title == SITE_NAME else f"{title} · {SITE_NAME}"
     description = _meta(description)
@@ -202,6 +204,9 @@ def shell(template: str, *, site_url: str, path: str, title: str, description: s
             out, n = re.subn(pattern, lambda _m, r=repl: r, out, count=1)
             if n != 1:
                 raise ValueError(f"page source: no match for {pattern[:40]!r}")
+    if preload:   # crossorigin: how fetch() asks for them, so the preloaded copy is the one it uses; low priority: after the styles and fonts
+        links = "".join(f'  <link rel="preload" href="{esc(p)}" as="fetch" crossorigin fetchpriority="low">\n' for p in preload)
+        out = out.replace("</head>", links + "</head>", 1)
     return fill_spans(fill_slots(out, slots or {}), fill or {})
 
 
@@ -217,6 +222,20 @@ def _pickers(views_: list[dict]) -> list[dict]:
 
 def option_slug(o: dict) -> str:
     return o.get("slug") or views.slug(o["label"])
+
+
+def first_data(address: str, page: dict, path: str) -> list[str]:
+    """The data files site.js asks for to draw a forecast page at `path`: the site index, the page's
+    own file and, for each dropdown, the option it opens on (a big page keeps each option in a file
+    of its own, builder.split_options): the one in the address, else its default."""
+    parts = [p for p in path.split("/") if p]
+    out = ["/data/site.json", f"/data/views/{address}.json"]
+    for v in _pickers(page["views"]):
+        named = parts[2] if len(parts) == 3 and parts[1] == v["id"] else None
+        option = next((o for o in v["options"] if option_slug(o) == named), v["options"][v.get("default") or 0])
+        if option.get("src"):
+            out.append(option["src"])
+    return out
 
 
 def headline(page: dict) -> str:
@@ -268,25 +287,28 @@ def model_pages(address: str, page: dict, cls: str) -> dict[str, tuple[str, str,
     """{path: (title, description, slots)} for a forecast page and each of its picker options."""
     out = {}
     sections = []
+    # `prewritten` (site.css): the first cell keeps a screen's height until site.js draws the page, so
+    # what is under it doesn't jump about while the tables load
+    pre = f"{cls} prewritten"
     slugs = {v["id"]: {option_slug(o) for o in v["options"]} for v in _pickers(page["views"])}
     for v in page["views"]:
         if v.get("kind") == "bracket":   # drawn whole: it reads without the script
-            sections.append(_cell(cls, f'<div class="ss-band">{esc(v["title"])}</div>',
+            sections.append(_cell(cls, f'<h2 class="ss-band">{esc(v["title"])}</h2>',
                                   bracket_html(v, address, slugs, page.get("model", ""))))
         elif v.get("kind") == "picker":
             links = "".join(f'<li><a href="/{address}/{v["id"]}/{option_slug(o)}/">{esc(o["label"])}</a></li>'
                             for o in v["options"])
-            sections.append(_cell(cls, f'<div class="ss-band">{esc(v["title"])}</div>',
+            sections.append(_cell(pre, f'<h2 class="ss-band">{esc(v["title"])}</h2>',
                                   f'<ul class="option-links">{links}</ul>'))
         else:
-            sections.append(_cell(cls, f'<div class="ss-band">{esc(v["title"])}</div>',
+            sections.append(_cell(pre, f'<h2 class="ss-band">{esc(v["title"])}</h2>',
                                   '<p class="loading">Loading the numbers…</p>'))
     out[f"/{address}/"] = (page["title"], " ".join(filter(None, [page.get("summary"), page.get("headline")])),
                            {"headline": headline(page), "views": "".join(sections)})
     for v in _pickers(page["views"]):
         for o in v["options"]:
             intro = o.get("intro", "")
-            option = _cell(cls, f'<div class="ss-band">{esc(v["title"])}: {esc(o["label"])}</div>',
+            option = _cell(f"{cls} prewritten", f'<h2 class="ss-band">{esc(v["title"])}: {esc(o["label"])}</h2>',
                            f'<p><a href="/{address}/">All of {esc(page["title"])}</a></p>')
             title = f"{o['label']}: {page['title']}"
             out[f"/{address}/{v['id']}/{option_slug(o)}/"] = (title, intro or page.get("summary", ""),
@@ -320,7 +342,7 @@ def map_cards(address: str) -> list[dict]:
     card's slug (its id without "map-"), title, words, the map page it opens and that page's name."""
     out = []
     for slug, body in _MAP_CARD.findall(address_file(address).read_text(encoding="utf-8")):
-        band = re.search(r'<div class="ss-band">(.*?)</div>', body, re.S)
+        band = re.search(r'<h2 class="ss-band">(.*?)</h2>', body, re.S)
         words = re.search(r"<p>(.*?)</p>", body, re.S)
         href = re.search(r'<a class="ss-btn map-open" href="([^"]+)"', body)
         if not (band and words and href):
@@ -361,12 +383,12 @@ def home_page(site: dict) -> dict[str, str]:
 
     cells = []
     if site.get("tables"):
-        cells.append(_cell("ss-p4", '<div class="ss-band">Data tables</div>', card_list(
+        cells.append(_cell("ss-p4", '<h2 class="ss-band">Data tables</h2>', card_list(
             [item(f"/tables/{t['id']}/", t["title"], t["summary"], (table_src(t, "title"), table_src(t, "summary")))
              for t in site["tables"]])))
     def solo(m: dict) -> list[str]:
         """A sport with one page is that page's own section: its title is the heading, its summary the link."""
-        band = f'<div class="ss-band" data-src="{page_src(m["name"], "title")}">{esc(m["title"])}</div>'
+        band = f'<h2 class="ss-band" data-src="{page_src(m["name"], "title")}">{esc(m["title"])}</h2>'
         if m.get("links"):   # the page's own list of links (home_links): e.g. its rankings and its maps
             return [band, card_list([item(k["href"], k["title"], k["text"],
                                           (page_src(m["name"], k["keys"][0]), page_src(m["name"], k["keys"][1])))
@@ -375,7 +397,7 @@ def home_page(site: dict) -> dict[str, str]:
                                  f'<p data-src="{page_src(m["name"], "summary")}">{esc(m["summary"])}</p></a></li>'])]
 
     cells += [_cell(views.cell_class(sport), *solo(ms[0])) if len(ms) == 1 else
-              _cell(views.cell_class(sport), f'<div class="ss-band">{esc(sport)}</div>', card_list(
+              _cell(views.cell_class(sport), f'<h2 class="ss-band">{esc(sport)}</h2>', card_list(
                   [model_item(m) for m in ms]))
               for sport, ms in groups.items()]
     items = [model_item(m) for m in more]
@@ -383,7 +405,7 @@ def home_page(site: dict) -> dict[str, str]:
         words = charts_text()
         items.append(item("/charts/", words.get("title", "Baseball charts"), words.get("summary", ""),
                           (page_src("charts", "title"), page_src("charts", "summary"))))
-    more_cell = _cell("ss-p2", '<div class="ss-band">More tables and charts</div>', card_list(items)) if items else ""
+    more_cell = _cell("ss-p2", '<h2 class="ss-band">More tables and charts</h2>', card_list(items)) if items else ""
     return {"models": "".join(cells), "more": more_cell}
 
 
@@ -391,18 +413,25 @@ MORE_SPORT = "More sports"   # its pages go in the home page's "More tables and 
 
 
 def table_page(t: dict, cls: str) -> tuple[str, str, dict]:
+    """A data table's page before site.js runs: the same head card it draws (renderDataTable: the Try
+    buttons, not working yet, and the column key), so nothing moves when it does."""
     labels = t.get("labels", {})
     key = "".join(f"<dt>{esc(k)}</dt><dd>{esc(f'{labels[k]}: {v}' if labels.get(k, k).lower() != k else v)}</dd>"
                   for k, v in t.get("columns", {}).items())
+    sample = next((x["filter"] for x in t.get("examples", []) if x.get("filter")), "")
+    hint = f"Type a filter with these short names, like {sample}." if sample else "Type a filter with these short names."
+    tries = "".join(f'<button class="ss-btn small" type="button" disabled>{esc(x["label"])}</button>' for x in t.get("examples", []))
     kicker = f"{t['sport'] + ' · ' if t.get('sport') else ''}Data table"
     body = "".join([
         _cell(f"{cls} page-head", '<a class="back" href="/">← Home</a>',
               f'<div class="ss-kicker">{esc(kicker)}</div>', f'<h1 class="ss-title" data-src="{table_src(t, "title")}">{esc(t["title"])}</h1>',
-              f'<p class="summary" data-src="{table_src(t, "summary")}">{esc(t["summary"])}</p>'),
-        _cell(f"{cls} live-cell", '<p class="loading">Loading the table…</p>'),
-        _cell(f"{cls} how", '<div class="ss-band">How this works</div>', f'<p data-src="{table_src(t, "how")}">{esc(t["how"])}</p>',
-              f'<details class="column-key"><summary>What the columns mean</summary><p class="key-hint">{esc(next(("Type a filter with these short names, like " + x["filter"] + "." for x in t.get("examples", []) if x.get("filter")), "Type a filter with these short names."))}</p><dl>{key}</dl></details>'
-              if key else "") if t.get("how") else ""])
+              f'<p class="summary" data-src="{table_src(t, "summary")}">{esc(t["summary"])}</p>',
+              f'<div class="examples"><span class="small">Try: </span>{tries}</div>' if tries else "",
+              f'<details class="column-key"><summary>What the columns mean</summary><p class="key-hint">{esc(hint)}</p>'
+              f"<dl>{key}</dl></details>" if key else ""),
+        _cell(f"{cls} live-cell", '<div class="live-table"><p class="loading">Loading the table…</p></div>'),
+        _cell(f"{cls} how", '<h2 class="ss-band">How this works</h2>', f'<p data-src="{table_src(t, "how")}">{esc(t["how"])}</p>')
+        if t.get("how") else ""])
     return t["title"], t["summary"], {"table": body}
 
 
@@ -425,6 +454,13 @@ def chart_src(c: dict, key: str) -> str:
     return f"ballmonitor/web/charts.toml#{c['id']}.{key}"
 
 
+def chart_picture(c: dict) -> str:
+    """The chart as a picture (scripts/chart-previews.mjs), there at once; site.js draws the same tag."""
+    if not c.get("preview"):
+        return '<p class="loading">Loading the chart…</p>'
+    return f'<img class="chart-preview" src="{esc(c["preview"])}" alt="{esc(c["title"])}" width="960" height="720">'
+
+
 def chart_pages(charts: list[dict]) -> dict[str, tuple[str, str, dict]]:
     links = '<ul class="option-links">' + "".join(
         f'<li><a href="/charts/{c["id"]}/">{esc(c["title"])}</a></li>' for c in charts) + "</ul>"
@@ -433,9 +469,8 @@ def chart_pages(charts: list[dict]) -> dict[str, tuple[str, str, dict]]:
     out = {"/charts/": (title, summary, {"chart-picks": links, "chart": ""})}
     for c in charts:
         out[f"/charts/{c['id']}/"] = (f"{c['title']}: {title}", c["intro"], {"chart-picks": links, "chart": (
-            f'<div class="ss-band" data-src="{chart_src(c, "title")}">{esc(c["title"])}</div>'
-            f'<p class="chart-intro" data-src="{chart_src(c, "intro")}">{esc(c["intro"])}</p>'
-            '<p class="loading">Loading the chart…</p>')})
+            f'<h2 class="ss-band" data-src="{chart_src(c, "title")}">{esc(c["title"])}</h2>'
+            f'<p class="chart-intro" data-src="{chart_src(c, "intro")}">{esc(c["intro"])}</p>' + chart_picture(c))})
     return out
 
 

@@ -402,7 +402,7 @@ def build_static_site(out_dir: Path | str = "dist", models: list[str] | None = N
     #    page is index.html; the editor (index.html in the source, the live `serve` page) becomes
     #    editor.html, titled and kept out of search engines.
     for name in ("style.css", "app.js", "replay.js", "site.js", "site.css", "shioh-style.css", "shioh.js",
-                 "fonts.css", "share.png", "logo.png", "map-full.css"):
+                 "fonts.css", "share.png", "logo.png", "logo.webp", "map-full.css"):
         shutil.copy2(STATIC_DIR / name, static_dest / name)
     shutil.copytree(STATIC_DIR / "fonts", static_dest / "fonts", dirs_exist_ok=True)
     shutil.copytree(STATIC_DIR / "apps", static_dest / "apps", dirs_exist_ok=True)   # views.app tools
@@ -411,6 +411,9 @@ def build_static_site(out_dir: Path | str = "dist", models: list[str] | None = N
         shutil.rmtree(static_dest / "recruiting-maps")
     shutil.copytree(STATIC_DIR / "recruiting-maps", static_dest / "recruiting-maps")
     shutil.copytree(STATIC_DIR / "map-previews", static_dest / "map-previews", dirs_exist_ok=True)   # the cards' pictures
+    if charts.PREVIEWS.is_dir():   # the baseball charts' pictures (scripts/chart-previews.mjs)
+        shutil.copytree(charts.PREVIEWS, static_dest / "chart-previews", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("index.json"))
     for name in ("replay.js", "replay.html", *ROOT_ICONS):   # the icons live at the root (/favicon.ico)
         shutil.copy2(STATIC_DIR / name, target / name)
     # the 404 page (the Shioh template, unchanged) + one script: an option that is no longer on its
@@ -575,6 +578,7 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
     fills: dict[str, dict] = {}
     images: dict[str, tuple[str, str]] = {}
     canonicals: dict[str, str] = {}
+    data_files: dict[str, list[str]] = {}   # what site.js asks for first at each address (pages.first_data)
     for m in site["models"]:
         if m["name"] in pages.RESERVED:
             raise ValueError(f"page address {m['name']!r} is used by the site itself")
@@ -583,6 +587,7 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
         page = json.loads((data_dir / "views" / f"{m['name']}.json").read_text(encoding="utf-8"))
         made = pages.model_pages(m["name"], page, cell(page.get("sport", "")))
         out.update(made)
+        data_files.update({path: pages.first_data(m["name"], page, path) for path in made})
         fills.update({path: page.get("fill") or {} for path in made})
         # a page's map cards: each map has an address of its own (the page with that map open), with
         # the map's picture as its link preview
@@ -594,6 +599,7 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
             out[path] = (title, description, made[f"/{m['name']}/"][2])
             fills[path] = page.get("fill") or {}
             images[path] = image
+            data_files[path] = data_files[f"/{m['name']}/"]
             canonicals[path] = f"/{m['name']}/"   # search engines keep the page; the map address is for sharing
     for t in site.get("tables", []):
         out[f"/tables/{t['id']}/"] = pages.table_page(t, cell(t.get("sport", "")))
@@ -605,6 +611,9 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
         if clash:
             raise ValueError(f"chart ids clash with files in charts/: {clash}")
         out.update(pages.chart_pages(site["charts"]))
+        for c in site["charts"]:
+            if c.get("preview"):   # a shared chart shows itself
+                images[f"/charts/{c['id']}/"] = (f"/static/chart-previews/{c['id']}-share.jpg", f"Chart: {c['title']}")
     text = {f"/{name}/": pages.text_page(name) for name in pages.TEXT_PAGES}
     sources: dict[Path, str] = {}
     for path, (title, description, slots) in {**out, **text}.items():
@@ -614,7 +623,8 @@ def build_pages(target: Path, data_dir: Path) -> list[str]:
         pages.write(target, path, pages.shell(sources[source], site_url=SITE_URL, path=path, title=title,
                                               description=description, slots=slots, fill=fills.get(path),
                                               master=master, image=images.get(path),
-                                              canonical=canonicals.get(path)))
+                                              canonical=canonicals.get(path),
+                                              preload=None if path in text else data_files.get(path, ["/data/site.json"])))
     for old, new in site.get("redirects", {}).items():
         if f"/{old}/" not in out:
             pages.write(target, f"/{old}/", pages.redirect_page(SITE_URL, f"/{new}/"))

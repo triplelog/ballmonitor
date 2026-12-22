@@ -51,3 +51,13 @@ def test_chart_titles_are_unique_and_trend_filters_missing_strikeouts():
     # 1911-1912 AL teams have SO = 0 in teams.csv because individual batter strikeouts weren't recorded
     assert "SO > 0" in hr_so["formulas"].get("keep", "")
 
+
+def test_every_chart_has_an_up_to_date_picture():
+    """static/chart-previews/: drawn from the template, data and formulas as they are now."""
+    cfg = charts.load()
+    missing = {c["id"] for c in cfg["chart"]} - charts.pictures(cfg)
+    assert not missing, f"run node scripts/chart-previews.mjs (out of date: {sorted(missing)})"
+    # a changed formula: the old picture is no longer shown
+    cfg["chart"][0]["formulas"]["keep"] = "year >= 1900"
+    out = {c["id"]: c for c in charts.public(cfg)}
+    assert "preview" not in out[cfg["chart"][0]["id"]] and "preview" in out[cfg["chart"][1]["id"]]

@@ -26,6 +26,9 @@ main { max-width: 1180px; margin: 0 auto; padding: 14px 18px 40px; display: grid
 .hint { color: var(--muted); font-weight: 400; }
 
 .lineup { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* until the puzzle has loaded, the room its nine hitters take, so nothing below them jumps */
+.lineup:empty { min-height: 729px; }
+.meta:empty { min-height: 18px; }
 .slot { display: grid; grid-template-columns: 30px 18px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; background: var(--surface); position: relative; transition: transform 0.15s ease; }
 .grip { color: #94a3b8; font-size: 20px; line-height: 1; text-align: center; cursor: grab; touch-action: none; padding: 10px 0; margin: -10px 0; }
 .lineup.drag-on .slot { cursor: grabbing; }
@@ -105,6 +108,7 @@ table.grid .cellbtn:focus-visible { outline: 3px solid var(--accent); outline-of
   .top-actions { margin-left: 0; }
   .who .stats { font-size: 12px; gap: 2px 9px; }
   .slot { grid-template-columns: 24px 18px 1fr auto; gap: 6px; padding: 7px 8px; }
+  .lineup:empty { min-height: 795px; }
   .num { font-size: 18px; }
   .grip { font-size: 22px; }
 }

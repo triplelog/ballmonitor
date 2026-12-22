@@ -130,6 +130,33 @@ def test_every_address_is_a_real_page_in_the_sitemap(site):
         assert f"/{old_address}/" not in sitemap
 
 
+def test_pages_ask_for_their_data_at_once(site):
+    """Each page preloads the files site.js reads first, and every one of them is there."""
+    import re
+    for path in ("ncaaf_recruiting", "ncaaf_recruiting/team/georgia", "mltt", "charts", "tables/qb-games", "."):
+        text = (site / path / "index.html").read_text()
+        files = re.findall(r'<link rel="preload" href="(/data/[^"]+)" as="fetch" crossorigin fetchpriority="low">', text)
+        assert files[0] == "/data/site.json" and len(files) == len(set(files)), path
+        assert all((site / f.lstrip("/")).is_file() for f in files), files
+    georgia = (site / "ncaaf_recruiting" / "team" / "georgia" / "index.html").read_text()
+    assert "/data/views/ncaaf_recruiting/team/georgia.json" in georgia and "south-carolina.json" not in georgia
+    assert "as=\"fetch\"" not in (site / "about" / "index.html").read_text()
+
+
+def test_27k_shows_its_title_while_it_loads(site):
+    """The page's own HTML holds the top of the menu, the same words the script draws."""
+    page, menu = (site / "27k" / "index.html").read_text(), (site / "27k" / "src" / "ui" / "screens.js").read_text()
+    for part in ('<h1 class="logo">27K</h1>', '<p class="tag">Pick your pitches, track the moving strike zone, and paint the corners.</p>'):
+        assert part in page and part in menu
+
+
+def test_chart_pages_show_their_picture(site):
+    text = (site / "charts" / "aging-power" / "index.html").read_text()
+    assert 'class="chart-preview" src="/static/chart-previews/aging-power.webp?v=' in text
+    assert 'property="og:image" content="https://ballmonitor.com/static/chart-previews/aging-power-share.jpg"' in text
+    assert (site / "static" / "chart-previews" / "aging-power-share.jpg").is_file()
+
+
 def test_page_addresses_cannot_take_the_sites_own_folders(site, tmp_path):
     data = tmp_path / "data"
     (data / "views").mkdir(parents=True)

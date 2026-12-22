@@ -462,16 +462,24 @@
   }
 
   // ── modals ───────────────────────────────────────────────────────────────
+  // the page behind an open dialog is out of reach of Tab and screen readers
+  function behindModal(open) {
+    for (const n of document.body.children) if (n.id !== "modal" && n.id !== "toast" && n.tagName !== "SCRIPT") n.inert = open;
+  }
   let modalReturn = null;   // what had focus before the modal opened
   function modal(...content) {
     $("#modal-body").replaceChildren(...content);
+    const title = $("#modal-body").querySelector("h2");
+    if (title) title.id = "modal-title";   // the dialog's name (aria-labelledby)
     if ($("#modal").classList.contains("hidden")) modalReturn = document.activeElement;
     $("#modal").classList.remove("hidden");
+    behindModal(true);
     $("#modal-close").focus();
   }
   function closeModal(refocus = true) {
     if ($("#modal").classList.contains("hidden")) return;
     $("#modal").classList.add("hidden");
+    behindModal(false);
     const back = modalReturn;
     modalReturn = null;
     if (refocus && back && back !== document.body && document.contains(back)) back.focus();

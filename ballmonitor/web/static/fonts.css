@@ -33,3 +33,37 @@
   src: url(/static/fonts/open-sans-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* On screen until the files above arrive (site.css puts them second in the font lists): Arial, which Windows, Macs and
+   iPhones have, scaled to the same widths and line height, so the text keeps its place when the real font takes over.
+   Measured in Chrome on the site's own text; measure again if a font changes. */
+@font-face {
+  font-family: 'Montserrat Fallback';
+  font-weight: 600 699;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 106.3%; ascent-override: 91.2%; descent-override: 23.5%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Montserrat Fallback';
+  font-weight: 700 800;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 108.2%; ascent-override: 89.6%; descent-override: 23.1%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Open Sans Fallback';
+  font-weight: 400 599;
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 102.5%; ascent-override: 104.4%; descent-override: 28.3%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Open Sans Fallback';
+  font-weight: 600 699;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 99.9%; ascent-override: 107.1%; descent-override: 29%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Open Sans Fallback';
+  font-weight: 700;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 102.9%; ascent-override: 104%; descent-override: 28.2%; line-gap-override: 0%;
+}

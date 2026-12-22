@@ -44,7 +44,7 @@ export function renderMenu(app) {
     app.root.innerHTML = `
     <div class="menu">
         ${ON_ITCH ? '' : '<a class="back-site" href="../" title="Back to Ball Monitor">← Ball Monitor</a>'}
-        <div class="logo">27K</div>
+        <h1 class="logo">27K</h1>
         <p class="tag">Pick your pitches, track the moving strike zone, and paint the corners.</p>
         <div class="menu-buttons">
             ${saved.map((sv, i) => `<button class="${i ? '' : 'primary'}" data-go="continue" data-kind="${sv.kind}">Continue game <span class="soon">${esc(savedLabel(sv))}</span></button>`).join('')}
@@ -56,7 +56,7 @@ export function renderMenu(app) {
             <button ${app.mpOn ? 'data-go="multiplayer"' : 'disabled title="Server offline"'} id="menu-mp">Multiplayer${app.mpOn ? '' : ' <span class="soon">offline</span>'}</button>
         </div>
         <div class="panel howto">
-            <h3>How to pitch</h3>
+            <h2>How to pitch</h2>
             <ol>
                 ${HOW_TO_STEPS}
             </ol>

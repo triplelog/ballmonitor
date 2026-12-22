@@ -7,7 +7,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding: 0.5rem 1rem; background: #14532d; color: #f0fdf4; }
 .top h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.02em; }
 .top .back { color: #bbf7d0; font-size: 0.85rem; text-decoration: none; }
-.top .status { flex: 1 1 18rem; margin: 0; font-weight: 600; }
+.top .status { flex: 1 1 18rem; margin: 0; min-height: 1.3em; line-height: 1.3; font-weight: 600; }   /* its line is there before its words, so the page under it stays put */
 .top .tools { display: flex; gap: 0.4rem; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 0.8rem; padding: 0.8rem; }
 @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }

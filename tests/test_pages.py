@@ -70,3 +70,13 @@ def test_preview_serves_the_sources(preview_server):
     css = urllib.request.urlopen(f"{preview_server}/static/site.css").read().decode()
     assert ".slot" in css
     assert urllib.request.urlopen(f"{preview_server}/favicon.svg").headers["content-type"] == "image/svg+xml"
+
+
+def test_small_logo_matches_the_branding_logo():
+    Image = pytest.importorskip("PIL.Image")
+    ImageChops = pytest.importorskip("PIL.ImageChops")
+    static = pages.SITE_DIR.parent / "static"
+    small = Image.open(static / "logo.webp").convert("RGBA")
+    big = Image.open(static / "logo.png").convert("RGBA").resize(small.size, Image.LANCZOS)
+    diff = ImageChops.difference(small, big).convert("L").resize((60, 10), Image.BOX)
+    assert max(diff.tobytes()) < 24, "logo.png changed: save it again as logo.webp, 660 px wide"

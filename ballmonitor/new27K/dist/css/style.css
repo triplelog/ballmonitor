@@ -67,6 +67,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: 
     text-align: center;
 }
 .menu .logo {
+    margin: 0;
     font-size: 88px;
     font-weight: 900;
     letter-spacing: -0.04em;
@@ -81,6 +82,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: 
 .menu-buttons button { padding: 13px; font-size: 16px; }
 .menu-buttons .soon { font-size: 11px; color: var(--muted); margin-left: 6px; }
 .howto { text-align: left; margin-top: 28px; line-height: 1.5; }
+.howto h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .menu .credit { color: var(--muted); font-size: 13px; margin-top: 18px; }
 .menu .credit a { color: var(--blue); }
 .menu .credit.support { margin-top: 6px; }
