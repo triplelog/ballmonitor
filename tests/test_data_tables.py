@@ -29,3 +29,32 @@ def test_no_nba_or_wnba_table_on_the_site():
     # database; put them back only with permission or an openly licensed source (data_tables/README.md)
     paths = {t["path"] for t in tables.load()["table"]}
     assert not paths & {"nba_games/", "wnba_games/"}
+
+
+def test_a_season_still_being_played_is_downloaded_again(tmp_path, monkeypatch):
+    """The QB table stopped at Week 9 of 2026: a season was downloaded once and never again."""
+    import datetime as dt
+    import gzip
+    import io
+    import os
+
+    asked = []
+
+    def urlopen(req, timeout):
+        asked.append(req.full_url)
+        return io.BytesIO(gzip.compress(b"new"))
+
+    monkeypatch.setattr(build.urllib.request, "urlopen", urlopen)
+    dest, url, final = tmp_path / "2026.csv.gz", "https://example.com/2026.csv.gz", dt.date(2027, 3, 1)
+    read = lambda: gzip.decompress(dest.read_bytes())  # noqa: E731
+
+    def saved(day: dt.date):
+        dest.write_bytes(gzip.compress(b"old"))
+        stamp = dt.datetime(day.year, day.month, day.day, 12).timestamp()
+        os.utime(dest, (stamp, stamp))
+
+    saved(dt.date(2026, 11, 9))                                   # during the season
+    assert build.fetch(url, dest, True, final) == dest and read() == b"old" and not asked   # --offline
+    assert build.fetch(url, dest, False, final) == dest and read() == b"new" and len(asked) == 1
+    saved(dt.date(2027, 3, 2))                                    # after it: kept
+    assert build.fetch(url, dest, False, final) == dest and read() == b"old" and len(asked) == 1

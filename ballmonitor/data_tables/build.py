@@ -8,7 +8,8 @@ Downloads go to data_tables/raw/ (gzipped, gitignored); the CSVs to data_tables/
 (gitignored). Each CSV has short plain column names (documented in TABLES and in
 web/tables.toml's column key) and only the columns worth filtering on. Turn a CSV into a
 table server file with tabdn's builder page or `node tools/mkcom.mjs <csv> <name>.com` in
-tabdn/tabc, then upload it next to batting.com and pitching.com.
+tabdn/tabc, then upload it next to batting.com and pitching.com. The QB table has all of that in one
+command, run every week: update_qb.py.
 
 Sources (attribution required, see README.md):
 - nfl_qb: nflverse weekly player stats (github.com/nflverse/nflverse-data, CC BY 4.0), 1999-
@@ -34,11 +35,15 @@ NFLVERSE = "https://github.com/nflverse/nflverse-data/releases/download/stats_pl
 SDV = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/{tag}/player_box_{year}.csv"
 
 
-def fetch(url: str, dest: Path, offline: bool) -> Path | None:
-    """Download `url` once into `dest` (stored gzipped); None when it doesn't exist."""
+def fetch(url: str, dest: Path, offline: bool, final: dt.date | None = None) -> Path | None:
+    """Download `url` into `dest` (stored gzipped); None when it doesn't exist. A copy saved after
+    `final` (the day the season's data stops changing) is kept for good; an earlier one was taken
+    during the season, so it is downloaded again."""
     if dest.exists():
-        return dest
-    if offline:
+        saved = dt.date.fromtimestamp(dest.stat().st_mtime)
+        if offline or final is None or saved > final:
+            return dest
+    elif offline:
         return None
     dest.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "ballmonitor data tables (github.com/triplelog/ballmonitor)"})
@@ -47,7 +52,7 @@ def fetch(url: str, dest: Path, offline: bool) -> Path | None:
             body = res.read()
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            return None
+            return dest if dest.exists() else None
         raise
     tmp = dest.with_suffix(".part")
     if url.endswith(".gz"):
@@ -102,7 +107,8 @@ def nfl_qb(offline: bool, log=print) -> Path:
         w = csv.writer(f)
         w.writerow(NFL_QB_COLUMNS)
         for year in range(1999, dt.date.today().year + 1):
-            src = fetch(NFLVERSE.format(year=year), RAW / "nfl" / f"stats_player_week_{year}.csv.gz", offline)
+            src = fetch(NFLVERSE.format(year=year), RAW / "nfl" / f"stats_player_week_{year}.csv.gz", offline,
+                        final=dt.date(year + 1, 3, 1))   # after the Super Bowl and its stat corrections
             if src is None:
                 continue
             for r in rows(src):
@@ -181,7 +187,8 @@ def basketball(league: str, first: int, offline: bool, log=print) -> Path:
         w = csv.writer(f)
         w.writerow(BASKETBALL_COLUMNS)
         for year in range(first, dt.date.today().year + 2):
-            src = fetch(SDV.format(tag=tag, year=year), RAW / league / f"player_box_{year}.csv.gz", offline)
+            src = fetch(SDV.format(tag=tag, year=year), RAW / league / f"player_box_{year}.csv.gz", offline,
+                        final=dt.date(year, 12, 1))   # a season is named for the year it ends in
             if src is None:
                 continue
             games = _game_points(src)

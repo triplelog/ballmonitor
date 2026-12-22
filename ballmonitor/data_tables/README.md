@@ -10,7 +10,31 @@ python -m ballmonitor.data_tables.build --only nfl_qb    # nfl_qb | nba | wnba (
 python -m ballmonitor.data_tables.build --offline        # only what's in raw/ already
 ```
 
-Downloads are kept gzipped in `raw/` and the CSVs written to `csv/` (both gitignored).
+Downloads are kept gzipped in `raw/` and the CSVs written to `csv/` (both gitignored). A season
+that was still being played when it was downloaded is downloaded again on the next build; finished
+ones are kept.
+
+## The QB table updates itself every week
+
+```bash
+python -m ballmonitor.data_tables.update_qb              # download, build, check, upload, check again
+python -m ballmonitor.data_tables.update_qb --dry-run    # everything but the upload
+python -m ballmonitor.data_tables.update_qb --rollback   # put the table before this one back
+python -m ballmonitor.data_tables.update_qb --install    # every Wednesday at 9 AM on this Mac (--uninstall)
+```
+
+- `--install` adds a macOS job (`~/Library/LaunchAgents/com.ballmonitor.qb-table.plist`); installed 2026-12-21.
+  It runs on a Mac that is on, or when it next wakes; a week it was shut down is made up for by the next run,
+  which always builds the whole table. Log: `~/Library/Logs/ballmonitor-qb-table.log`; a failed run shows a notification.
+- Nothing is uploaded when no game changed (the off-season), or when the new table has over 5 rows fewer than the live
+  one, lacks a season or has other columns (`problems`; `--force` overrules it). After the upload it asks the
+  server for the row count, the last row and the page's columns, and puts the table before it back if they are wrong.
+- `com/` holds the live table file, `previous/` the one before, `qb_games.json` what was last uploaded (gitignored).
+- It needs node, this Mac's SSH key, and two tools in `~/Desktop/portfolio/mathzetta` (`MATHZETTA_DIR`):
+  `tabdn/tabc/tools/mkcom.mjs` with `tabdn/tabc/build/tabc.com`, and `tools/deploy/upload-table.sh`. If this project,
+  that folder or `.venv` moves, run `--install` again.
+
+## The tables
 
 | table | CSV | rows | source | license |
 |---|---|---|---|---|
@@ -38,11 +62,11 @@ Notes:
   (`_normalise`: opponent and scores from adding up each game's box score, `home` blank) in case
   a corrected file appears.
 
-## Putting a table on the site
+## Putting another table on the site
 
 1. Build its `.com`: tabdn's builder page (drop the CSV), or in `tabdn/tabc`:
-   `node tools/mkcom.mjs <csv> qb_games.com --blanks-zero` (and `nba_games.com`, `wnba_games.com`).
+   `node tools/mkcom.mjs <csv> <name>.com --blanks-zero --title "…"`.
 2. Upload it next to `batting.com` / `pitching.com` on data.tabdn.com
-   (`tabdn/tools/deploy/upload-table.sh`).
+   (`~/Desktop/portfolio/mathzetta/tools/deploy/upload-table.sh <name>.com`).
 3. In `web/tables.toml` set `sports = "https://data.tabdn.com/"`, run
    `ballmonitor tables --check`, rebuild and push.
