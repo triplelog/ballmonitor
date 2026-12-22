@@ -250,6 +250,10 @@ pytest ballmonitor/models/race_time                # one model
   [--check]` lists them and asks each server for its columns (and flags names in the config it lacks).
   `ballmonitor/data_tables/build.py` makes the CSVs for the QB, NBA and WNBA tables (nflverse,
   SportsDataverse/ESPN; see its README for licenses and the upload steps).
+- **The charts' seasons** (2026-12-21: 1871-2026): Lahman through 2025 plus 2026 summed from Retrosheet by pyslots'
+  `examples/data/make-data.py` (its README has the commands; Retrosheet's notice must stay on `/charts/` while its season is
+  used). When Lahman's next release is out (around New Year): run it on that alone, `scripts/sync-charts.sh`,
+  `node scripts/chart-previews.mjs`, then the years and credit in `web/site/charts/index.html` and `CHART_DATA` in `site.js`.
 - **Baseball charts** (`/charts/`, `/charts/<id>/`): pyslots' embeddable form (Python chart
   templates with formula slots, ~/Desktop/portfolio/mathzetta/pyslots) and its chart templates and Lahman
   data, copied into `ballmonitor/charts/` by `scripts/sync-charts.sh` (committed, so CI needs nothing
