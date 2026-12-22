@@ -48,3 +48,4 @@ Every piece of text drawn by the script carries `data-src="<file>#<key>"` naming
 | 2026-12-21 | NFL QB game logs | opens sorted by yards, like its first Try button | `web/tables.toml` (`qb-games`, `sort`) |
 | 2026-12-21 | Terms | "Data and code" no longer says the sources are "listed on each page" (owner's request) | `web/site/terms/index.html` |
 | 2026-12-21 | baseball charts | seasons "1871 to 2026" (was 2024), in the summary, link preview, stat lists and data credit; the credit adds Retrosheet's notice for 2026 | `web/site/charts/index.html`, `web/static/site.js` (`CHART_DATA`) |
+| 2026-12-21 | MLB batting and pitching game logs | "since the 1890s" (was 1897) and "over 5.7 million rows" (was 5.7 million): Retrosheet's December 2026 release adds 1895, 1896 and 2026 (5.83 million batting lines), and the words are right before and after the new table files are uploaded | `web/tables.toml` (`summary`) |
