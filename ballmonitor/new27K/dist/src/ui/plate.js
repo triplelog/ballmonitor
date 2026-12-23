@@ -1,18 +1,19 @@
 // Draws the view from behind the plate (a right-handed batter on the left,
-// pitches coming toward you): batter, plate, the moving strike zone, earlier pitches in the at-bat, the aiming guide and the pitch in
-// flight. Everything is in inches; (0, 0) is the zone's home position.
+// pitches coming toward you): the ballpark, the pitcher, the batter, the moving strike zone,
+// earlier pitches in the at-bat, the aiming guide, and the ball on its way in and off the bat.
+// Everything is in inches; (0, 0) is the zone's home position. Where things are at each moment
+// comes from motion.js.
 
 import { ZONE, HEAT } from '../engine/data.js';
-
-const VIEW = { left: -30, right: 30, top: 29, bottom: -32 };
-const GROUND = -28;
-// Where the pieces of the ballpark sit on the screen (inches, like VIEW).
-const FIELD = { standsTop: 20.5, wallTop: 11.2, wallBottom: 8.4, mound: -6.2, dirtTop: GROUND + 7 };
+import { VIEW, GROUND, FIELD, PITCHER_SIZE, pitcherPose, pitchAt, battedAt, shade, mix } from './motion.js';
 
 export class PlateView {
-    constructor(canvas) {
+    // The game shows the whole view; the menu's picture shows part of it (view: { left, right, top, bottom }).
+    constructor(canvas, view = VIEW) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
+        this.view = view;
+        this.fielders = null;      // the team in the field: its colour
         this.resize();
     }
 
@@ -20,21 +21,25 @@ export class PlateView {
         const rect = this.canvas.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
         const w = Math.max(200, rect.width);
-        const h = w * (VIEW.top - VIEW.bottom) / (VIEW.right - VIEW.left);
+        const h = w * (this.view.top - this.view.bottom) / (this.view.right - this.view.left);
         this.canvas.style.height = h + 'px';
         this.canvas.width = Math.round(w * dpr);
         this.canvas.height = Math.round(h * dpr);
-        this.scale = this.canvas.width / (VIEW.right - VIEW.left);
-        // The ballpark never changes, so it is painted once per size and
-        // copied in each frame.
+        this.scale = this.canvas.width / (this.view.right - this.view.left);
+        this.paintField();
+    }
+
+    // The ballpark only changes with the team in the field, so it is painted once and
+    // copied in each frame.
+    paintField() {
         this.field = document.createElement('canvas');
         this.field.width = this.canvas.width;
         this.field.height = this.canvas.height;
         this.drawField(this.field.getContext('2d'));
     }
 
-    px(x) { return (x - VIEW.left) * this.scale; }
-    py(y) { return (VIEW.top - y) * this.scale; }
+    px(x) { return (x - this.view.left) * this.scale; }
+    py(y) { return (this.view.top - y) * this.scale; }
     len(d) { return d * this.scale; }
 
     // Mouse event → inches.
@@ -43,29 +48,34 @@ export class PlateView {
         const fx = (evt.clientX - rect.left) / rect.width;
         const fy = (evt.clientY - rect.top) / rect.height;
         return {
-            x: VIEW.left + fx * (VIEW.right - VIEW.left),
-            y: VIEW.top - fy * (VIEW.top - VIEW.bottom),
+            x: this.view.left + fx * (this.view.right - this.view.left),
+            y: this.view.top - fy * (this.view.top - this.view.bottom),
         };
     }
 
-    // v: { zone: {x, y}, side, heat, showHeat, pitches, aim, guide, plan,
-    //      flight, banner, clock, dim }
+    // v: { zone: {x, y}, side, heat, showHeat, pitches, aim, guide, plan, flight, hit, banner, clock,
+    //      pitcher: { throws, color, t (see pitcherPose) }, batter, ks: ['K' | 'KL'], flash: { t, seed } }
     draw(v) {
         const c = this.ctx;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
-        c.clearRect(0, 0, W, H);
-
+        const color = v.pitcher?.color ?? null;
+        if (color !== this.fielders) {
+            this.fielders = color;
+            this.paintField();
+        }
+        c.clearRect(0, 0, this.canvas.width, this.canvas.height);
         c.drawImage(this.field, 0, 0);
+        if (v.flash) this.drawFlashes(v.flash);
+        if (v.ks?.length) this.drawKs(v.ks);
+        if (v.pitcher) this.drawPitcher(v.pitcher);
         this.drawBatter(v.batter ?? (v.side ? { side: v.side, time: 0 } : null));
 
         const zx = v.zone.x;
         const zy = v.zone.y;
         if (v.showHeat && v.heat) this.drawHeat(zx, zy, v.heat, v.side === 'L');
-        this.drawZone(zx, zy, v.zoneColor);
+        this.drawZone(zx, zy, v.zoneColor, v.live);
 
         (v.pitches || []).forEach((p, i) => {
-            if (p.x === undefined) return;
+            if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;    // a clock violation: nothing was thrown
             this.drawMarker(zx + p.x, zy + p.y, p.color, i + 1, p.call);
         });
 
@@ -73,17 +83,25 @@ export class PlateView {
         if (v.aim) this.drawAim(v.aim, v.guide);
         if (v.flight) this.drawFlight(v.flight);
         if (v.impact) this.drawImpact(v.impact);
+        if (v.hit) this.drawHit(v.hit);
         if (v.clock) this.drawClock(v.clock, v.side);
-        if (v.dim) {
-            c.fillStyle = 'rgba(0,0,0,0.35)';
-            c.fillRect(0, 0, W, H);
-        }
         if (v.banner) this.drawBanner(v.banner);
     }
 
+    // Just the park, the pitcher and maybe a pitch on its way (the menu's picture).
+    drawScene({ pitcher, flight }) {
+        if (pitcher.color !== this.fielders) {
+            this.fielders = pitcher.color;
+            this.paintField();
+        }
+        this.ctx.drawImage(this.field, 0, 0);
+        this.drawPitcher(pitcher);
+        if (flight) this.drawFlight(flight);
+    }
+
     // The ballpark at night, seen from behind the plate: sky and lights, the
-    // stands, the outfield wall, mowed grass, the mound with the pitcher on
-    // it, and the dirt around home with its chalk. Kept dark and soft so the
+    // stands, the outfield wall, mowed grass, the fielders, the mound, and
+    // the dirt around home with its chalk. Kept dark and soft so the
     // zone, the ball and the markers stand out.
     drawField(c) {
         const W = this.canvas.width;
@@ -135,7 +153,7 @@ export class PlateView {
         const rows = 9;
         for (let r = 0; r < rows; r++) {
             const y = FIELD.standsTop - 0.6 - r * (FIELD.standsTop - FIELD.wallTop - 0.8) / rows;
-            for (let x = VIEW.left + rnd() * 0.8; x < VIEW.right; x += 0.75 + rnd() * 0.5) {
+            for (let x = this.view.left + rnd() * 0.8; x < this.view.right; x += 0.75 + rnd() * 0.5) {
                 if (rnd() < 0.18) continue;     // an empty seat
                 c.globalAlpha = 0.22 + rnd() * 0.3;
                 c.fillStyle = crowd[Math.floor(rnd() * crowd.length)];
@@ -170,7 +188,7 @@ export class PlateView {
         for (let k = 0; k < bands; k++) {
             const depth = k / (bands - 1);
             const light = k % 2 === 0;
-            c.fillStyle = mixColor(light ? '#1c5233' : '#184a2d', light ? '#236440' : '#1f5a39', depth);
+            c.fillStyle = mix(light ? '#1c5233' : '#184a2d', light ? '#236440' : '#1f5a39', depth);
             c.fillRect(0, Y(edge(k)), W, Y(edge(k + 1)) - Y(edge(k)) + 1);
         }
         // The far edge of the infield dirt, and the mound.
@@ -179,7 +197,16 @@ export class PlateView {
         ellipse(0, FIELD.mound - 0.3, 7.6, 1.25, '#80593a');
         c.fillStyle = '#efece3';
         c.fillRect(X(-0.9), Y(FIELD.mound - 0.1), L(1.8), Math.max(1, L(0.3)));
-        this.drawPitcher(c);
+        // Second base, and the fielders you can see from here.
+        c.beginPath();
+        c.moveTo(X(-1), Y(FIELD.mound + 4.1));
+        c.lineTo(X(0), Y(FIELD.mound + 4.4));
+        c.lineTo(X(1), Y(FIELD.mound + 4.1));
+        c.lineTo(X(0), Y(FIELD.mound + 3.8));
+        c.fill();
+        if (this.fielders) {
+            for (const [x, y, size] of [[-16.5, 6.2, 0.42], [3.5, 7, 0.4], [18, 6.2, 0.42], [-11.5, -0.9, 0.62], [11.5, -0.9, 0.62]]) this.drawFielder(c, x, y, size);
+        }
 
         // The dirt around home plate, and the chalk of the batter's boxes.
         const dirt = c.createLinearGradient(0, Y(FIELD.dirtTop), 0, H);
@@ -219,43 +246,149 @@ export class PlateView {
         this.drawPlate(c);
     }
 
-    // The pitcher, far away on the mound: a small grey figure at the set.
-    drawPitcher(c) {
-        const X = (x) => this.px(x);
-        const Y = (y) => this.py(y);
-        const L = (d) => this.len(d);
-        const y0 = FIELD.mound;
+    // A fielder in his ready crouch, in his team's colour.
+    drawFielder(c, x, y, size) {
+        const P = (dx, dy) => [this.px(x + dx * size), this.py(y + dy * size)];
         const line = (pts, w, color) => {
             c.strokeStyle = color;
-            c.lineWidth = L(w);
+            c.lineWidth = this.len(w * size);
             c.lineCap = 'round';
             c.lineJoin = 'round';
             c.beginPath();
-            pts.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y0 + y)) : c.moveTo(X(x), Y(y0 + y))));
+            pts.forEach(([dx, dy], i) => (i ? c.lineTo(...P(dx, dy)) : c.moveTo(...P(dx, dy))));
             c.stroke();
         };
+        const jersey = mix(this.fielders, '#8a94a0', 0.25);
         c.fillStyle = 'rgba(0, 0, 0, 0.25)';
         c.beginPath();
-        c.ellipse(X(0.3), Y(y0 - 0.05), L(1.5), L(0.3), 0, 0, Math.PI * 2);
+        c.ellipse(...P(0, 0), this.len(1.7 * size), this.len(0.35 * size), 0, 0, Math.PI * 2);
         c.fill();
-        line([[-0.45, 0.1], [-0.35, 2.3]], 0.6, '#c9ccd1');      // legs
-        line([[0.45, 0.1], [0.35, 2.3]], 0.6, '#c9ccd1');
-        line([[0, 2.2], [0, 4.1]], 1.35, '#b9bdc4');            // jersey
-        line([[-0.7, 3.9], [-0.9, 3], [-0.1, 3.1]], 0.5, '#b9bdc4');   // glove arm, hands together
-        line([[0.7, 3.9], [0.9, 3], [0.1, 3.1]], 0.5, '#b9bdc4');
-        c.fillStyle = '#7a5a3c';                                // glove
+        line([[-0.9, 0.2], [-0.7, 1.5], [0, 2.2], [0.7, 1.5], [0.9, 0.2]], 0.75, '#b9bdc4');
+        line([[0, 2.3], [0, 3.6]], 1.6, jersey);
+        line([[-0.7, 3.7], [-1, 2.6], [-0.5, 1.9]], 0.5, jersey);
+        line([[0.7, 3.7], [1, 2.6], [0.5, 1.9]], 0.5, jersey);
+        c.fillStyle = '#b98a68';
         c.beginPath();
-        c.arc(X(0), Y(y0 + 3.1), L(0.42), 0, Math.PI * 2);
+        c.arc(...P(0, 4.8), this.len(0.65 * size), 0, Math.PI * 2);
         c.fill();
-        c.fillStyle = '#c99873';                                // head and cap
+        c.fillStyle = shade(this.fielders, -0.3);
         c.beginPath();
-        c.arc(X(0), Y(y0 + 4.95), L(0.55), 0, Math.PI * 2);
+        c.arc(...P(0, 4.95), this.len(0.7 * size), Math.PI, 0);
         c.fill();
-        c.fillStyle = '#28303d';
+    }
+
+    // The pitcher on the mound, facing you: { throws, color, t }.
+    drawPitcher({ throws, color, t }) {
+        const c = this.ctx;
+        const pose = pitcherPose(throws, t);
+        const K = PITCHER_SIZE;
+        const P = ([x, y]) => [this.px(x), this.py(y)];
+        const L = (d) => this.len(d * K);
+        const line = (pts, w, stroke) => {
+            c.strokeStyle = stroke;
+            c.lineWidth = L(w);
+            c.beginPath();
+            pts.forEach((p, i) => (i ? c.lineTo(...P(p)) : c.moveTo(...P(p))));
+            c.stroke();
+        };
+        const dot = (p, r, fill) => {
+            c.fillStyle = fill;
+            c.beginPath();
+            c.arc(...P(p), L(r), 0, Math.PI * 2);
+            c.fill();
+        };
+        // The bend of a limb: out to the side it hangs on, more the closer its ends are.
+        const bend = (a, b, reach, side, down = 0) => {
+            const slack = Math.sqrt(Math.max(0, (reach * K) ** 2 - (a[0] - b[0]) ** 2 - (a[1] - b[1]) ** 2)) / 2;
+            return [(a[0] + b[0]) / 2 + side * slack * 0.8, (a[1] + b[1]) / 2 - down * slack];
+        };
+        const { hip, chest, head, handT, handG, footT, footG, arm } = pose;
+        const jersey = mix(color, '#dfe4ea', 0.12);
+        const pants = '#d5d8dc';
+        const shoulder = (side) => [chest[0] + side * 0.62 * K, chest[1] + 0.1 * K];
+        c.save();
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.fillStyle = 'rgba(0, 0, 0, 0.28)';
         c.beginPath();
-        c.arc(X(0), Y(y0 + 5.05), L(0.58), Math.PI, 0);
+        c.ellipse(this.px(hip[0]), this.py(FIELD.mound - 0.05), L(1.6), L(0.32), 0, 0, Math.PI * 2);
         c.fill();
-        c.fillRect(X(-0.75), Y(y0 + 5.08), L(1.5), Math.max(1, L(0.14)));
+        const leg = (foot, side) => {
+            const from = [hip[0] + side * 0.25 * K, hip[1]];
+            line([from, bend(from, foot, 2.5, side), foot], 0.62, pants);
+            line([foot, [foot[0] + side * 0.2 * K, foot[1] - 0.02]], 0.5, '#20242b');
+        };
+        leg(footT, arm);
+        leg(footG, -arm);
+        line([hip, chest], 1.3, jersey);
+        line([[hip[0] - 0.42 * K, hip[1]], [hip[0] + 0.42 * K, hip[1]]], 0.3, '#23272e');
+        // glove arm, then the throwing arm over it
+        line([shoulder(-arm), bend(shoulder(-arm), handG, 2.1, -arm, 0.5), handG], 0.48, jersey);
+        dot(handG, 0.45, '#7a5a3c');
+        line([shoulder(arm), bend(shoulder(arm), handT, 2.1, arm, 0.5), handT], 0.48, jersey);
+        dot(handT, 0.27, '#c99873');
+        if (t > 0.55 && t < 1) dot([handT[0], handT[1] + 0.2 * K], 0.26, '#ffffff');
+        // head and cap, the bill toward you
+        dot(head, 0.56, '#c99873');
+        c.fillStyle = shade(color, -0.25);
+        c.beginPath();
+        c.arc(this.px(head[0]), this.py(head[1] + 0.1 * K), L(0.6), Math.PI, 0);
+        c.fill();
+        c.beginPath();
+        c.ellipse(this.px(head[0]), this.py(head[1] + 0.08 * K), L(0.66), L(0.2), 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+    }
+
+    // The fans' strikeout cards, hung on the outfield wall: a K for each, backwards when he looked at it.
+    drawKs(ks) {
+        const c = this.ctx;
+        const w = 1.9, h = 2.3, gap = 0.45, perRow = 14;
+        const rows = Math.ceil(ks.length / perRow);
+        c.save();
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `900 ${Math.round(this.len(1.9))}px system-ui, sans-serif`;
+        ks.forEach((k, i) => {
+            const row = Math.floor(i / perRow);
+            const inRow = row === rows - 1 ? ks.length - row * perRow : perRow;
+            const x = ((i % perRow) - (inRow - 1) / 2) * (w + gap);
+            const y = FIELD.wallTop + 0.25 + h / 2 + (rows - 1 - row) * (h + 0.3);
+            c.fillStyle = '#f4f1ea';
+            c.fillRect(this.px(x - w / 2), this.py(y + h / 2), this.len(w), this.len(h));
+            c.save();
+            c.translate(this.px(x), this.py(y) + this.len(0.1));
+            if (k === 'KL') c.scale(-1, 1);
+            c.fillStyle = '#c0282d';
+            c.fillText('K', 0, 0);
+            c.restore();
+        });
+        c.restore();
+    }
+
+    // Cameras going off in the stands. t: 0–1.
+    drawFlashes({ t, seed }) {
+        const c = this.ctx;
+        const rnd = seeded(seed);
+        c.save();
+        for (let i = 0; i < 26; i++) {
+            const x = this.view.left + rnd() * (this.view.right - this.view.left);
+            const y = FIELD.wallTop + 1 + rnd() * (FIELD.standsTop - FIELD.wallTop - 1.6);
+            const at = rnd() * 0.85;
+            const size = 0.5 + rnd() * 0.6;
+            const glow = 1 - Math.abs(t - at) / 0.09;
+            if (glow <= 0) continue;
+            const X = this.px(x), Y = this.py(y), r = this.len(size) * (0.6 + 0.6 * glow);
+            c.globalAlpha = glow;
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            for (let k = 0; k < 8; k++) {
+                const a = k * Math.PI / 4, d = k % 2 ? r * 0.28 : r;
+                if (k) c.lineTo(X + Math.cos(a) * d, Y + Math.sin(a) * d); else c.moveTo(X + d, Y);
+            }
+            c.fill();
+        }
+        c.restore();
     }
 
     drawPlate(c = this.ctx) {
@@ -291,27 +424,46 @@ export class PlateView {
         const baseX = -dir * 23.5;                // his feet, from the middle of the plate
         const P = ([x, y, z]) => [this.px(baseX + dir * x * S), this.py(GROUND + 0.5 + S * (y + 0.25 * z))];
         const L = (d, z = 0) => this.len(d * S * (1 - z * 0.006));
-        const line = (pts, width, color) => {
-            c.strokeStyle = color;
-            c.lineWidth = L(width, pts[0][2]);
-            c.lineCap = 'round';
+        // Each part has a dark edge, so an arm in front of his body can be told from it.
+        const EDGE = '#10161b';
+        const rim = 1.1;
+        const line = (pts, width, color, edge = rim, cap = 'round') => {
+            c.lineCap = cap;
             c.lineJoin = 'round';
             c.beginPath();
             pts.forEach((p, i) => { const [X, Y] = P(p); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
+            if (edge) {
+                c.strokeStyle = EDGE;
+                c.lineWidth = L(width + edge, pts[0][2]);
+                c.stroke();
+            }
+            c.strokeStyle = color;
+            c.lineWidth = L(width, pts[0][2]);
             c.stroke();
         };
-        const fill = (pts, color) => {
-            c.fillStyle = color;
+        const fill = (pts, color, edge = 0) => {
             c.beginPath();
             pts.forEach(([X, Y], i) => { if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
             c.closePath();
+            if (edge) {
+                c.lineJoin = 'round';
+                c.strokeStyle = EDGE;
+                c.lineWidth = L(edge);
+                c.stroke();
+            }
+            c.fillStyle = color;
             c.fill();
         };
-        const dot = (p, r, color) => {
+        const dot = (p, r, color, edge = 0) => {
             const [X, Y] = P(p);
-            c.fillStyle = color;
             c.beginPath();
             c.arc(X, Y, L(r, p[2]), 0, Math.PI * 2);
+            if (edge) {
+                c.strokeStyle = EDGE;
+                c.lineWidth = L(edge, p[2]);
+                c.stroke();
+            }
+            c.fillStyle = color;
             c.fill();
         };
         const color = b.color || '#2a4b8d';
@@ -335,15 +487,21 @@ export class PlateView {
         // Body parts, each drawn far to near (the camera looks toward +z).
         const leg = (hip, foot, heelUp) => () => {
             const knee = joint(hip, foot, 17, 16.5, [1, 0.15, 0]);
-            line([hip, knee, foot], 6.5, pants);
-            line([lerp3(knee, foot, 0.6), add(foot, [0, 1, 0])], 4.8, color);
             const heel = add(foot, [-2.5, -1.2 + heelUp * 3, 0]);
             const toe = add(foot, [6.5, -2, 0]);
-            line([heel, toe], 3.6, '#1a1a1a');
+            line([hip, knee, foot], 6.5, pants);
+            line([lerp3(knee, foot, 0.42), add(foot, [0, 1, 0])], 6.4, color, 0, 'butt');     // his socks, up to the pants
+            line([heel, toe], 3.6, '#1c1f24', 0.8);
+            line([add(heel, [0.5, -1.6, 0]), add(toe, [-0.5, -1.4, 0])], 0.9, '#e6e3da', 0);
         };
         const armParts = (shoulder, pole) => {
             const elbow = joint(shoulder, hands, 11.5, 11, pole);
-            return { z: (shoulder[2] + elbow[2] + hands[2]) / 3, draw: () => { line([shoulder, elbow, hands], 3.6, color); dot(hands, 2, skin); } };
+            // a short sleeve, a bare forearm, a batting glove
+            return { z: (shoulder[2] + elbow[2] + hands[2]) / 3, draw: () => {
+                line([shoulder, elbow, hands], 3.3, skin);
+                line([shoulder, lerp3(shoulder, elbow, 0.72)], 4.4, color, 0.8);
+                line([lerp3(elbow, hands, 0.82), hands], 3.6, '#f1eee6', 0.7);
+            } };
         };
         const bat = () => {
             const d = pose.batDir;
@@ -354,32 +512,40 @@ export class PlateView {
             const grad = c.createLinearGradient(kx, ky, tx, ty);
             grad.addColorStop(0, '#8a5a2b');
             grad.addColorStop(1, '#e2b97a');
-            c.strokeStyle = grad;
             c.lineCap = 'round';
             // taper: handle thin, barrel thick
-            for (const [from, to, w] of [[0, 0.45, 1.1], [0.4, 0.75, 1.9], [0.7, 1, 2.6]]) {
-                c.lineWidth = L(w, (knob[2] + tip[2]) / 2);
-                c.beginPath();
-                c.moveTo(kx + (tx - kx) * from, ky + (ty - ky) * from);
-                c.lineTo(kx + (tx - kx) * to, ky + (ty - ky) * to);
-                c.stroke();
+            for (const edge of [0.9, 0]) {
+                c.strokeStyle = edge ? EDGE : grad;
+                for (const [from, to, w] of [[0, 0.02, 1.9], [0, 0.45, 1.1], [0.4, 0.75, 1.9], [0.7, 1, 2.6]]) {
+                    c.lineWidth = L(w + edge, (knob[2] + tip[2]) / 2);
+                    c.beginPath();
+                    c.moveTo(kx + (tx - kx) * from, ky + (ty - ky) * from);
+                    c.lineTo(kx + (tx - kx) * to, ky + (ty - ky) * to);
+                    c.stroke();
+                }
             }
         };
 
         // Torso: a box from the shoulders to the hips. Fill its outline, then
         // shade the sides that face you; his number is on the back.
         const top = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, k]) => add(sc, add(mul(sh.u, 8.5 * a), mul(sh.n, 4.5 * k))));
-        const bottom = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, k]) => add(add(hc, [0, -1, 0]), add(mul(hp.u, 6.5 * a), mul(hp.n, 4.5 * k))));
+        const bottom = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, k]) => add(add(hc, [0, 1, 0]), add(mul(hp.u, 6.5 * a), mul(hp.n, 4.5 * k))));
         const torso = () => {
-            fill(hull([...top, ...bottom].map(P)), shade(color, -0.15));
+            // the seat of his pants, under the jersey
+            fill(hull([...bottom, ...bottom.map((p) => add(p, [0, -4.5, 0]))].map(P)), pants, rim);
+            fill(hull([...top, ...bottom].map(P)), shade(color, -0.15), rim);
             // faces: [corner indices, outward normal]; the camera sees -z
             const faces = [[[0, 1], sh.u], [[1, 2], mul(sh.n, -1)], [[2, 3], mul(sh.u, -1)], [[3, 0], sh.n]];
             for (const [[i, j], nrm] of faces) {
                 if (nrm[2] >= -0.05) continue;
                 fill([top[i], top[j], bottom[j], bottom[i]].map(P), shade(color, -0.12 * nrm[2] - 0.05 * Math.abs(nrm[0])));
             }
-            const belt = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, k]) => add(hc, add(mul(hp.u, 6.6 * a), mul(hp.n, 4.6 * k))));
-            fill(hull([...belt, ...belt.map((p) => add(p, [0, 2.2, 0]))].map(P)), '#222');
+            // his belt, on the sides you see
+            for (const [i, j, nrm] of [[0, 1, hp.u], [1, 2, mul(hp.n, -1)], [2, 3, mul(hp.u, -1)], [3, 0, hp.n]]) {
+                if (nrm[2] >= -0.05) continue;
+                const up = [0, 1.8, 0];
+                fill([bottom[i], bottom[j], add(bottom[j], up), add(bottom[i], up)].map(P), '#20242a');
+            }
             // the number, on his back as it turns toward you
             const back = mul(sh.n, -1);
             if (back[2] < -0.3 && b.number != null) {
@@ -401,12 +567,21 @@ export class PlateView {
         const head = add(sc, [1.5, 8.8, 2.5]);
         const headPart = () => {
             line([add(sc, [0.5, 1, 0.5]), add(head, [0, -3.5, 0])], 3.4, skin);
-            dot(head, 5, skin);
+            dot(head, 5, skin, rim);
             const [HX, HY] = P(head);
             const hr = L(5.6, head[2]);
-            c.fillStyle = dark;
+            // the brim, out toward the mound and the plate
+            line([add(head, [2, 1.2, 4]), add(head, [6.6, 0.6, 5.5])], 1.3, dark, 0.7);
             c.beginPath();
             c.ellipse(HX, HY - hr * 0.05, hr * 1.02, hr * 0.98, 0, Math.PI * 0.92, Math.PI * 0.08);
+            c.strokeStyle = EDGE;
+            c.lineWidth = L(0.9, head[2]);
+            c.stroke();
+            const shell = c.createRadialGradient(HX - hr * 0.35, HY - hr * 0.45, hr * 0.1, HX, HY, hr * 1.1);
+            shell.addColorStop(0, shade(color, 0.28));
+            shell.addColorStop(0.5, shade(color, -0.15));
+            shell.addColorStop(1, dark);
+            c.fillStyle = shell;
             c.fill();
             fill([add(head, [-5.2, 0, 0]), add(head, [-1.8, 0, 0.5]), add(head, [-2.3, -4.8, 1]), add(head, [-4.9, -3.6, 0.5])].map(P), dark);
         };
@@ -423,10 +598,9 @@ export class PlateView {
         const bodyZ = sc[2];
 
         c.save();
-        c.globalAlpha = 0.92;
         // shadow on the dirt
         const [sx, sy] = P([1, 0, 0]);
-        c.fillStyle = 'rgba(0,0,0,0.2)';
+        c.fillStyle = 'rgba(0,0,0,0.28)';
         c.beginPath();
         c.ellipse(sx, sy, L(10), L(4), 0, 0, Math.PI * 2);
         c.fill();
@@ -456,7 +630,8 @@ export class PlateView {
         }
     }
 
-    drawZone(zx, zy, color = '#ffffff') {
+    // live: it's moving and waiting for your pitch
+    drawZone(zx, zy, color = '#ffffff', live = false) {
         const c = this.ctx;
         const x = this.px(zx - ZONE.halfW);
         const y = this.py(zy + ZONE.halfH);
@@ -475,6 +650,14 @@ export class PlateView {
             c.lineTo(x + w, y + (h * i) / 3);
         }
         c.stroke();
+        c.lineJoin = 'round';
+        if (live) {
+            for (const [d, a] of [[1.9, 0.1], [1.05, 0.16]]) {
+                c.strokeStyle = `rgba(255, 255, 255, ${a})`;
+                c.lineWidth = this.len(d);
+                c.strokeRect(x, y, w, h);
+            }
+        }
         c.strokeStyle = color;
         c.lineWidth = Math.max(2, this.len(0.35));
         c.strokeRect(x, y, w, h);
@@ -499,6 +682,9 @@ export class PlateView {
         c.font = `bold ${Math.round(r * 1.1)}px system-ui, sans-serif`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
+        c.lineWidth = Math.max(1, r * 0.22);
+        c.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        c.strokeText(String(n), this.px(x), this.py(y) + 1);
         c.fillText(String(n), this.px(x), this.py(y) + 1);
         c.restore();
     }
@@ -508,6 +694,7 @@ export class PlateView {
         const ax = this.px(aim.x);
         const ay = this.py(aim.y);
         c.save();
+        if (aim.faint) c.globalAlpha = 0.55;    // nobody is pointing there: only to show how the pitch breaks
         c.strokeStyle = 'rgba(255,255,255,0.9)';
         c.lineWidth = Math.max(1, this.len(0.2));
         const s = this.len(2);
@@ -590,29 +777,39 @@ export class PlateView {
         c.restore();
     }
 
-    // flight: { from, to, p (0–1), color } in screen inches
+    // flight: { release, from, to, p (0–1), color } in screen inches (see pitchAt)
     drawFlight(f) {
         const c = this.ctx;
-        const p = f.p;
-        // Break is late: most of it in the last part of the flight.
-        const bp = p * p;
-        const x = f.from.x + (f.to.x - f.from.x) * bp;
-        const y = f.from.y + (f.to.y - f.from.y) * bp;
-        const r = this.len(ZONE.ballR * (0.35 + 0.65 * p));
         c.save();
-        // trail
-        c.strokeStyle = 'rgba(255,255,255,0.35)';
-        c.lineWidth = Math.max(1, r * 0.6);
-        c.beginPath();
-        for (let i = 0; i <= 12; i++) {
-            const q = (p * i) / 12;
-            const tx = f.from.x + (f.to.x - f.from.x) * q * q;
-            const ty = f.from.y + (f.to.y - f.from.y) * q * q;
-            if (i === 0) c.moveTo(this.px(tx), this.py(ty)); else c.lineTo(this.px(tx), this.py(ty));
+        // its trail, in the pitch's colour, thin where it was far away
+        c.lineCap = 'round';
+        const STEPS = 14;
+        let was = null;
+        for (let i = 0; i <= STEPS; i++) {
+            const at = pitchAt(f, f.p * (0.35 + 0.65 * i / STEPS));
+            if (was) {
+                c.globalAlpha = 0.45 * i / STEPS;
+                c.strokeStyle = f.color;
+                c.lineWidth = Math.max(1, this.len(at.r) * 1.3 * i / STEPS);
+                c.beginPath();
+                c.moveTo(this.px(was.x), this.py(was.y));
+                c.lineTo(this.px(at.x), this.py(at.y));
+                c.stroke();
+            }
+            was = at;
         }
-        c.stroke();
-        const bx = this.px(x);
-        const by = this.py(y);
+        c.globalAlpha = 1;
+        this.drawBall(was, f.p * 9, f.color);
+        c.restore();
+    }
+
+    // A ball at { x, y, r } (inches), turned by `spin`; ring: the pitch's colour.
+    drawBall(at, spin, ring = null) {
+        const c = this.ctx;
+        const bx = this.px(at.x);
+        const by = this.py(at.y);
+        const r = Math.max(1.2, this.len(at.r));
+        if (!Number.isFinite(bx + by + r)) return;
         const ball = c.createRadialGradient(bx - r * 0.35, by - r * 0.35, r * 0.1, bx, by, r);
         ball.addColorStop(0, '#ffffff');
         ball.addColorStop(1, '#d9d6cc');
@@ -620,20 +817,62 @@ export class PlateView {
         c.arc(bx, by, r, 0, Math.PI * 2);
         c.fillStyle = ball;
         c.fill();
-        c.strokeStyle = f.color;
-        c.lineWidth = Math.max(1, r * 0.25);
-        c.stroke();
-        // seams, turning as it comes
-        if (r > 4) {
-            const spin = p * 9;
-            c.strokeStyle = '#c0392b';
-            c.lineWidth = Math.max(1, r * 0.12);
-            for (const s of [-1, 1]) {
+        if (ring) {
+            c.strokeStyle = ring;
+            c.lineWidth = Math.max(1, r * 0.25);
+            c.stroke();
+        }
+        if (r <= 4) return;
+        c.strokeStyle = '#c0392b';
+        c.lineWidth = Math.max(1, r * 0.12);
+        for (const s of [-1, 1]) {
+            c.beginPath();
+            c.arc(bx + Math.cos(spin) * r * 1.05 * s, by + Math.sin(spin) * r * 1.05 * s, r * 0.85, spin + (s > 0 ? Math.PI * 0.72 : -Math.PI * 0.28), spin + (s > 0 ? Math.PI * 1.28 : Math.PI * 0.28));
+            c.stroke();
+        }
+    }
+
+    // The ball off the bat: { ball (battedBall), q: 0 at the bat, 1 when it comes down }.
+    drawHit({ ball, q }) {
+        const c = this.ctx;
+        c.save();
+        const at = battedAt(ball, q);
+        // its shadow crosses the grass under it
+        const shadow = battedAt({ ...ball, up: 0, hops: 0 }, q);
+        if (ball.up && ball.to.y < FIELD.wallTop) {
+            c.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            c.beginPath();
+            c.ellipse(this.px(shadow.x), this.py(Math.min(shadow.y, FIELD.wallBottom)), this.len(at.r * 1.1), this.len(at.r * 0.4), 0, 0, Math.PI * 2);
+            c.fill();
+        }
+        c.lineCap = 'round';
+        let was = null;
+        for (let i = 0; i <= 12; i++) {
+            const p = battedAt(ball, Math.max(0, q - 0.28 * (1 - i / 12)));
+            if (was) {
+                c.strokeStyle = `rgba(255, 255, 255, ${0.5 * i / 12})`;
+                c.lineWidth = Math.max(1, this.len(p.r) * 1.2 * i / 12);
                 c.beginPath();
-                c.arc(bx + Math.cos(spin) * r * 1.05 * s, by + Math.sin(spin) * r * 1.05 * s, r * 0.85, spin + (s > 0 ? Math.PI * 0.72 : -Math.PI * 0.28), spin + (s > 0 ? Math.PI * 1.28 : Math.PI * 0.28));
+                c.moveTo(this.px(was.x), this.py(was.y));
+                c.lineTo(this.px(p.x), this.py(p.y));
                 c.stroke();
             }
+            was = p;
         }
+        // the crack of the bat
+        if (q < 0.16) {
+            const r = this.len(2 + 14 * q), X = this.px(ball.from.x), Y = this.py(ball.from.y);
+            c.strokeStyle = `rgba(255, 244, 214, ${1 - q / 0.16})`;
+            c.lineWidth = Math.max(1.5, this.len(0.35));
+            c.beginPath();
+            for (let k = 0; k < 9; k++) {
+                const a = k * Math.PI * 2 / 9 + 0.3;
+                c.moveTo(X + Math.cos(a) * r * 0.6, Y + Math.sin(a) * r * 0.6);
+                c.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r);
+            }
+            c.stroke();
+        }
+        if (q < 1) this.drawBall(at, q * 14);
         c.restore();
     }
 
@@ -676,24 +915,47 @@ export class PlateView {
         c.restore();
     }
 
-    drawBanner({ text, sub, color }) {
+    // What just happened, on a dark card: under the lights, or over the dirt when the pitch was up there.
+    // t: seconds since it appeared (it pops in).
+    drawBanner({ text, sub, color, low = false, t = 1 }) {
         const c = this.ctx;
         const W = this.canvas.width;
-        const y = this.len(10);
+        const room = W * 0.92 - this.len(4);
+        const fit = (words, size, weight) => {
+            c.font = `${weight} ${Math.round(this.len(size))}px system-ui, sans-serif`;
+            const w = c.measureText(words).width;
+            if (w <= room) return w;
+            c.font = `${weight} ${Math.max(9, Math.floor(this.len(size) * room / w))}px system-ui, sans-serif`;
+            return Math.min(room, c.measureText(words).width);
+        };
         c.save();
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.font = `800 ${Math.round(this.len(4.2))}px system-ui, sans-serif`;
-        c.lineWidth = this.len(0.8);
-        c.strokeStyle = 'rgba(0,0,0,0.6)';
-        c.strokeText(text, W / 2, y);
+        // sized from the view, but never too small to read on a phone
+        const least = 12 / this.scale * (window.devicePixelRatio || 1);
+        const big = Math.max(3.8, least * 1.5);
+        const small = Math.max(1.95, least);
+        const w = Math.max(fit(text, big, 800), sub ? fit(sub, small, 600) : 0) + this.len(4);
+        const h = this.len(big + (sub ? small + 1.1 : 0) + 1.8);
+        const y = low ? this.py(-21.5) : Math.max(this.py(24.5), h / 2 + this.len(0.8));
+        const pop = t >= 0.16 ? 1 : 0.86 + 0.14 * (t / 0.16) + 0.06 * Math.sin(Math.PI * t / 0.16);
+        c.translate(W / 2, y);
+        c.scale(pop, pop);
+        c.globalAlpha = Math.min(1, 0.4 + t / 0.12);
+        c.fillStyle = 'rgba(8, 14, 12, 0.86)';
+        c.strokeStyle = color || '#ffffff';
+        c.lineWidth = Math.max(1.5, this.len(0.22));
+        c.beginPath();
+        c.roundRect(-w / 2, -h / 2, w, h, this.len(1.2));
+        c.fill();
+        c.stroke();
+        fit(text, big, 800);
         c.fillStyle = color || '#fff';
-        c.fillText(text, W / 2, y);
+        c.fillText(text, 0, sub ? -h / 2 + this.len(0.9 + big / 2) : 0);
         if (sub) {
-            c.font = `600 ${Math.round(this.len(2.2))}px system-ui, sans-serif`;
-            c.strokeText(sub, W / 2, y + this.len(4.5));
+            fit(sub, small, 600);
             c.fillStyle = '#e8eef5';
-            c.fillText(sub, W / 2, y + this.len(4.5));
+            c.fillText(sub, 0, h / 2 - this.len(0.9 + small / 2));
         }
         c.restore();
     }
@@ -737,21 +999,6 @@ function seeded(seed) {
         t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-}
-
-// Blend two #rrggbb colours (t = 0 gives a, 1 gives b).
-function mixColor(a, b, t) {
-    const x = parseInt(a.slice(1), 16);
-    const y = parseInt(b.slice(1), 16);
-    const ch = (s) => Math.round(((x >> s) & 255) + (((y >> s) & 255) - ((x >> s) & 255)) * t);
-    return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
-}
-
-// Lighten (amount > 0) or darken a #rrggbb colour.
-function shade(hex, amount) {
-    const n = parseInt(hex.slice(1), 16);
-    const f = (v) => Math.round(Math.max(0, Math.min(255, amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)));
-    return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
 }
 
 // ---------- the batter's pose ----------

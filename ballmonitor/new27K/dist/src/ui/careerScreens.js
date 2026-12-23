@@ -15,6 +15,7 @@ import {
 } from '../engine/career.js';
 import { careerStore, CAREER_STORAGE_ERROR } from './idb.js';
 import { esc } from './storage.js';
+import { inkOn } from './motion.js';
 
 const LEVEL_NAMES = { youth: 'Youth', hs: 'High school', college: 'College', pro: 'Pro' };
 const DIFF_NAMES = ['', 'Rookie', 'Pro', 'All-Star', 'MVP', 'Chaos'];
@@ -34,6 +35,7 @@ export function renderCareers(app) {
 
     const draw = () => {
         const cities = STATES[form.state][1].split(', ');
+        const fresh = careers?.length === 0 && !storageBlocked;    // no careers yet: only the form
         const list = careers === null ? '<div class="muted">Loading…</div>' : careers.length ? careers.map((c) => `
             <div class="career-row">
                 <div><b>${esc(careerName(c))}</b> <span class="muted">${c.throws}HP · ${STYLES[c.style]?.name ?? ''} · from ${esc(c.city)}, ${esc(STATES[c.state][0])}</span>
@@ -41,12 +43,13 @@ export function renderCareers(app) {
                 <div class="mp-actions"><button class="primary" data-open="${c.id}">${c.retired ? 'View' : 'Continue'}</button><button class="small" data-delete="${c.id}">Delete</button></div>
             </div>`).join('') : storageBlocked ? `<div class="muted">${esc(CAREER_STORAGE_ERROR)} You can still start one, but it won’t be kept after you leave this page.</div>` : '<div class="muted">No careers yet.</div>';
         app.root.innerHTML = `
-        <div class="page wide">
+        <div class="page ${fresh || careers === null ? 'narrow' : 'wide'}">
             <div class="page-head"><button data-act="back">← Menu</button><h1>Career</h1></div>
-            <div class="cols-2">
-                <div class="panel"><h3>Your careers</h3><div class="career-list">${list}</div></div>
+            <div class="${fresh ? '' : 'cols-2'}">
+                ${fresh ? '' : `<div class="panel"><h3>Your careers</h3><div class="career-list">${list}</div></div>`}
                 <div class="panel">
-                    <h3>A new pitcher</h3>
+                    <h3>${fresh ? 'Create your pitcher' : 'A new pitcher'}</h3>
+                    ${fresh ? '<p class="muted">You guide him from age 12 to retirement: his starts, his training, his contracts.</p>' : ''}
                     <div class="form-grid" style="--label-w: 110px">
                         <label>Name</label>
                         <div style="display:flex;gap:6px"><input id="c-first" value="${esc(form.first)}" style="flex:1;min-width:0"><input id="c-last" value="${esc(form.last)}" style="flex:1;min-width:0"></div>
@@ -216,7 +219,7 @@ function hub(app, career, args) {
             const g = pending;
             const opp = team(g.home === me ? g.away : g.home);
             next = `<div class="next-game"><div class="muted"><b class="playoff-tag">${esc(gameLabel(g))}</b> · Day ${g.day + 1}</div>
-                <h2>Your start: ${g.home === me ? 'vs' : 'at'} <span style="color:${opp.color}">${esc(teamName(opp))}</span> <span class="muted" style="font-size:14px">(${teamRecord(season, opp.id).w}-${teamRecord(season, opp.id).l})</span></h2>
+                <h2>Your start: ${g.home === me ? 'vs' : 'at'} <span style="color:${inkOn(opp.color)}">${esc(teamName(opp))}</span> <span class="muted" style="font-size:14px">(${teamRecord(season, opp.id).w}-${teamRecord(season, opp.id).l})</span></h2>
                 <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap">
                     <button class="primary big" data-act="pitch">${app.savedGame('career')?.careerId === career.id ? 'Resume the game' : 'Pitch it'}</button>
                     <button data-act="sim-start">Sim this start</button>

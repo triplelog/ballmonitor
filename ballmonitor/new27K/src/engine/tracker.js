@@ -21,6 +21,7 @@ export function createTracker() {
         batterKs: {},
         kStreak: 0,
         bestKStreak: 0,
+        ks: [],             // the game's strikeouts in order, 'K' or 'KL' (looking): the cards on the outfield wall
         heart: 0,           // strikeouts in a row of the 3-4-5 hitters
         first: null,        // situation at the first tracked pitch
     };
@@ -78,6 +79,7 @@ export function track(t, r) {
         if (reachedBase(play)) agg.baserunners += 1;
     }
     if (k) {
+        (t.ks ??= []).push(play);
         t.batterKs[r.batterId] = (t.batterKs[r.batterId] ?? 0) + 1;
         t.kStreak += 1;
         t.bestKStreak = Math.max(t.bestKStreak, t.kStreak);

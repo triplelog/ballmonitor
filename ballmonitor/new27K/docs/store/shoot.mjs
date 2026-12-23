@@ -112,7 +112,7 @@ async function screenshot(file) {
     writeFileSync(file, Buffer.from(data, 'base64'));
     console.log(`wrote ${file}`);
 }
-// Before the game loads: no welcome help, an easier lineup, the clock starting on Pitch.
+// Before the game loads: no welcome help, an easier lineup.
 const PREFS = { seenHelp: true, difficulty: 1, innings: 9, userHome: true, clockMode: 'press', showOdds: false, sound: false };
 async function freshGame() {
     await open('/index.html');
@@ -193,9 +193,8 @@ async function shootCareer() {
 const PITCH = `(async (pitchIdx, ox, oy) => {
     const s = app27k.screen;
     document.querySelector('[data-pitch="' + pitchIdx + '"]')?.click();
-    await new Promise((r) => setTimeout(r, 350));
-    document.querySelector('[data-act="pitch"]').click();
-    await new Promise((r) => setTimeout(r, 700 + Math.random() * 500));
+    // the zone moves by itself; give it (and the click guard) a moment
+    await new Promise((r) => setTimeout(r, 900 + Math.random() * 500));
     const p = s.toPage(s.zone.x + ox, s.zone.y + oy);
     return p;
 })`;
@@ -203,16 +202,12 @@ const PITCH = `(async (pitchIdx, ox, oy) => {
 const STATE = `(() => { const s = app27k.screen; if (!s) return null; const g = s.game;
     if (g.isUserPitching() && !window.__pid) window.__pid = g.pitcher().id;
     return { mode: s.ui.mode, mine: g.isUserPitching(), over: g.state.over, k: window.__pid ? g.pitchBox(window.__pid).k : 0,
-        pa: g.state.balls + '-' + g.state.strikes, pitches: (s.ui.mode === 'ready' && g.isUserPitching()) ? document.querySelectorAll('[data-pitch]').length : 0 }; })()`;
+        pa: g.state.balls + '-' + g.state.strikes, pitches: (s.ui.mode === 'aiming' && g.isUserPitching()) ? document.querySelectorAll('[data-pitch]').length : 0 }; })()`;
 
 async function shootGif() {
     await freshGame();
-    await click('[data-go="quick"]');
-    await sleep(400);
-    await click('[data-act="next"]');
-    await sleep(400);
-    await click('[data-act="play"]');
-    await until(`(${STATE})?.mine && (${STATE}).mode === 'ready'`);
+    await click('[data-act="play-now"]');
+    await until(`(${STATE})?.mine && (${STATE}).mode === 'aiming'`);
 
     const frames = [];
     let recording = false;
@@ -242,11 +237,11 @@ async function shootGif() {
             const now = await evaluate(`(() => { const s = app27k.screen; const p = s.toPage(s.zone.x + ${ox}, s.zone.y + ${oy}); return p; })()`);
             await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: now.x, y: now.y, button: 'left', clickCount: 1 });
             await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: now.x, y: now.y, button: 'left', clickCount: 1 });
-            // wait for the pitch to play out, noting when it landed (its call's banner shows from then)
+            // wait for the pitch to play out, noting when its call's banner came up
             let landedAt = null;
             for (let t = 0; t < 60000; t += 50) {
                 const w = await evaluate(`(() => { const s = ${STATE}; const c = app27k.screen.ui.current;
-                    return { landed: !!(c && c.landed), done: !!(s && (s.over || (s.mine && s.mode === 'ready') || !s.mine)) }; })()`);
+                    return { landed: !!(c && c.settled), done: !!(s && (s.over || (s.mine && s.mode === 'aiming') || !s.mine)) }; })()`);
                 if (w.landed && landedAt === null) landedAt = Date.now() / 1000;
                 if (w.done) break;
                 await sleep(50);
@@ -264,7 +259,7 @@ async function shootGif() {
                 return makeGif(kept);
             }
             if (ended && (after.over || !after.mine)) {
-                await until(`(${STATE})?.mine && (${STATE}).mode === 'ready'`, 120000);
+                await until(`(${STATE})?.mine && (${STATE}).mode === 'aiming'`, 120000);
             }
         }
         console.log(`  batter ${pa}: no strikeout in 3+ pitches, next`);

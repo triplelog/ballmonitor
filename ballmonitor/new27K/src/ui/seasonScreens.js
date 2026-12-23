@@ -13,6 +13,7 @@ import { PITCH_TYPES } from '../engine/data.js';
 import { renderLineup, rating } from './screens.js';
 import { seedHistory } from '../engine/pitchStats.js';
 import { esc } from './storage.js';
+import { inkOn } from './motion.js';
 
 const DIFF_NAMES = ['', 'Rookie', 'Pro', 'All-Star', 'MVP', 'Chaos'];
 
@@ -223,7 +224,7 @@ export function renderSeason(app, args = {}) {
         const resume = saved && saved.seasonGameId === g.id;
         return `<div class="panel next-game">
             <div class="muted"><b class="playoff-tag">${esc(label)}</b>${series ? ` · ${esc(series)}` : ''} · ${today ? 'Today' : `Day ${g.day + 1}`}</div>
-            <h2>${home ? 'vs' : 'at'} <span style="color:${opp.color}">${esc(teamName(opp))}</span> <span class="muted" style="font-size:14px">(${record(opp.id)})</span></h2>
+            <h2>${home ? 'vs' : 'at'} <span style="color:${inkOn(opp.color)}">${esc(teamName(opp))}</span> <span class="muted" style="font-size:14px">(${record(opp.id)})</span></h2>
             <div class="muted" style="font-size:13px">Probable starters: ${esc(shortName(mySp))} vs ${esc(shortName(theirSp))}</div>
             <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap">
                 ${today ? `<button class="primary big" data-act="${resume ? 'resume' : 'play'}">${resume ? 'Resume game' : 'Play this game'}</button>

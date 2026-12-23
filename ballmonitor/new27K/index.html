@@ -12,7 +12,7 @@
 </head>
 <body>
     <!-- the top of the menu (renderMenu in src/ui/screens.js), on screen while the game loads -->
-    <main id="app"><div class="menu"><a class="back-site" style="visibility:hidden">←</a><h1 class="logo">27K</h1><p class="tag">Pick your pitches, track the moving strike zone, and paint the corners.</p><p class="tag" role="status">Loading…</p></div></main>
+    <main id="app"><div class="menu"><a class="back-site" style="visibility:hidden">←</a><div class="hero"><h1 class="logo">27K</h1></div><p class="tag">Pick your pitches, track the moving strike zone, and paint the corners.</p><p class="credit" role="status">Loading…</p></div></main>
     <script type="importmap">
     {
       "imports": {
@@ -25,6 +25,6 @@
       }
     }
     </script>
-    <script type="module" src="src/ui/app.js"></script>
+    <script type="module" src="src/ui/app.js" onerror="const s = document.querySelector('#app [role=status]'); if (s) s.textContent = 'The game didn’t load. Check your connection and reload the page.';"></script>
 </body>
 </html>

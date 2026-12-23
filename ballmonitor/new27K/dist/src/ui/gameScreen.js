@@ -1,6 +1,6 @@
 // The game screen. When you are in the field you pitch on the moving
-// zone; when your team bats you manage (pinch hit, sim a batter or the
-// inning) and watch the computer pitch.
+// zone; when your team bats its at-bats are simmed and played back, or you
+// manage (pinch hit, sim a batter or the inning).
 
 import { createRng } from '../engine/rng.js';
 import { ZoneMover } from '../engine/zone.js';
@@ -11,8 +11,10 @@ import { battingSide, edgeDistance } from '../engine/pitch.js';
 import { playerName, shortName } from '../engine/league.js';
 import { ordinal } from '../engine/game.js';
 import { PlateView, drawHeatThumb } from './plate.js';
+import { frameStep, releasePoint, battedBall, inkOn } from './motion.js';
 import { esc } from './storage.js';
-import { rating, pitchChip, CLOCK_SECONDS, guideModeOf, clockSecondsOf } from './screens.js';
+import { rating, pitchChip, startQuickGame } from './screens.js';
+import { settingsHTML, applySetting, guideModeOf, clockSecondsOf, clockOn } from './settings.js';
 import { createTracker, track } from '../engine/tracker.js';
 import { checkAchievements, ACHIEVEMENT_BY_ID } from '../engine/achievements.js';
 import { evaluateChallenge, evaluateChallengeAtEnd } from '../engine/challenges.js';
@@ -39,6 +41,10 @@ const CALL_BANNERS = {
 };
 
 const pct = (v) => `${Math.round(v * 100)}%`;
+// How hard he's trying (0–100), in a word.
+const effortWord = (v) => (v < 20 ? 'Easy' : v < 40 ? 'Relaxed' : v <= 60 ? 'Normal' : v <= 80 ? 'Hard' : 'All out');
+// A batter's rating as his heat map shows it: red where he's dangerous, blue where he's weak.
+const heatRating = (v) => `<span class="rating ${v >= 65 ? 'hot' : v <= 40 ? 'cold' : ''}">${v}</span>`;
 
 // args: { game, challenge?, tracker?, earned?, seasonGameId? }. tracker and
 // earned carry the user's pitching stats and this game's achievements across
@@ -63,6 +69,7 @@ export function renderGame(app, args) {
     const uiRng = createRng(Date.now() >>> 0);
     const zone = new ZoneMover(F, uiRng);
     const userKey = game.userKey();
+    const youKey = mp?.seats.length === 2 ? null : userKey;   // passing one device around, neither team is "you"
     const guideMode = () => guideModeOf(prefs);
     const clockSeconds = () => clockSecondsOf(prefs);
     const autoBat = () => prefs.autoBat ?? true;
@@ -70,14 +77,19 @@ export function renderGame(app, args) {
     // Settings this game ignores aren't offered: multiplayer has no catcher's
     // calls and its server sims your hitters (they're set in your managing
     // turn); careers and some challenges sim your team's at-bats in one go;
-    // Pitch Clock Panic always has its clock.
-    const autoBatFixed = !!(mp || career || challenge?.autoOffense);
-    const clockRequired = challenge?.id === 'clock';
+    // Pitch Clock Panic always has its own clock.
+    const noSetting = [
+        ...(mp ? ['calls'] : []),
+        ...(mp || career || challenge?.autoOffense ? ['autobat'] : []),
+        ...(challenge?.id === 'clock' ? ['clock'] : []),
+    ];
     setSound(prefs.sound ?? true);
+    // Someone who asked their device for less movement gets no wind-up and no camera flashes.
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
     const looks = new Map();    // batter id → colours and number, worked out once
     const ui = {
-        mode: 'ready',          // ready | aiming | playback
+        mode: 'ready',          // ready | aiming | sending (multiplayer) | playback
         pitchIdx: 0,
         effort: 50,
         moveEffort: 50,
@@ -85,12 +97,17 @@ export function renderGame(app, args) {
         clock: null,            // { left, total } while the pitch clock runs
         scoutId: null,          // batter shown in the Batter tab instead of the one up
         queue: [],              // results waiting to be shown
-        current: null,          // { result, t, dur, hold }
+        current: null,          // the result on screen (nextInQueue): { result, t, wind, land, settle, end, … }
+        ksShown: 0,             // how many of the tracker's strikeouts are on the wall
+        atBat: null,            // your simmed half-inning playing back: { id, slot, pitcherId } on screen
+        help: null,             // the window over the game: 'help' | 'settings' (the zone and the clock wait)
+        flash: null,            // { t, seed } cameras going off in the stands
         markers: null,          // pitches to draw while playing back
         lastResult: null,
         tab: 'batter',
         side: null, heat: null,
         challengeResult: null,  // { status, reason, stars } once a challenge is settled
+        touch: window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false,
         toasts: [],             // achievements to announce when their pitch lands
         plan: null,             // { target, color, label } the spot to hit, until the next pitch
         call: null,             // the catcher's call for the next pitch (catcher-calls mode)
@@ -101,26 +118,8 @@ export function renderGame(app, args) {
         <div class="g-top"></div>
         <div class="g-left"></div>
         <div class="g-center">
-            <div class="plate-wrap"><canvas id="plate"></canvas></div>
-            <div class="plate-bar">
-                <label class="toggle">Break guide <select id="t-guide">
-                    <option value="show" ${guideMode() === 'show' ? 'selected' : ''}>always shown</option>
-                    <option value="hidden" ${guideMode() === 'hidden' ? 'selected' : ''}>hidden (know your break)</option>
-                </select></label>
-                <label class="toggle"><input type="checkbox" id="t-heat" ${prefs.showHeat ? 'checked' : ''}> Heat map</label>
-                <label class="toggle"><input type="checkbox" id="t-odds" ${prefs.showOdds ? 'checked' : ''}> Odds</label>
-                ${mp ? '' : `<label class="toggle"><input type="checkbox" id="t-calls" ${prefs.catcherCalls ? 'checked' : ''}> Catcher calls pitches</label>`}
-                ${autoBatFixed ? '' : `<label class="toggle" title="When your team bats: sim the whole half-inning, or manage each batter yourself"><input type="checkbox" id="t-autobat" ${autoBat() ? 'checked' : ''}> Auto-bat</label>`}
-                <label class="toggle"><input type="checkbox" id="t-sound" ${(prefs.sound ?? true) ? 'checked' : ''}> Sound</label>
-                <label class="toggle">Pitch clock <select id="t-clock">
-                    <option value="press" ${clockMode() === 'press' ? 'selected' : ''}>on</option>
-                    <option value="off" ${clockMode() === 'off' ? 'selected' : ''} ${clockRequired ? 'disabled' : ''}>${clockRequired ? 'off (not in Pitch Clock Panic)' : 'off'}</option>
-                </select> <select id="t-clock-secs" title="Seconds on the pitch clock" ${clockRequired ? 'disabled' : ''}>
-                    ${CLOCK_SECONDS.map((n) => `<option value="${n}" ${n === clockSeconds() ? 'selected' : ''}>${n} s</option>`).join('')}
-                </select></label>
-                <span class="spacer"></span>
-                <span class="muted" id="hint"></span>
-            </div>
+            <div class="plate-wrap"><canvas id="plate" role="img" aria-label="The view from behind the plate: the batter, the moving strike zone and the pitcher"></canvas></div>
+            <p class="field-line" id="hint" role="status"></p>
             <div class="odds panel" id="odds" hidden></div>
         </div>
         <div class="g-right"></div>
@@ -140,48 +139,63 @@ export function renderGame(app, args) {
         return { x: r.left + plate.px(x) * r.width / canvas.width, y: r.top + plate.py(y) * r.height / canvas.height };
     } };
 
+    // Who's batting and who's on the mound, on screen: the game itself, or your simmed half-inning
+    // as it plays back (the game is already past it).
+    const upKey = () => (ui.atBat ? userKey : game.battingKey);
+    const upSlot = () => ui.atBat?.slot ?? game.side(game.battingKey).batIdx;
+    const onMound = () => (ui.atBat ? league.players[ui.atBat.pitcherId] : game.pitcher());
+    const youPitch = () => !ui.atBat && game.isUserPitching();
+
     // ---------- panels ----------
     // view: a scoreboard snapshot (result.after) while results play back;
     // otherwise the game as it stands.
     function renderTop(view = null) {
         const st = view ? { ...game.state, ...view } : game.state;
         const battingNow = st.half === 'top' ? 'away' : 'home';
-        const away = game.team('away');
-        const home = game.team('home');
+        const b = st.over ? [null, null, null] : st.bases;
+        const [balls, strikes, outs] = st.over ? [0, 0, 0] : [st.balls, st.strikes, st.outs];
+        const lamps = (word, n, max, cls) => `<span class="lamps"><span class="lamp-word"><span class="wide">${word}</span><span class="narrow">${word[0]}</span></span>${
+            Array.from({ length: max }, (_, i) => `<i class="${i < n ? cls : ''}"></i>`).join('')}</span>`;
+        const bug = (key, t) => `<div class="bug-team ${!st.over && key === battingNow ? 'up' : ''}" title="${esc(t.city)} ${esc(t.name)}${youKey === key ? ' (your team)' : ''}">
+            <i style="background:${t.color}"></i><span>${t.abbr}${youKey === key ? '<small>★</small>' : ''}</span><b>${st.score[key]}</b></div>`;
+        const half = st.half === 'top' ? 'Top' : 'Bottom';
+        $('.g-top').innerHTML = `
+            <div class="top-btns">
+                <button class="menu-btn" data-act="menu" title="Menu (your game is saved)" aria-label="Menu">☰<span class="lbl"> Menu</span></button>
+                <button class="menu-btn" data-act="settings" title="Settings" aria-label="Settings">⚙<span class="lbl"> Settings</span></button>
+                <button class="menu-btn" data-act="help" title="How to play (?)" aria-label="How to play">?<span class="lbl"> Help</span></button>
+            </div>
+            <div class="panel situation" role="group" aria-label="${st.over ? 'Final' : `${half} of the ${ordinal(st.inning)}, ${plural(balls, 'ball')}, ${plural(strikes, 'strike')}, ${plural(outs, 'out')}`}">
+                <div class="bug">${bug('away', game.team('away'))}${bug('home', game.team('home'))}</div>
+                <div class="inning-label">${st.over ? 'Final' : `<span class="half">${st.half === 'top' ? '▲' : '▼'}</span> ${ordinal(st.inning)}`}</div>
+                <div class="bases" aria-hidden="true">
+                    <div class="base second ${b[1] ? 'on' : ''}"></div>
+                    <div class="base third ${b[2] ? 'on' : ''}"></div>
+                    <div class="base first ${b[0] ? 'on' : ''}"></div>
+                </div>
+                <div class="count">${lamps('Balls', balls, 3, 'b')}${lamps('Strikes', strikes, 2, 's')}${lamps('Outs', outs, 2, 'o')}</div>
+            </div>
+            <div class="panel linescore">${lineScore(st)}</div>`;
+        const line = $('.linescore');
+        line.scrollLeft = line.scrollWidth;    // extra innings: the latest ones
+    }
+
+    // Runs by inning, then runs, hits and errors.
+    function lineScore(st = game.state) {
+        const battingNow = st.half === 'top' ? 'away' : 'home';
         const cols = Math.max(st.settings.innings, st.line.away.length);
         const cell = (key, i) => {
             const v = st.line[key][i];
             const now = !st.over && i === st.inning - 1 && key === battingNow;
             return `<td class="inn ${now ? 'now' : ''}">${v === undefined ? '' : v}</td>`;
         };
-        const row = (key, t) => `<tr><td class="team" style="color:${t.color === '#111827' ? '#cbd5e1' : t.color}">${t.abbr}${game.userKey() === key ? ' ★' : ''}</td>
+        const row = (key, t) => `<tr><td class="team" style="color:${inkOn(t.color)}">${t.abbr}</td>
             ${Array.from({ length: cols }, (_, i) => cell(key, i)).join('')}
             <td class="rhe">${st.score[key]}</td><td class="rhe">${st.hits[key]}</td><td class="rhe">${st.errors[key]}</td></tr>`;
-        const dots = (n, max, cls) => Array.from({ length: max }, (_, i) => `<span class="dot ${i < n ? cls : ''}"></span>`).join('');
-        const b = st.over ? [null, null, null] : st.bases;
-        const [balls, strikes, outs] = st.over ? [0, 0, 0] : [st.balls, st.strikes, st.outs];
-        $('.g-top').innerHTML = `
-            <div class="top-btns">
-                <button class="menu-btn" data-act="menu" title="Menu">☰<span class="lbl"> Menu</span></button>
-                <button class="menu-btn" data-act="help" title="How to play (?)" aria-label="How to play">?<span class="lbl"> Help</span></button>
-            </div>
-            <div class="panel linescore"><table>
-                <tr><th></th>${Array.from({ length: cols }, (_, i) => `<th class="inn">${i + 1}</th>`).join('')}<th class="rhe">R</th><th class="rhe">H</th><th class="rhe">E</th></tr>
-                ${row('away', away)}${row('home', home)}
-            </table></div>
-            <div class="panel situation">
-                <div class="inning-label">${st.over ? 'Final' : `${st.half === 'top' ? '▲' : '▼'} ${ordinal(st.inning)}`}</div>
-                <div class="count">
-                    <span class="muted">B</span><span class="dots">${dots(balls, 3, 'b')}</span>
-                    <span class="muted">S</span><span class="dots">${dots(strikes, 2, 's')}</span>
-                    <span class="muted">O</span><span class="dots">${dots(outs, 2, 'o')}</span>
-                </div>
-                <div class="bases">
-                    <div class="base second ${b[1] ? 'on' : ''}"></div>
-                    <div class="base third ${b[2] ? 'on' : ''}"></div>
-                    <div class="base first ${b[0] ? 'on' : ''}"></div>
-                </div>
-            </div>`;
+        return `<table>
+            <tr><th></th>${Array.from({ length: cols }, (_, i) => `<th class="inn">${i + 1}</th>`).join('')}<th class="rhe">R</th><th class="rhe">H</th><th class="rhe">E</th></tr>
+            ${row('away', game.team('away'))}${row('home', game.team('home'))}
+        </table>`;
     }
 
     function renderPitcherPanel() {
@@ -191,96 +205,96 @@ export function renderGame(app, args) {
         if (ui.pitchIdx >= pitcher.pitches.length) ui.pitchIdx = 0;
         const energy = Math.max(0, 1 - status.fatigue);
         const preview = game.previewPitch(ui.pitchIdx, ui);
-        const breakIn = Math.hypot(preview.dx, preview.dy);
-        const busy = ui.mode !== 'ready';
         const keys = pitchKeys(pitcher.pitches);
+        ui.panelPitcher = pitcher.id;
         $('.g-left').innerHTML = `${hudHTML()}
             <div class="panel pitcher-card">
                 <div class="card-head"><span class="name">${esc(playerName(pitcher))}</span><span class="muted">${pitcher.throws}HP · ${pitcher.role}</span></div>
-                <div class="energy ${energy < 0.25 ? 'low' : energy < 0.5 ? 'mid' : ''}"><div style="width:${Math.round(energy * 100)}%"></div></div>
-                <div class="muted num pc-line"><span>Energy ${Math.round(energy * 100)}% · ${status.pitches} pitch${status.pitches === 1 ? '' : 'es'}</span><span>${ipText(box.outs)} IP · ${box.h} H · ${box.r} R · ${box.bb} BB · ${box.k} K</span></div>
+                <div class="energy ${energy < 0.25 ? 'low' : energy < 0.5 ? 'mid' : ''}" title="His energy: as it drops he throws slower and misses by more"><div style="width:${Math.round(energy * 100)}%"></div></div>
+                <div class="muted num pc-line"><span>Energy ${Math.round(energy * 100)}% · ${plural(status.pitches, 'pitch', 'pitches')}</span><span>${ipText(box.outs)} IP · ${box.h} H · ${box.r} R · ${box.bb} BB · ${box.k} K</span></div>
             </div>
             <div class="panel pitch-panel">
                 ${callCard()}
-                <h3>Pitch</h3>
                 <div class="arsenal">
+                    <div class="arsenal-head" aria-hidden="true"><h3>Pick a pitch</h3><span title="How good his velocity, movement and control are with each pitch">VEL</span><span>MOV</span><span>CTL</span></div>
                     ${pitcher.pitches.map((p, i) => {
                         const t = PITCH_TYPES[p.type];
-                        return `<button data-pitch="${i}" class="${i === ui.pitchIdx ? 'sel' : ''}">
+                        return `<button data-pitch="${i}" class="${i === ui.pitchIdx ? 'sel' : ''}" aria-pressed="${i === ui.pitchIdx}">
                             <span class="key" title="Press ${keys[i]} or ${i + 1}">${keys[i]}</span>
-                            <span><span class="swatch" style="background:${t.color}"></span><span class="pname">${esc(p.type)}</span></span>
-                            <span class="pr">V${p.velo} M${p.move} C${p.control}</span>
+                            <span class="pname"><span class="swatch" style="background:${t.color}"></span>${esc(p.type)}</span>
+                            <span class="pr">${rating(p.velo)}</span><span class="pr">${rating(p.move)}</span><span class="pr">${rating(p.control)}</span>
                         </button>`;
                     }).join('')}
                 </div>
                 <div class="slider">
-                    <label><span>Velocity effort</span><span id="v-eff">${ui.effort}</span></label>
-                    <input type="range" min="0" max="100" value="${ui.effort}" data-slider="effort">
+                    <label for="s-eff"><span>Velocity effort</span><b id="v-eff">${effortWord(ui.effort)}</b></label>
+                    <input type="range" id="s-eff" min="0" max="100" value="${ui.effort}" data-slider="effort">
                 </div>
                 <div class="slider">
-                    <label><span>Movement effort</span><span id="m-eff">${ui.moveEffort}</span></label>
-                    <input type="range" min="0" max="100" value="${ui.moveEffort}" data-slider="moveEffort">
+                    <label for="s-move"><span>Movement effort</span><b id="m-eff">${effortWord(ui.moveEffort)}</b></label>
+                    <input type="range" id="s-move" min="0" max="100" value="${ui.moveEffort}" data-slider="moveEffort">
                 </div>
-                <div class="preview">
-                    <div><b id="pv-velo">${preview.velocity.toFixed(1)}</b><span>mph</span></div>
-                    <div><b id="pv-break">${breakIn.toFixed(1)}"</b><span>break</span></div>
-                    <div><b id="pv-scatter">±${preview.scatter.toFixed(1)}"</b><span>scatter</span></div>
+                <div class="preview" title="Trying harder adds speed or break, but he misses by more and tires faster">
+                    <div><b id="pv-velo"></b><span>mph</span></div>
+                    <div><b id="pv-break"></b><span>break</span></div>
+                    <div><b id="pv-scatter"></b><span>typical miss</span></div>
                 </div>
             </div>
-            <button class="primary pitch-btn" data-act="pitch" ${busy ? 'disabled' : ''}>${ui.mode === 'aiming' ? '<span class="no-touch">Click the zone to throw</span><span class="touch-only">Touch the zone to throw</span>' : 'Pitch<span class="no-touch"> (Space)</span>'}</button>
             ${visitButton()}`;
+        updatePreview(preview);
     }
 
-    function updatePreview() {
-        const preview = game.previewPitch(ui.pitchIdx, ui);
+    function updatePreview(preview = game.previewPitch(ui.pitchIdx, ui)) {
         const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
-        set('#v-eff', ui.effort);
-        set('#m-eff', ui.moveEffort);
+        set('#v-eff', effortWord(ui.effort));
+        set('#m-eff', effortWord(ui.moveEffort));
         set('#pv-velo', preview.velocity.toFixed(1));
         set('#pv-break', Math.hypot(preview.dx, preview.dy).toFixed(1) + '"');
         set('#pv-scatter', '±' + preview.scatter.toFixed(1) + '"');
     }
 
     function renderOffensePanel() {
-        const key = game.battingKey;
+        const key = upKey();
         const side = game.side(key);
-        const pitcher = game.pitcher();
-        const status = game.pitcherStatus();
+        const pitcher = onMound();
+        const auto = autoBat() && !mp;
         const due = [0, 1, 2].map((k) => {
-            const slot = (side.batIdx + k) % 9;
+            const slot = (upSlot() + k) % 9;
             const b = league.players[side.lineup[slot].id];
             return `<tr class="${k === 0 ? 'current' : ''}"><td>${slot + 1}</td><td><span class="pos">${side.lineup[slot].pos}</span></td>
-                <td>${esc(shortName(b))}</td><td>${battingSide(b, pitcher)}</td><td class="r">${rating(b.contact)}</td><td class="r">${rating(b.power)}</td><td class="r">${rating(b.eye)}</td><td class="r">${todayLine(b.id)}</td></tr>`;
+                <td>${esc(shortName(b))}</td><td class="r">${rating(b.contact)}</td><td class="r">${rating(b.power)}</td>${auto ? '' : `<td class="r">${todayLine(b.id)}</td>`}</tr>`;
         }).join('');
         const bench = game.bench(key).map((id) => league.players[id]);
         const busy = ui.mode !== 'ready';
         $('.g-left').innerHTML = `${hudHTML()}
             <div class="panel offense">
-                <h3>Your turn at bat</h3>
-                <div>Facing <b>${esc(playerName(pitcher))}</b> <span class="muted">${pitcher.throws}HP · ${status.pitches} pitches</span></div>
+                <h3>Your team is batting</h3>
+                <div>Facing <b>${esc(playerName(pitcher))}</b> <span class="muted">${pitcher.throws}HP${auto ? '' : ` · ${plural(game.pitcherStatus().pitches, 'pitch', 'pitches')}`}</span></div>
                 <table class="grid">
-                    <tr><th>#</th><th></th><th>Due up</th><th>B</th><th class="r">CON</th><th class="r">POW</th><th class="r">EYE</th><th class="r">Today</th></tr>
+                    <tr><th>#</th><th></th><th>Due up</th><th class="r">CON</th><th class="r">POW</th>${auto ? '' : '<th class="r">Today</th>'}</tr>
                     ${due}
                 </table>
+                ${auto ? `<div class="actions"><button data-act="skip-half">Skip to the end of the inning</button></div>
+                <div class="muted small-note">Want to pinch-hit or go batter by batter? Turn off “Sim my team’s at-bats” in <button class="link" data-act="settings">Settings</button>.</div>` : `
                 <div>
-                    <div class="muted" style="font-size:12px;margin-bottom:4px">Pinch hit for ${esc(shortName(game.batter()))}</div>
+                    <div class="muted" style="font-size:12px;margin-bottom:4px">Pinch-hit for ${esc(shortName(game.batter()))}</div>
                     ${bench.length ? `<div style="display:flex;gap:6px">
-                        <select id="ph-pick" style="flex:1">${bench.map((b) => `<option value="${b.id}">${b.pos} ${esc(shortName(b))} (${b.bats}) C${b.contact} P${b.power} E${b.eye}</option>`).join('')}</select>
+                        <select id="ph-pick" aria-label="Pinch hitter" style="flex:1;min-width:0">${bench.map((b) => `<option value="${b.id}">${b.pos} ${esc(shortName(b))} (${b.bats}) CON ${b.contact} POW ${b.power}</option>`).join('')}</select>
                         <button data-act="pinch" ${busy || game.state.balls + game.state.strikes > 0 ? 'disabled' : ''}>Send up</button>
                     </div>` : '<div class="muted">Bench is empty.</div>'}
                 </div>
                 <div class="actions">
                     <button class="primary" data-act="sim-pa" ${busy ? 'disabled' : ''}>Sim batter<span class="no-touch"> (Space)</span></button>
                     <button data-act="sim-half" ${busy ? 'disabled' : ''}>Sim rest of inning</button>
-                </div>
+                </div>`}
             </div>`;
     }
 
     function renderRight() {
-        const tabs = [['batter', 'Batter'], ['lineup', 'Lineup'], ['pen', 'Bullpen'], ['box', 'Box']];
+        const tabs = [['batter', 'Batter'], ['lineup', 'Lineup'], ['pen', 'Bullpen'], ['box', 'Box score']];
         let body = '';
         if (ui.tab === 'batter') body = batterCard();
-        if (ui.tab === 'lineup') body = lineupTable(game.battingKey);
+        if (ui.tab === 'lineup') body = lineupTable(upKey());
         if (ui.tab === 'pen') body = bullpenTable();
         if (ui.tab === 'box') body = boxScore();
         $('.g-right').innerHTML = `
@@ -291,42 +305,45 @@ export function renderGame(app, args) {
         const thumb = $('.heat-thumb');
         if (thumb) {
             const b = shownBatter();
-            drawHeatThumb(thumb, b.heat, battingSide(b, game.pitcher()) === 'L');
+            drawHeatThumb(thumb, b.heat, battingSide(b, onMound()) === 'L');
         }
     }
 
     // The batter up, or one picked from the Lineup tab (ui.scoutId).
     function shownBatter() {
-        return ui.scoutId ? league.players[ui.scoutId] : game.batter();
+        return league.players[ui.scoutId ?? ui.atBat?.id] ?? game.batter();
     }
 
     function batterCard() {
         const b = shownBatter();
-        const up = !ui.scoutId || ui.scoutId === game.batter().id;
-        const pitcher = game.pitcher();
+        const up = !ui.scoutId || ui.scoutId === (ui.atBat?.id ?? game.batter().id);
+        const pitcher = onMound();
         const side = battingSide(b, pitcher);
-        const pitches = up ? game.state.pa.pitches : [];
-        const slot = game.side(game.battingKey).lineup.find((s) => s.id === b.id);
+        const pitches = up && !ui.atBat ? game.state.pa.pitches : [];
+        const slot = game.side(upKey()).lineup.find((s) => s.id === b.id);
         return `
             ${up ? '' : `<div class="scout-note">Scouting report <button class="small" data-act="unscout">Back to the batter up</button></div>`}
             <div class="card-head"><span class="name">${esc(playerName(b))}</span><span class="muted">${slot?.pos ?? b.pos} · bats ${side}${b.bats === 'S' ? ' (S)' : ''}</span></div>
-            <div class="muted" style="font-size:12px">Today: ${todayLine(b.id)}</div>
+            ${ui.atBat ? '' : `<div class="muted" style="font-size:12px">Today: ${todayLine(b.id)}</div>`}
             <div class="batter-ratings">
-                <div><b>${rating(b.contact)}</b><span>CONTACT</span></div>
-                <div><b>${rating(b.power)}</b><span>POWER</span></div>
-                <div><b>${rating(b.eye)}</b><span>EYE</span></div>
-                <div><b>${rating(b.speed)}</b><span>SPEED</span></div>
-                <div><b>${rating(b.vsFast)}</b><span>VS FAST</span></div>
-                <div><b>${rating(b.vsBreak)}</b><span>VS BREAK</span></div>
-                <div><b>${rating(b.vsOff)}</b><span>VS OFF</span></div>
-                <div><b>${b.bats}</b><span>BATS</span></div>
+                <div><b>${heatRating(b.contact)}</b><span>Contact</span></div>
+                <div><b>${heatRating(b.power)}</b><span>Power</span></div>
+                <div><b>${heatRating(b.eye)}</b><span>Eye</span></div>
+                <div><b>${heatRating(b.speed)}</b><span>Speed</span></div>
+            </div>
+            <div class="batter-ratings three">
+                <div><b>${heatRating(b.vsFast)}</b><span>vs fastballs</span></div>
+                <div><b>${heatRating(b.vsBreak)}</b><span>vs breaking</span></div>
+                <div><b>${heatRating(b.vsOff)}</b><span>vs off-speed</span></div>
             </div>
             <div class="batter-body">
-                <div><canvas class="heat-thumb"></canvas><div class="muted" style="font-size:11px;margin-top:3px">Heat map (red = hot)</div></div>
+                <div><canvas class="heat-thumb" role="img" aria-label="Where he hits it well (red) and badly (blue), from behind the plate"></canvas></div>
                 <div class="pa-pitches">
-                    ${pitches.length ? pitches.map((p, i) => `<div><span class="swatch" style="background:${p.color}"></span>${i + 1}. ${p.abbr} ${p.velocity.toFixed(0)} · ${callWord(p.call)}</div>`).join('') : `<span class="muted">${up ? 'No pitches yet this at-bat.' : ''}</span>`}
+                    <h3>${up && !ui.atBat ? 'This at-bat' : 'Heat map'}</h3>
+                    ${pitches.length ? pitches.map((p, i) => `<div><span class="swatch" style="background:${p.color}"></span>${i + 1}. ${p.abbr} ${p.velocity.toFixed(0)} · ${callWord(p.call)}</div>`).join('') : `<span class="muted">${up && !ui.atBat ? 'No pitches yet.' : 'Where he hits it well and where he struggles.'}</span>`}
                 </div>
             </div>
+            <div class="muted small-note"><span class="hot">Red</span>: he’s dangerous. <span class="cold">Blue</span>: he struggles.</div>
             ${scoutingTable(b, pitcher)}`;
     }
 
@@ -345,7 +362,7 @@ export function renderGame(app, args) {
         const leagueTypeCache = leagueTypes();
         const mine = league.pitchStats?.[b.id] ?? {};
         const arsenal = pitcher.pitches.map((p) => p.type);
-        const keys = game.isUserPitching() ? pitchKeys(pitcher.pitches) : [];
+        const keys = youPitch() ? pitchKeys(pitcher.pitches) : [];
         const others = Object.keys(mine).filter((t) => !arsenal.includes(t) && rates(mine[t]).pa >= 5)
             .sort((x, y) => rates(mine[y]).pa - rates(mine[x]).pa);
         const fmt3 = (v) => (Number.isNaN(v) ? '–' : v.toFixed(3).replace(/^0/, ''));
@@ -361,34 +378,31 @@ export function renderGame(app, args) {
             return `<tr class="${small ? 'small' : ''} ${i !== undefined ? 'theirs' : ''}">
                 <td>${i !== undefined && keys[i] ? `<span class="kbd">${keys[i]}</span>` : ''}<span class="swatch" style="background:${t.color}"></span>${esc(type)}</td>
                 <td class="r">${r.pa}</td><td class="r">${fmt3(r.avg)}</td><td class="r ${cls}"><b>${fmt3(r.ops)}</b></td>
-                <td class="r">${pct(r.k)}</td><td class="r ${wcls}">${pct(r.whiff)}</td></tr>`;
+                <td class="r ${wcls}">${pct(r.whiff)}</td></tr>`;
         };
-        return `<h3 style="margin-top:12px">Vs pitch types</h3>
-            <table class="grid scout">
-                <tr><th>Pitch</th><th class="r">PA</th><th class="r">AVG</th><th class="r">OPS</th><th class="r">K%</th><th class="r">Whiff</th></tr>
-                ${arsenal.map((type, i) => row(type, i)).join('')}
-                ${others.length ? `<tr><td colspan="6" class="muted" style="font-size:11px">Other pitches</td></tr>${others.map((type) => row(type)).join('')}` : ''}
-            </table>
-            <div class="muted" style="font-size:11px;margin-top:4px">His results in all games in this league, by the pitch that ended each plate appearance (Whiff = misses per swing, every pitch). <span class="hot">Red</span> means he hits it well, <span class="cold">blue</span> means he struggles; faded rows are small samples.</div>`;
+        const head = '<tr><th>Pitch</th><th class="r" title="Plate appearances that ended on it">PA</th><th class="r">AVG</th><th class="r">OPS</th><th class="r" title="How often he misses when he swings at it">Whiff</th></tr>';
+        return `<h3 style="margin-top:12px">Against ${youPitch() ? 'your' : 'these'} pitches</h3>
+            <table class="grid scout">${head}${arsenal.map((type, i) => row(type, i)).join('')}</table>
+            ${others.length ? `<details class="more" ${ui.morePitches ? 'open' : ''}><summary>Other pitches</summary><table class="grid scout">${head}${others.map((type) => row(type)).join('')}</table></details>` : ''}
+            <div class="muted small-note">His record in this league. Faded rows: fewer than 10 plate appearances.</div>`;
     }
 
     function lineupTable(key) {
         const side = game.side(key);
         const t = game.team(key);
-        const pitcher = game.pitcher();
+        const pitcher = onMound();
         return `<h3>${esc(t.city)} ${esc(t.name)}</h3>
             <div class="lineup-cards">
             ${side.lineup.map((s, i) => {
                 const b = league.players[s.id];
                 const [best, worst] = bestWorst(league, b);
-                return `<button class="lineup-card ${i === side.batIdx && key === game.battingKey ? 'current' : ''}" data-scout="${b.id}">
+                return `<button class="lineup-card ${i === upSlot() ? 'current' : ''}" data-scout="${b.id}">
                     <div class="lc-top"><span>${i + 1}. <span class="pos">${s.pos}</span> <b>${esc(shortName(b))}</b> <span class="muted">${battingSide(b, pitcher)}</span></span><span class="muted">${todayLine(b.id)}</span></div>
-                    <div class="lc-ratings">CON ${rating(b.contact)} POW ${rating(b.power)} EYE ${rating(b.eye)} SPD ${rating(b.speed)}</div>
-                    <div class="lc-ratings">vs FB ${rating(b.vsFast)} BRK ${rating(b.vsBreak)} OFF ${rating(b.vsOff)}${best ? ` · <span class="hot">${best}</span>` : ''}${worst ? ` · <span class="cold">${worst}</span>` : ''}</div>
+                    <div class="lc-ratings">Contact ${heatRating(b.contact)} · Power ${heatRating(b.power)} · Eye ${heatRating(b.eye)}${best ? ` · <span class="hot">${best}</span>` : ''}${worst ? ` · <span class="cold">${worst}</span>` : ''}</div>
                 </button>`;
             }).join('')}
             </div>
-            <div class="muted" style="font-size:11px;margin-top:4px">Click a batter for his scouting report.</div>`;
+            <div class="muted" style="font-size:11px;margin-top:6px">After the ratings: the pitch he hits <span class="hot">best</span> and <span class="cold">worst</span>, with his OPS. ${ui.touch ? 'Tap' : 'Click'} a batter for his scouting report.</div>`;
     }
 
     function bullpenTable() {
@@ -409,7 +423,7 @@ export function renderGame(app, args) {
                 <td class="r">${used ? `<span class="muted">${status}</span>` : `<button class="small" data-relieve="${id}" ${canChange ? '' : 'disabled'}>Bring in</button>`}</td>
             </tr>`;
         }).join('');
-        return `<h3>Your staff</h3><table class="grid"><tr><th>Pitcher</th><th class="r">V/M/C</th><th></th></tr>${rows}</table>
+        return `<h3>Your staff</h3><table class="grid"><tr><th>Pitcher</th><th class="r" title="Velocity / movement / control">VEL/MOV/CTL</th><th></th></tr>${rows}</table>
             <div class="muted" style="font-size:11px;margin-top:6px">${game.isUserPitching() ? 'Changes happen between pitches.' : 'You can change pitchers when you are in the field.'}</div>`;
     }
 
@@ -418,13 +432,13 @@ export function renderGame(app, args) {
             const b = game.pitchBox(id);
             return `<tr><td>${esc(shortName(league.players[id]))}</td><td class="r">${ipText(b.outs)}</td><td class="r">${b.h}</td><td class="r">${b.r}</td><td class="r">${b.er}</td><td class="r">${b.bb}</td><td class="r">${b.k}</td><td class="r">${b.pitches}</td></tr>`;
         }).join('');
-        const head = '<tr><th>Pitcher</th><th class="r">IP</th><th class="r">H</th><th class="r">R</th><th class="r">ER</th><th class="r">BB</th><th class="r">K</th><th class="r">P</th></tr>';
-        return ['away', 'home'].map((key) => `<h3>${game.team(key).abbr} pitching</h3><table class="grid">${head}${pitchRows(key)}</table>`).join('<br>');
+        const head = '<tr><th>Pitcher</th><th class="r">IP</th><th class="r">H</th><th class="r">R</th><th class="r">ER</th><th class="r">BB</th><th class="r">K</th><th class="r" title="Pitches">P</th></tr>';
+        return `<div class="linescore in-box">${lineScore()}</div>${['away', 'home'].map((key) => `<h3>${esc(game.team(key).city)} pitching</h3><table class="grid">${head}${pitchRows(key)}</table>`).join('')}`;
     }
 
     function renderLog() {
         const log = game.state.log.slice(-80).reverse();
-        $('.log').innerHTML = log.map((l) => `<div class="${l.kind}"><span class="inn">${l.half === 'top' ? '▲' : '▼'}${l.inning}</span>${esc(l.text)}</div>`).join('');
+        $('.log').innerHTML = !log.length ? '<span class="muted">Nothing yet.</span>' : log.map((l) => `<div class="${l.kind}"><span class="inn">${l.half === 'top' ? '▲' : '▼'}${l.inning}</span>${esc(l.text)}</div>`).join('');
     }
 
     function renderOdds(result) {
@@ -448,22 +462,23 @@ export function renderGame(app, args) {
 
     function renderHint() {
         let text = '';
-        if (ui.mode === 'playback') text = ui.touch ? 'Tap the field to continue' : 'Click or press Space to continue';
+        const skip = `${ui.touch ? 'Tap' : 'Click'} the field to skip ahead.`;
+        if (ui.mode === 'playback') text = ui.current?.fast || ui.queue[0]?.speed === 'fast' ? `Your team is batting. ${skip}` : skip;
         else if (ui.mode === 'sending') text = 'Sending the pitch…';
         else if (mp && !mp.myTurn && !game.state.over) text = 'Waiting for your opponent to pitch';
+        else if (ui.challengeResult) text = '';
         else if (game.state.over) text = 'Game over';
         else if (game.isUserPitching()) {
-            text = ui.mode === 'aiming' && ui.touch
-                ? `Press and drag to aim, then lift your finger to throw${guideMode() === 'hidden' ? ' (guide hidden)' : ''}.`
-                : ui.mode === 'aiming'
-                ? `Click to throw—the ball breaks from where you click${guideMode() === 'hidden' ? ' (guide hidden)' : ''}.`
-                : 'The dashed line shows how this pitch will break.';
-        } else text = 'Your team is up to bat';
+            text = ui.touch
+                ? 'Press and drag to aim, then lift your finger to throw.'
+                : `Click to throw${guideMode() === 'show' ? '. The ball breaks along the dashed line' : '—the ball breaks from where you click'}.`;
+        } else text = 'Your team is up to bat.';
         $('#hint').textContent = text;
     }
 
     function refreshAll() {
         $('.g-left').classList.remove('busy');
+        ui.ksShown = tracker.ks?.length ?? 0;
         if (ui.scoutId === game.state.pa?.batterId) ui.scoutId = null;
         renderTop();
         if (game.state.over || ui.challengeResult) {
@@ -484,24 +499,33 @@ export function renderGame(app, args) {
         else if (career && !game.state.over && ui.mode === 'ready' && game.isUserPitching() && careerOut()) careerSimRest();
         else if (career) careerHookCheck();
         else if (ui.mode === 'ready' && game.isUserPitching() && game.mustChangePitcher(userKey, true)) showForcedChange();
-        maybeStartClock();
         maybeCall();
         if (!prefs.seenHelp && !mp && !game.state.over && game.isUserPitching() && ui.mode === 'ready' && !$('#overlay').innerHTML) showHelp(true);
     }
 
-    // ---------- help ----------
-    // Its own layer, so it can open over anything and close without
-    // disturbing what was underneath. The clock waits while it is open.
-    function showHelp(first = false) {
+    // ---------- help and settings ----------
+    // Their own layer, so they can open over anything and close without
+    // disturbing what was underneath. The clock waits while one is open.
+    function showLayer(kind, html) {
         if (ui.mode === 'sending') return;
-        ui.help = true;   // the zone and the clock wait where they are until help closes (no fresh start)
-        ui.touchAim = false;
-        if (!prefs.seenHelp) { prefs.seenHelp = true; app.savePrefs(); }
-        $('#help-layer').innerHTML = helpHTML({ first });
+        ui.help = kind;   // the zone and the clock wait where they are until it closes (no fresh start)
+        ui.touchAim = null;
+        $('#help-layer').innerHTML = html;
         $('#help-layer button.primary')?.focus({ preventScroll: true });
     }
+    function showHelp(first = false) {
+        if (!prefs.seenHelp) { prefs.seenHelp = true; app.savePrefs(); }
+        showLayer('help', helpHTML({ first }));
+    }
+    function showSettings() {
+        showLayer('settings', `<div class="overlay"><div class="panel settings-panel" role="dialog" aria-label="Settings">
+            <h2>Settings</h2>
+            ${settingsHTML(prefs, { skip: noSetting })}
+            <div class="row-actions"><button class="primary" data-act="help-close">Done</button></div>
+        </div></div>`);
+    }
     function closeHelp() {
-        ui.help = false;
+        ui.help = null;
         $('#help-layer').innerHTML = '';
         if (ui.mode === 'aiming') {
             // no free freeze-frame: the zone jumps to a new spot (as fast as it was) and a click
@@ -511,6 +535,21 @@ export function renderGame(app, args) {
             zone.t = t;
             ui.aimStartedAt = performance.now();
         }
+        // "Sim my team's at-bats" may have been turned on or off while they're up.
+        if (ui.mode === 'ready' && game.isUserBatting() && !game.state.over && !ui.challengeResult && autoOffense() !== 'played') renderOffensePanel();
+        renderHint();
+    }
+    // A setting was changed (and saved): what it means for the game on screen.
+    function settingChanged(key) {
+        if (key === 'sound') {
+            setSound(prefs.sound);
+            if (prefs.sound) sfx.pop(true);
+        } else if (key === 'odds') renderOdds(ui.lastResult);
+        else if (key === 'clock') restartClock();
+        else if (key === 'calls') {
+            if (!prefs.catcherCalls) { ui.call = null; ui.plan = null; }
+            if (['ready', 'aiming'].includes(ui.mode) && game.isUserPitching() && !game.state.over && !ui.challengeResult) { maybeCall(); renderPitcherPanel(); }
+        }
     }
 
     function showFinal() {
@@ -518,16 +557,27 @@ export function renderGame(app, args) {
         const winner = st.winner ? game.team(st.winner) : null;   // none: a multiplayer game cancelled before anyone joined
         const userWon = userKey === st.winner;
         const how = st.endedBy === 'resigned' ? ' (the other side resigned)' : st.endedBy === 'called' ? ' (game called: under these rules it would never end)' : '';
-        const pitching = boxScore();
+        const wentLong = winner && st.inning > st.settings.innings ? ` in ${st.inning} innings` : '';
+        const row = (key) => {
+            const t = game.team(key);
+            return `<tr class="${st.winner === key ? 'won' : ''}"><td><i style="background:${t.color}"></i>${esc(t.city)} ${esc(t.name)}${youKey === key ? ' <span class="muted">(you)</span>' : ''}</td><td>${st.score[key]}</td></tr>`;
+        };
+        // Your pitching: the whole staff's, or your own pitcher's in a career.
+        const mine = !userKey ? [] : (career ? [PID] : game.side(userKey).pitchersUsed).map((id) => game.pitchBox(id));
+        const sum = (k) => mine.reduce((n, b) => n + b[k], 0);
+        const tiles = [['IP', ipText(sum('outs'))], ['K', sum('k')], ['H', sum('h')], ['BB', sum('bb')], ['R', sum('r')], ['Pitches', sum('pitches')]];
+        const feats = [...new Set(earned)].map((id) => ACHIEVEMENT_BY_ID[id]).filter(Boolean);
         $('#overlay').innerHTML = `
-            <div class="overlay"><div class="panel">
-                <h2>${!winner ? 'Game cancelled' : userWon ? 'You win!' : 'Tough loss.'}</h2>
-                <div class="final-score">${game.team('away').abbr} ${st.score.away}, ${game.team('home').abbr} ${st.score.home}</div>
-                <div class="muted" style="margin-bottom:12px">${winner ? `${esc(winner.city)} ${esc(winner.name)} win${st.inning > st.settings.innings ? ` in ${st.inning}` : ''}${how}.` : 'Nobody joined before it was cancelled.'}</div>
-                ${pitching}
+            <div class="overlay"><div class="panel final">
+                <h2>${!winner ? 'Game cancelled' : !youKey ? 'Final' : userWon ? 'You win!' : 'Tough loss.'}</h2>
+                <table class="final-score">${row('away')}${row('home')}</table>
+                ${winner ? (how || wentLong ? `<p class="muted">Final${wentLong}${how}.</p>` : '') : '<p class="muted">Nobody joined before it was cancelled.</p>'}
+                ${youKey && sum('pitches') ? `<h3>Your pitching</h3><div class="c-line">${tiles.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>` : ''}
+                ${feats.length ? `<p class="feats">${feats.map((a) => `<span title="${esc(a.desc)}">${a.icon} ${esc(a.name)}</span>`).join('')}</p>` : ''}
+                <details class="more"><summary>Box score</summary>${boxScore()}</details>
                 <div class="row-actions">
-                    <button data-act="menu">Main menu</button>
-                    ${career ? '<button class="primary" data-act="career">Back to the career</button>' : mp ? '<button class="primary" data-act="lobby">Back to multiplayer</button>' : inSeason ? '<button class="primary" data-act="season">Back to the season</button>' : '<button class="primary" data-act="again">Play again</button>'}
+                    <button data-act="menu">Menu</button>
+                    ${career ? '<button class="primary" data-act="career">Back to the career</button>' : mp ? '<button class="primary" data-act="lobby">Back to multiplayer</button>' : inSeason ? '<button class="primary" data-act="season">Back to the season</button>' : '<button data-act="lineup">Change lineup</button><button class="primary" data-act="again">Play again</button>'}
                 </div>
             </div></div>`;
     }
@@ -681,7 +731,7 @@ export function renderGame(app, args) {
             ui.mpChanging = false;
             ui.pitchIdx = 0;
             if (ui.mode === 'aiming') { ui.mode = 'ready'; ui.clock = null; }   // the zone starts over for the new pitcher
-            ui.touchAim = false;
+            ui.touchAim = null;
             $('#overlay').innerHTML = '';
             refreshAll();
         } catch (e) {
@@ -697,7 +747,7 @@ export function renderGame(app, args) {
             // A move the server refused: say why and carry on.
             ui.mpStale = null;
             alert(e.message);
-            refreshAll();   // the Pitch button and hint come back
+            refreshAll();   // the panels and the hint come back
             return;
         }
         $('#overlay').innerHTML = `
@@ -776,8 +826,10 @@ export function renderGame(app, args) {
     // spot is ringed on the zone. Shake him off for another pitch, or pick a
     // pitch yourself and he sets the spot for it.
     function maybeCall() {
-        if (!catcherCalls() || ui.call || !['ready', 'aiming'].includes(ui.mode) || !game.isUserPitching() || ui.challengeResult || $('#overlay').innerHTML) return;
-        makeCall({});
+        if (!catcherCalls() || ui.call || game.state.over || !['ready', 'aiming'].includes(ui.mode) || !game.isUserPitching() || ui.challengeResult || $('#overlay').innerHTML) return;
+        // A pitch picked while the last one was still playing back: he sets the spot for it.
+        makeCall(ui.nextPick == null ? {} : { pitchIdx: ui.nextPick });
+        ui.nextPick = null;
         renderPitcherPanel();
     }
     function makeCall(opts) {
@@ -797,7 +849,19 @@ export function renderGame(app, args) {
         renderPitcherPanel();
     }
     function selectPitch(i) {
-        if (catcherCalls() && ui.mode !== 'playback' && (!ui.call || ui.call.pitchIdx !== i)) makeCall({ pitchIdx: i });
+        if (!['ready', 'aiming'].includes(ui.mode)) {
+            // The last pitch is still playing back: pick the next one, as long as the same man will throw it.
+            if (!game.isUserPitching() || game.state.over || game.pitcher().id !== ui.panelPitcher) return;
+            ui.pitchIdx = i;
+            ui.nextPick = i;
+            for (const b of app.root.querySelectorAll('[data-pitch]')) {
+                b.classList.toggle('sel', Number(b.dataset.pitch) === i);
+                b.setAttribute('aria-pressed', Number(b.dataset.pitch) === i);
+            }
+            updatePreview();
+            return;
+        }
+        if (catcherCalls() && (!ui.call || ui.call.pitchIdx !== i)) makeCall({ pitchIdx: i });
         else ui.pitchIdx = i;
         renderPitcherPanel();
     }
@@ -829,7 +893,7 @@ export function renderGame(app, args) {
         if (mp || !game.isUserPitching()) return '';
         const used = visitUsed();
         return `<button class="visit-btn" data-act="visit" ${used || ui.mode === 'playback' ? 'disabled' : ''}
-            title="Stops the clock and resets it. One visit an inning.">🧢 Catcher’s visit <span class="muted">${used ? 'used this inning' : '1 left this inning'}</span></button>`;
+            title="Stops the clock while he comes out and tells you what to throw. Once an inning.">🧢 <span><b>Catcher’s visit</b><small>${used ? 'Used this inning' : 'Ask him what to throw (once an inning)'}</small></span></button>`;
     }
 
     function startVisit() {
@@ -863,7 +927,6 @@ export function renderGame(app, args) {
         ui.clock = null;
         renderPitcherPanel();
         renderHint();
-        maybeStartClock();
     }
 
     function visitHTML(a, catcherName) {
@@ -877,15 +940,15 @@ export function renderGame(app, args) {
         const dot = (o, i) => `<g><circle cx="${spots[i].x}" cy="${spots[i].y}" r="2.3" fill="${o.color}" stroke="#fff" stroke-width="0.35"/>
             <text x="${spots[i].x}" y="${spots[i].y + 0.9}" text-anchor="middle" font-size="2.6" font-weight="700" fill="#fff">${i + 1}</text></g>`;
         const av = a.avoid;
-        const svg = `<svg class="visit-zone" viewBox="-17 -21 34 42" aria-label="Where to throw">
-            <rect x="-17" y="-21" width="34" height="42" fill="#123a28"/>
+        const svg = `<svg class="visit-zone" viewBox="-19 -21 38 42" aria-label="Where to throw">
+            <rect x="-19" y="-21" width="38" height="42" fill="#123a28"/>
             ${av ? `<g stroke="#ff6b6b" stroke-width="0.5"><circle cx="${av.target.x}" cy="${-av.target.y}" r="2.6" fill="rgba(229,72,77,0.25)"/>
                 <path d="M${av.target.x - 1.4} ${-av.target.y - 1.4}l2.8 2.8M${av.target.x + 1.4} ${-av.target.y - 1.4}l-2.8 2.8"/></g>` : ''}
             <g stroke="rgba(255,255,255,0.25)" stroke-width="0.2">
                 <path d="M${-ZONE.halfW / 3} ${-ZONE.halfH}v${2 * ZONE.halfH}M${ZONE.halfW / 3} ${-ZONE.halfH}v${2 * ZONE.halfH}M${-ZONE.halfW} ${-ZONE.halfH / 3}h${2 * ZONE.halfW}M${-ZONE.halfW} ${ZONE.halfH / 3}h${2 * ZONE.halfW}"/>
             </g>
             <rect x="${-ZONE.halfW}" y="${-ZONE.halfH}" width="${2 * ZONE.halfW}" height="${2 * ZONE.halfH}" fill="none" stroke="#fff" stroke-width="0.4"/>
-            <text x="${a.side === 'R' ? -14.5 : 14.5}" y="1" text-anchor="middle" font-size="2.6" fill="#cfd8d3">${a.side}HB</text>
+            <text x="${a.side === 'R' ? -15 : 15}" y="1" text-anchor="middle" font-size="2.6" fill="#cfd8d3">${a.side}HB</text>
             ${a.options.map(dot).reverse().join('')}
         </svg>`;
         const opt = (o, i) => `<div class="visit-opt">
@@ -904,7 +967,7 @@ export function renderGame(app, args) {
                 </div>
                 ${svg}
             </div>
-            <h3>On ${esc(shortName(batter))}</h3>
+            <h3 class="visit-on">About ${esc(shortName(batter))}</h3>
             <ul class="visit-notes">${a.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
             <div class="row-actions">
                 <span class="muted" style="font-size:12px">The pitch clock resets when he heads back. Pick a plan to mark its target on the zone.</span>
@@ -932,9 +995,11 @@ export function renderGame(app, args) {
         if (!(challenge?.autoOffense || career)) {
             if (mp || !autoBat()) return false;
             refreshAll();
+            const before = game.state.score[userKey];
             const rs = game.simHalfInning();
+            ui.offenseRuns = game.state.score[userKey] - before;
+            ui.autoHalf = true;
             play(rs.filter((r) => r.paEnded), 'fast', [], rs);
-            $('.g-left').classList.add('busy');
             return 'played';
         }
         const before = game.state.score[userKey];
@@ -942,12 +1007,15 @@ export function renderGame(app, args) {
         const runs = game.state.score[userKey] - before;
         processResults([]);
         saveNow();
+        offenseToast(runs);
+        return true;
+    }
+    function offenseToast(runs) {
         const el = document.createElement('div');
         el.className = 'toast';
-        el.innerHTML = `<div class="icon">🏏</div><div><div class="t-title">Your offense</div><div class="t-name">${runs ? `${runs} run${runs > 1 ? 's' : ''} scored` : 'Held scoreless'}</div></div>`;
+        el.innerHTML = `<div class="icon">⚾</div><div><div class="t-title">Your offense</div><div class="t-name">${runs ? `${plural(runs, 'run')} scored` : 'Held scoreless'}</div></div>`;
         $('.toasts').appendChild(el);
         setTimeout(() => el.remove(), 3000);
-        return true;
     }
 
     function hudHTML() {
@@ -999,7 +1067,7 @@ export function renderGame(app, args) {
         const scope = game.situationScope();
         zone.start(scope);
         zone.tMax = clockSeconds();   // the zone stops speeding up after a clock's worth of waiting
-        if (clockMode() === 'press' && !ui.clock) ui.clock = startClock();
+        if (hasClock() && !ui.clock) ui.clock = startClock();
         ui.mode = 'aiming';
         ui.aimStartedAt = performance.now();
         ui.markers = null;
@@ -1007,26 +1075,18 @@ export function renderGame(app, args) {
         renderHint();
     }
 
-    // Pitch clock: 'press' starts it when you press Pitch, 'continuous'
-    // runs it from the end of the last pitch, 'off' has none. The Pitch
+    // The pitch clock starts with the zone, unless it's turned off. The Pitch
     // Clock Panic challenge always has one.
-    function clockMode() {
-        const mode = prefs.clockMode === 'off' ? 'off' : 'press';   // an old 'continuous' is 'press' now
-        return challenge?.id === 'clock' && mode === 'off' ? 'press' : mode;
-    }
+    const hasClock = () => clockOn(prefs) || challenge?.id === 'clock';
     function startClock() {
         const total = F.eval('pitchClock', { ...game.situationScope(), clockSetting: clockSeconds() });
         return { total, left: total };
-    }
-    // Between pitches with the continuous clock, start it once you're up.
-    function maybeStartClock() {
-        if (clockMode() === 'continuous' && !ui.clock && ui.mode === 'ready' && game.isUserPitching() && !ui.challengeResult) ui.clock = startClock();
     }
     // The clock setting changed: it applies to the pitch being aimed, too.
     function restartClock() {
         if (!['ready', 'aiming'].includes(ui.mode)) return;
         const used = ui.clock ? ui.clock.total - ui.clock.left : 0;
-        ui.clock = ui.mode === 'aiming' && clockMode() !== 'off' && game.isUserPitching() ? startClock() : null;
+        ui.clock = ui.mode === 'aiming' && hasClock() && game.isUserPitching() ? startClock() : null;
         if (ui.clock) ui.clock.left = Math.max(0.1, ui.clock.total - used);   // no refill from flipping the setting
         zone.tMax = clockSeconds();
     }
@@ -1061,10 +1121,8 @@ export function renderGame(app, args) {
         ui.queue = results.map((r) => ({ result: r, speed }));
         ui.current = null;
         ui.mode = 'playback';
-        $('.g-left').classList.add('busy');
-        // The button said "Click the zone to throw" while you aimed.
-        const pitchBtn = $('.pitch-btn');
-        if (pitchBtn) { pitchBtn.disabled = true; pitchBtn.textContent = 'Pitch'; }
+        ui.nextPick = null;
+        for (const b of app.root.querySelectorAll('[data-act="visit"], [data-act="shake"], [data-act="sim-pa"], [data-act="sim-half"], [data-act="pinch"]')) b.disabled = true;
         renderHint();
     }
 
@@ -1072,6 +1130,8 @@ export function renderGame(app, args) {
         const item = ui.queue.shift();
         if (!item) {
             ui.current = null;
+            ui.autoHalf = false;
+            ui.atBat = null;
             ui.mode = 'ready';
             ui.markers = null;
             if (mpHalfDone()) {
@@ -1085,44 +1145,70 @@ export function renderGame(app, args) {
         const r = item.result;
         const fast = item.speed === 'fast';
         const batter = league.players[r.batterId];
-        ui.side = battingSide(batter, league.players[r.pitcherId]);
+        const pitcher = league.players[r.pitcherId];
+        ui.side = battingSide(batter, pitcher);
         ui.heat = batter.heat;
         const z = r.zone || { x: 0, y: 0 };
-        const dur = r.loc ? (fast ? 0.32 : 0.55) * Math.pow(95 / Math.max(30, r.pitch.velocity || 30), 1.5) : 0;
+        const from = r.aim ? { x: z.x + r.aim.x, y: z.y + r.aim.y } : null;
+        const to = r.loc ? { x: z.x + r.loc.x, y: z.y + r.loc.y } : null;
+        // His delivery, the pitch, then (if it's hit) the ball off the bat; what happened is shown once it comes down.
+        const wind = !to || calm ? 0 : fast ? 0.17 : 0.27;
+        const land = wind + (to ? (fast ? 0.32 : 0.55) * Math.pow(95 / Math.max(30, r.pitch.velocity || 30), 1.5) : 0);
+        const hit = to && ['foul', 'inplay', 'caught'].includes(r.call) ? battedBall(r, to) : null;
+        if (hit && fast) hit.time *= 0.75;
+        const settle = land + (hit && r.call !== 'foul' ? hit.time * 0.92 : 0);
         ui.current = {
-            result: r, t: 0, dur,
-            hold: fast ? (r.paEnded ? 1.0 : 0.45) : (r.paEnded ? 1.6 : 0.9),
-            from: r.aim ? { x: z.x + r.aim.x, y: z.y + r.aim.y } : null,
-            to: r.loc ? { x: z.x + r.loc.x, y: z.y + r.loc.y } : null,
+            result: r, t: 0, wind, land, settle,
+            end: settle + (fast ? (r.paEnded ? 1.0 : 0.45) : (r.paEnded ? 1.5 : 0.9)),
+            from, to, hit,
+            release: releasePoint(pitcher.throws),
             zone: z,
-            landed: false,
+            landed: false, settled: false,
             fast,
         };
         ui.lastResult = r;
+        // (the game itself is already past this inning, so the panels are told who's up)
+        if (ui.autoHalf) {
+            ui.atBat = { id: r.batterId, slot: r.before.batIdx, pitcherId: r.pitcherId };
+            renderOffensePanel();
+            if (ui.tab === 'batter' && !ui.scoutId) renderRight();
+        }
     }
 
+    // The ball reaches the plate: the glove or the bat, and its dot on the zone.
     function landCurrent() {
         const c = ui.current;
         c.landed = true;
         const r = c.result;
         ui.markers = ui.markers || [];
-        if (r.loc) ui.markers.push({ x: r.loc.x, y: r.loc.y, color: r.pitch.color, call: r.call });
-        playSound(r, c.fast);
+        if (r.loc) {
+            ui.markers.push({ x: r.loc.x, y: r.loc.y, color: r.pitch.color, call: r.call });
+            if (r.call === 'foul' || r.call === 'inplay') sfx.crack(c.fast); else sfx.pop(c.fast);
+        }
+    }
+    // What came of it: the banner, the score and the count, the crowd.
+    function settleCurrent() {
+        const c = ui.current;
+        c.settled = true;
+        const r = c.result;
         if (r.after) renderTop(r.after);
         renderOdds(r);
+        react(r);
         for (const t of ui.toasts.filter((x) => x.result === r)) showToast(t);
         ui.toasts = ui.toasts.filter((x) => x.result !== r);
     }
 
-    // Glove or bat, then the crowd if it mattered (cheering for your side).
-    function playSound(r, quiet) {
-        if (!r.loc) return;
-        if (r.call === 'foul' || r.call === 'inplay') sfx.crack(quiet); else sfx.pop(quiet);
-        if (!r.paEnded || !userKey) return;
-        const userPitching = game.team(userKey).pitchers.includes(r.pitcherId);
-        const goodForPitcher = ['K', 'KL', 'DP'].includes(r.play);
+    // The crowd, when it mattered: a cheer for your side (with cameras going off), a groan for the other.
+    function react(r) {
+        if (!r.loc || !r.paEnded || !userKey) return;
+        const mine = userPitched(r);
+        const strikeout = r.play === 'K' || r.play === 'KL';
+        if (mine && strikeout) ui.ksShown = Math.min(ui.ksShown + 1, tracker.ks?.length ?? 0);
+        const goodForPitcher = strikeout || r.play === 'DP';
         const badForPitcher = r.runs > 0 || r.play === 'HR';
-        if (goodForPitcher || badForPitcher) sfx.crowd(goodForPitcher === userPitching);
+        const wonIt = r.gameOver && game.state.winner === userKey;
+        if (goodForPitcher || badForPitcher || wonIt) sfx.crowd(wonIt || goodForPitcher === mine);
+        if (!calm && (wonIt || (mine ? goodForPitcher : r.play === 'HR'))) ui.flash = { t: 0, seed: Math.floor(Math.random() * 1e9) };
     }
 
     function bannerFor(r) {
@@ -1133,7 +1219,7 @@ export function renderGame(app, args) {
             // Colours are from the pitcher's side: green is good for the user
             // when pitching, so flip them when the user bats.
             const flip = userKey && !game.team(userKey).pitchers.includes(r.pitcherId);
-            return { text: r.runs ? `${text} · ${r.runs} RUN${r.runs > 1 ? 'S' : ''}` : text, sub: spot ? `${r.text} · ${spot}` : r.text, color: flip ? swapColor(color) : color };
+            return { text: r.runs ? `${text} · ${r.runs} RUN${r.runs > 1 ? 'S' : ''}` : text, sub: spot ? `${r.text} (${spot})` : r.text, color: flip ? swapColor(color) : color };
         }
         const [text, color] = CALL_BANNERS[r.call] || [r.text, '#fff'];
         return { text, sub, color };
@@ -1144,7 +1230,10 @@ export function renderGame(app, args) {
     let raf = 0;
     let last = performance.now();
     function frame(now) {
-        const dt = Math.min(0.05, (now - last) / 1000);
+        if (left) return;
+        // Asked for first: whatever goes wrong in this frame, the game goes on.
+        raf = requestAnimationFrame(frame);
+        const dt = frameStep(now, last);
         last = now;
 
         if (ui.clock && (ui.mode === 'aiming' || ui.mode === 'ready') && !clockPaused()) {
@@ -1163,18 +1252,17 @@ export function renderGame(app, args) {
             const c = ui.current;
             if (c) {
                 c.t += dt;
-                if (!c.landed && c.t >= c.dur) landCurrent();
-                if (c.t >= c.dur + c.hold) {
+                if (!c.landed && c.t >= c.land) landCurrent();
+                if (!c.settled && c.t >= c.settle) settleCurrent();
+                if (c.t >= c.end) {
                     if (c.result.paEnded) ui.markers = [];
-                    // Refresh panels after each pitch so the count keeps up.
-                    if (ui.queue.length) renderTop(c.result.after);
                     ui.current = null;
                     if (!ui.queue.length) nextInQueue();
                 }
             }
         }
+        if (ui.flash && (ui.flash.t += dt / 1.3) >= 1) ui.flash = null;
         draw();
-        raf = requestAnimationFrame(frame);
     }
 
     function guideFor() {
@@ -1193,40 +1281,46 @@ export function renderGame(app, args) {
         let swing = null;
         if (c && SWING_CALLS.includes(c.result.call) && c.from) {
             // Timed so the bat meets the ball as it arrives.
-            swing = Math.max(0, Math.min(1, (c.t - (c.dur - 0.15)) / 0.3));
+            swing = Math.max(0, Math.min(1, (c.t - (c.land - 0.15)) / 0.3));
         }
         const batterPic = side && shownId ? { side, swing, time: performance.now() / 1000, ...batterLook(shownId) } : null;
         const heat = ui.mode === 'playback' && ui.heat ? ui.heat : batter?.heat;
 
-        // The break guide: before you press Pitch it always shows how the
-        // pitch will move (from the pointer, or the middle of the zone); once
-        // the zone moves it stays only if the guide is set to always shown.
+        // The aim and the break guide follow the pointer. With no pointer on the field (a touchscreen, or
+        // the mouse is over the pitches) they wait, faint, in the middle of the zone.
         let guide = null;
         let aim = null;
-        const previewing = ui.mode === 'ready' && userPitching && !$('#overlay').innerHTML && !(mp && !mp.myTurn);
         if (ui.mode === 'aiming') {
-            aim = ui.mouse;
+            aim = ui.mouse ?? { x: zonePos.x, y: zonePos.y, faint: true };
             if (guideMode() === 'show') guide = guideFor();
-        } else if (previewing) {
-            aim = ui.mouse ?? { x: zonePos.x, y: zonePos.y };
-            guide = guideFor();
         }
+        const thrower = c ? league.players[c.result.pitcherId] : game.pitcher();
+        const pitcherPic = {
+            throws: thrower.throws, color: batterLook(thrower.id).color,
+            t: !c || !c.to ? 0 : c.t < c.wind ? c.t / c.wind : 1 + (c.t - c.wind) / 0.4,
+        };
         let flight = null;
-        if (c && c.from && c.to && !c.landed) flight = { from: c.from, to: c.to, p: Math.min(1, c.t / c.dur), color: c.result.pitch.color };
+        if (c && c.from && c.to && !c.landed && c.t >= c.wind) flight = { release: c.release, from: c.from, to: c.to, p: Math.min(1, (c.t - c.wind) / (c.land - c.wind)), color: c.result.pitch.color };
+        const hitT = c?.hit && c.landed ? (c.t - c.land) / c.hit.time : null;
         const markers = ui.markers ?? (game.state.pa ? game.state.pa.pitches : []);
 
         plate.draw({
             zone: zonePos,
-            side, heat, showHeat: prefs.showHeat, batter: batterPic,
+            side, heat, showHeat: prefs.showHeat, batter: batterPic, pitcher: pitcherPic,
+            live: ui.mode === 'aiming',
+            ks: (tracker.ks ?? []).slice(0, ui.ksShown),
+            flash: ui.flash,
             pitches: markers,
             aim,
             guide,
             plan: ui.plan && userPitching && ui.mode !== 'playback' ? { x: zonePos.x + ui.plan.target.x, y: zonePos.y + ui.plan.target.y, color: ui.plan.color, label: ui.plan.label } : null,
             flight,
-            impact: c && c.landed && c.to && c.t - c.dur < 0.35 ? { x: c.to.x, y: c.to.y, t: (c.t - c.dur) / 0.35, color: c.result.pitch.color } : null,
+            impact: c && c.landed && c.to && c.t - c.land < 0.35 ? { x: c.to.x, y: c.to.y, t: (c.t - c.land) / 0.35, color: c.result.pitch.color } : null,
+            hit: hitT !== null && hitT < 1.15 ? { ball: c.hit, q: hitT } : null,
             // Like a stadium clock, it only shows for the last ten seconds.
             clock: ui.clock && game.isUserPitching() && ui.mode !== 'playback' && ui.clock.left <= 10 ? { left: Math.max(0, ui.clock.left), total: Math.min(10, ui.clock.total) } : null,
-            banner: c && c.landed ? bannerFor(c.result) : null,
+            // over the dirt instead, when the pitch was up where the banner goes
+            banner: c && c.settled ? { ...bannerFor(c.result), low: !!c.to && c.to.y > 14, t: c.t - c.settle } : null,
             zoneColor: ui.mode === 'aiming' ? '#ffffff' : '#cfd8d3',
         });
     }
@@ -1253,7 +1347,7 @@ export function renderGame(app, args) {
             // time is called: the zone and the clock start over for the new pitcher
             ui.mode = 'ready';
             ui.clock = null;
-            ui.touchAim = false;
+            ui.touchAim = null;
             ui.pitchIdx = 0;
             ui.call = null;
             ui.plan = null;
@@ -1265,7 +1359,18 @@ export function renderGame(app, args) {
                 case 'menu': app.go('menu'); break;
                 case 'help': showHelp(); break;
                 case 'help-close': closeHelp(); break;
-                case 'again': app.go('lineup'); break;
+                case 'settings': showSettings(); break;
+                case 'again': startQuickGame(app); break;
+                case 'lineup': app.go('lineup'); break;
+                case 'skip-half':
+                    // the inning is already simmed: pass over what's left to show
+                    if (ui.mode === 'playback') {
+                        ui.queue = [];
+                        ui.current = null;
+                        offenseToast(ui.offenseRuns ?? 0);
+                        nextInQueue();
+                    }
+                    break;
                 case 'retry': playChallenge(app, challenge.id); break;
                 case 'challenges': app.go('challenges'); break;
                 case 'season': app.go('season'); break;
@@ -1274,7 +1379,6 @@ export function renderGame(app, args) {
                 case 'career-sim': careerSimRest(); break;
                 case 'mp-reload': app.go('mpGame', { id: mp.record.id }); break;
                 case 'unscout': ui.scoutId = null; renderRight(); break;
-                case 'pitch': startAiming(); break;
                 case 'visit': startVisit(); break;
                 case 'shake': shakeOff(); break;
                 case 'visit-done': endVisit(); break;
@@ -1310,60 +1414,32 @@ export function renderGame(app, args) {
         }
     };
     const onChange = (e) => {
-        const map = { 't-heat': 'showHeat', 't-odds': 'showOdds' };
-        if (e.target.id === 't-sound') {
-            prefs.sound = e.target.checked;
-            app.savePrefs();
-            setSound(prefs.sound);
-            e.target.blur();
-            if (prefs.sound) sfx.pop(true);
-        } else if (e.target.id === 't-calls') {
-            prefs.catcherCalls = e.target.checked;
-            app.savePrefs();
-            e.target.blur();
-            if (!prefs.catcherCalls) { ui.call = null; ui.plan = null; }
-            if (['ready', 'aiming'].includes(ui.mode)) { maybeCall(); renderPitcherPanel(); }
-        } else if (e.target.id === 't-autobat') {
-            prefs.autoBat = e.target.checked;
-            app.savePrefs();
-            e.target.blur();
-            if (prefs.autoBat && ui.mode === 'ready') autoOffense();
-        } else if (e.target.id === 't-guide') {
-            prefs.guideMode = e.target.value;
-            app.savePrefs();
-            e.target.blur();
-        } else if (e.target.id === 't-clock-secs') {
-            prefs.clockSeconds = Number(e.target.value);
-            app.savePrefs();
-            e.target.blur();
-            restartClock();
-        } else if (map[e.target.id]) {
-            prefs[map[e.target.id]] = e.target.checked;
-            app.savePrefs();
-            if (e.target.id === 't-odds') renderOdds(ui.lastResult);
-        } else if (e.target.id === 't-clock') {
-            prefs.clockMode = e.target.value;
-            app.savePrefs();
-            e.target.blur();
-            restartClock();
-        }
+        const key = applySetting(app, e.target);
+        if (!key) return;
+        if (e.target.tagName === 'SELECT') e.target.blur();
+        settingChanged(key);
     };
+    // The list of other pitches stays as it was left when the panel is drawn again.
+    const onToggle = (e) => { if (e.target.matches?.('.g-right details')) ui.morePitches = e.target.open; };
     // Mouse: click to throw. Touch: put a finger down to aim, drag to adjust
     // (the break guide follows), lift to throw.
     const onPointerMove = (e) => { ui.mouse = plate.toInches(e); };
-    const onPointerLeave = () => { if (ui.mode !== 'aiming') ui.mouse = null; };
+    const onPointerLeave = () => { if (!ui.touchAim) ui.mouse = null; };
     const onPointerUp = (e) => {
-        if (!ui.touchAim) return;
-        ui.touchAim = false;
+        const touch = ui.touchAim;
+        if (!touch) return;
+        ui.touchAim = null;
         ui.mouse = plate.toInches(e);
+        // a quick tap just as the zone started was meant to skip the last result, not to throw
+        if (touch.early && performance.now() - touch.at < 250) return;
         if (ui.mode === 'aiming') release(ui.mouse);
     };
-    const onPointerCancel = () => { ui.touchAim = false; };
+    const onPointerCancel = () => { ui.touchAim = null; };
     const onPointerDown = (e) => {
         ui.mouse = plate.toInches(e);
         if (e.pointerType === 'touch' && !ui.touch) { ui.touch = true; renderHint(); }
         if (ui.mode === 'aiming' && e.pointerType === 'touch') {
-            ui.touchAim = true;
+            ui.touchAim = { at: performance.now(), early: performance.now() - (ui.aimStartedAt ?? 0) < AIM_GUARD_MS };
             canvas.setPointerCapture?.(e.pointerId);
         } else if (ui.mode === 'aiming') {
             // a click just after the zone starts was meant to skip the last result, not to throw
@@ -1373,13 +1449,13 @@ export function renderGame(app, args) {
     };
     const skip = () => {
         const c = ui.current;
-        if (c && c.landed) c.t = c.dur + c.hold;
-        else if (c) c.t = c.dur;
+        if (c) c.t = c.settled ? c.end : c.landed ? c.settle : c.land;
     };
     const onKey = (e) => {
         if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && !['range', 'checkbox'].includes(e.target.type))) return;
         if (ui.help) {
-            if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); closeHelp(); }
+            // (in Settings, Space and Enter work the controls)
+            if (e.code === 'Escape' || (ui.help === 'help' && (e.code === 'Space' || e.code === 'Enter'))) { e.preventDefault(); closeHelp(); }
             return;
         }
         if (ui.visit) {
@@ -1387,14 +1463,14 @@ export function renderGame(app, args) {
             return;
         }
         if (e.key === '?') { e.preventDefault(); showHelp(); return; }
+        if ($('#overlay').innerHTML) return;    // a window is up: its buttons have the keyboard
         if (e.code === 'Space') {
-            // Space always pitches, even if a button or checkbox has focus.
+            // Space moves the game along, even if a button has focus.
             e.preventDefault();
             if (e.target.blur) e.target.blur();
             if (ui.mode === 'playback') skip();
-            else if (ui.mode === 'ready' && game.isUserBatting() && !game.state.over && !ui.challengeResult && !mp && !$('#overlay').innerHTML) $('[data-act=sim-pa]')?.click();
-            else if (ui.mode === 'ready') startAiming();
-        } else if (ui.mode !== 'playback' && game.isUserPitching() && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            else if (ui.mode === 'ready' && game.isUserBatting() && !game.state.over && !ui.challengeResult && !mp) $('[data-act=sim-pa]')?.click();
+        } else if (game.isUserPitching() && !e.metaKey && !e.ctrlKey && !e.altKey) {
             // Each pitch has a letter (shown on its button) and a number.
             const pitches = game.pitcher().pitches;
             let i = -1;
@@ -1411,6 +1487,7 @@ export function renderGame(app, args) {
     app.root.addEventListener('click', onClick);
     app.root.addEventListener('input', onInput);
     app.root.addEventListener('change', onChange);
+    app.root.addEventListener('toggle', onToggle, true);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerleave', onPointerLeave);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -1446,15 +1523,16 @@ export function renderGame(app, args) {
         app.root.removeEventListener('click', onClick);
         app.root.removeEventListener('input', onInput);
         app.root.removeEventListener('change', onChange);
+        app.root.removeEventListener('toggle', onToggle, true);
         window.removeEventListener('keydown', onKey);
         window.removeEventListener('resize', onResize);
     };
 
     // ---------- helpers ----------
-    // Team colours, a jersey number and a look for each batter.
+    // Team colours, a jersey number and a look for each player.
     function batterLook(id) {
         if (!looks.has(id)) {
-            const team = league.teams.find((t) => t.batters.includes(id));
+            const team = league.teams.find((t) => t.batters.includes(id) || t.pitchers.includes(id));
             looks.set(id, { color: team?.color ?? '#2a4b8d', number: (id * 37) % 98 + 1, skin: SKINS[(id * 13) % SKINS.length] });
         }
         return looks.get(id);

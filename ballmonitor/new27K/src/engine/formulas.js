@@ -67,7 +67,7 @@ export const VARIABLES = {
     difficulty: { group: 'Situation', sample: 2, desc: 'Difficulty setting (1–5)' },
     level: { group: 'Situation', sample: 4, desc: 'Level of play: 1 youth, 2 high school, 3 college, 4 pro' },
     levelVelo: { group: 'Situation', sample: 0, desc: 'mph added to every pitch at this level (youth −26, high school −12, college −5, pro 0)' },
-    t: { group: 'Situation', sample: 0, desc: 'Seconds since you pressed Pitch' },
+    t: { group: 'Situation', sample: 0, desc: 'Seconds the zone has been moving' },
     clockSetting: { group: 'Situation', sample: 20, desc: 'Your pitch clock setting, seconds (20 unless you change it)' },
 
     // Career (for the career formulas)
@@ -135,13 +135,13 @@ export const FORMULAS = [
 
     // The moving strike zone
     { id: 'zoneSpeed', group: 'Zone', label: 'Zone speed (inches/second)', kind: 'value', min: 0, stages: ['situation'],
-      desc: 'How fast the strike zone moves while you aim. Re-evaluated every frame, so it can depend on t (seconds since you pressed Pitch).',
+      desc: 'How fast the strike zone moves while you aim. Re-evaluated every frame, so it can depend on t (seconds the zone has been moving).',
       expr: '6 + 5*difficulty + 10*fatigue + 2*runners + 0.5*t' },
     { id: 'zoneChaos', group: 'Zone', label: 'Zone chaos (how sharply it turns)', kind: 'value', min: 0, stages: ['situation'],
       desc: 'How erratically the zone changes direction: the random turn per √second, in radians. 0 = straight lines and bounces; 5+ = jittery.',
       expr: '1 + 0.8*difficulty + 2*fatigue' },
     { id: 'zoneRange', group: 'Zone', label: 'Zone drift range (inches)', kind: 'value', min: 0, stages: ['situation'],
-      desc: 'How far the zone may wander from home in each direction. Set when you press Pitch.',
+      desc: 'How far the zone may wander from home in each direction. Set when the zone starts moving.',
       expr: '6 + 2*difficulty' },
     { id: 'pitchClock', group: 'Zone', label: 'Pitch clock (seconds)', kind: 'value', min: 1, stages: ['situation'],
       desc: 'Seconds you have to throw (from pressing Pitch, or from the end of the last pitch). clockSetting is the clock you chose (20 by default). Running out is an automatic ball.',
